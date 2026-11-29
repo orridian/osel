@@ -1,0 +1,6 @@
+name: sentiment-v2
+dataset: data.jsonl
+predictions: predictions_v2.jsonl
+metrics:
+  - exact_match
+seed: 0

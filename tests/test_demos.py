@@ -72,3 +72,20 @@ def test_demo3_uncertainty(scenario: str, low: float, high: float, excludes_zero
     assert mc.paired_ci_low == pytest.approx(low, abs=1e-9)
     assert mc.paired_ci_high == pytest.approx(high, abs=1e-9)
     assert mc.ci_excludes_zero is excludes_zero
+
+
+def test_tutorial_paired_ci_claims(examples_dir: Path) -> None:
+    """docs/tutorial-paired-ci.md: overlapping run CIs, but the paired CI excludes zero."""
+    d = examples_dir / "tutorials" / "paired-ci"
+    v1 = run_evaluation(load_config(d / "config_v1.yaml"))
+    v2 = run_evaluation(load_config(d / "config_v2.yaml"))
+    a1, a2 = v1.aggregates["exact_match"], v2.aggregates["exact_match"]
+    assert (a1["mean"], a2["mean"]) == (0.7, 0.75)
+    got = (a1["ci_low"], a1["ci_high"], a2["ci_low"], a2["ci_high"])
+    assert got == pytest.approx((0.635, 0.76, 0.69, 0.805), abs=1e-9)
+    assert a2["ci_low"] < a1["ci_high"]  # the separate intervals overlap
+    mc = compare_runs(v1, v2).metrics[0]
+    assert mc.paired_n == 200 and mc.direction == "improved" and mc.ci_excludes_zero is True
+    assert (mc.paired_ci_low, mc.paired_ci_high) == pytest.approx((0.015, 0.09), abs=1e-9)
+    regs = find_regressions(compare_runs(v2, v1), require_ci=True)
+    assert [r.metric for r in regs] == ["exact_match"]

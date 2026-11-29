@@ -4,7 +4,7 @@ Every piece must be useful on its own, even to readers who never adopt osel. Sou
 
 | Week | Topic | Format | Source material | Channel |
 |---|---|---|---|---|
-| 1 | Why OSEL exists and the problem it addresses | Blog post | `website/src/pages/blog/why-osel.md` + `website/drafts/alpha-announcement.md` | Website, GitHub Discussions |
+| 1 | Why OSEL exists and the problem it addresses | Blog post | `website/src/pages/blog/why-osel.md` + `website/src/pages/blog/alpha-announcement.md` (published 2026-11-29) | Website, GitHub Discussions |
 | 2 | A complete evaluation workflow with osel | Tutorial + 75-second video | `examples/demo-repo/`, `programs/demo-video-script.md` | Website, relevant developer communities (personalized, not mass-posted) |
 | 3 | How osel identifies datasets and records runs | Technical article | `examples/demos/01-reproducibility/`, `website/drafts/architecture.md` | Website |
 | 4 | Comparing runs: why an average alone misleads | Technical article | `examples/demos/03-uncertainty/` | Website; share with research/student contacts |
