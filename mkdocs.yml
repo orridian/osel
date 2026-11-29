@@ -32,6 +32,7 @@ nav:
       - Dataset schema: dataset-schema.md
       - Evaluation config: config.md
       - Metrics & custom metrics: metrics.md
+      - Evaluate a scikit-learn classifier: howto-sklearn.md
       - Comparing runs & statistics: statistics.md
       - CI integration: ci-integration.md
   - Reference:
