@@ -40,12 +40,12 @@ osel compare baseline.json current.json
 ```
 
 ```text
-  metric            baseline   current     delta             paired 95% CI  result
-  exact_match         0.8000    0.6000   -0.2000         [-0.5000, 0.0000]  DEGRADED (CI includes 0)
-  token_f1            0.8000    0.7333   -0.0667         [-0.1342, 0.0000]  DEGRADED (CI includes 0)
+  metric            baseline   current     delta      n             paired 95% CI  result
+  exact_match         0.8000    0.6000   -0.2000     10         [-0.5000, 0.0000]  DEGRADED (CI includes 0)
+  token_f1            0.8000    0.7333   -0.0667     10         [-0.1342, 0.0000]  DEGRADED (CI includes 0)
 ```
 
-"CI includes 0" means that with only 10 examples, this drop can't be distinguished from noise at 95% confidence. Use more examples for real decisions.
+The `n` column counts examples scored in both runs for each metric. "CI includes 0" means that with only 10 examples, this drop can't be distinguished from noise at 95% confidence. Use more examples for real decisions.
 
 Gate it like CI would:
 

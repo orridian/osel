@@ -145,3 +145,30 @@ def test_module_entry_point(tmp_path: Path) -> None:
         [sys.executable, "-m", "osel", "--version"], capture_output=True, text=True, check=False
     )
     assert proc.returncode == 0 and "osel" in proc.stdout
+
+
+
+def test_compare_shows_paired_sample_count(capsys, quickstart: Path, monkeypatch) -> None:
+    monkeypatch.chdir(quickstart)
+    code, _, _ = run(["eval", "run", "config.yaml", "-o", "baseline.json"], capsys)
+    assert code == 0
+    dataset = [json.loads(line) for line in Path("data.jsonl").read_text(encoding="utf-8").splitlines()]
+    predictions = [
+        json.dumps({"id": row["id"], "output": row["reference"]})
+        for row in dataset[:-2]
+    ]
+    Path("partial.jsonl").write_text("\n".join(predictions), encoding="utf-8")
+    Path("partial.yaml").write_text(
+        "dataset: data.jsonl\npredictions: partial.jsonl\nmetrics: [exact_match, token_f1]\n",
+        encoding="utf-8",
+    )
+    code, _, _ = run(["eval", "run", "partial.yaml", "-o", "current.json"], capsys)
+    assert code == 0
+    current = json.loads(Path("current.json").read_text(encoding="utf-8"))
+    assert current["aggregates"]["exact_match"]["n_errors"] == 2
+    code, out, _ = run(["compare", "baseline.json", "current.json"], capsys)
+    assert code == 0
+    headings = ["metric", "baseline", "current", "delta", "n"]
+    assert any(line.split()[:5] == headings for line in out.splitlines())
+    metric_row = next(line for line in out.splitlines() if line.strip().startswith("exact_match "))
+    assert metric_row.split()[4] == "8"

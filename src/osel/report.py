@@ -78,7 +78,7 @@ def render_comparison(cmp: Comparison) -> str:
         lines += [f"    - {i}" for i in cmp.issues]
     lines += [
         "",
-        f"  {'metric':<16}{'baseline':>10}{'current':>10}{'delta':>10}"
+        f"  {'metric':<16}{'baseline':>10}{'current':>10}{'delta':>10}{'n':>7}"
         f"{f'paired {conf}% CI':>26}  result",
     ]
     for mc in cmp.metrics:
@@ -95,7 +95,7 @@ def render_comparison(cmp: Comparison) -> str:
         delta = f"{mc.delta:+.4f}" if mc.delta is not None else "n/a"
         lines.append(
             f"  {mc.metric:<16}{_fmt(mc.baseline_mean):>10}{_fmt(mc.current_mean):>10}"
-            f"{delta:>10}{ci:>26}  {mc.direction.upper()}{note}"
+            f"{delta:>10}{mc.paired_n:>7}{ci:>26}  {mc.direction.upper()}{note}"
         )
     for mc in cmp.metrics:
         if mc.current_n_errors != mc.baseline_n_errors:
