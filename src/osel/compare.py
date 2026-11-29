@@ -123,7 +123,7 @@ def _comparison_warnings(results: list[MetricComparison], confidence: float) -> 
         out.append(
             f"{k} metrics compared, each at {confidence:.0%} confidence: if nothing really "
             f"changed, the chance that at least one interval excludes 0 by noise alone is about "
-            f"{chance:.0%} (if metrics were independent; up to {min(1.0, k * (1 - confidence)):.0%} "
+            f"{chance:.1%} (if metrics were independent; up to {min(1.0, k * (1 - confidence)):.1%} "
             "otherwise). Decide on one primary metric in advance."
         )
     return out

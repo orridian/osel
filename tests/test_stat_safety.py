@@ -87,7 +87,8 @@ def test_multiple_metrics_warning(tmp_path: Path) -> None:
     cmp = _pair(tmp_path, 40, good=30, metrics=["exact_match", "contains", "token_f1"])
     multi = [w for w in cmp.warnings if "metrics compared" in w]
     assert len(multi) == 1
-    assert "3 metrics compared" in multi[0] and "14%" in multi[0]  # 1 - 0.95**3 = 0.1426
+    assert "3 metrics compared" in multi[0]
+    assert "14.3%" in multi[0] and "15.0%" in multi[0]  # 1 - 0.95**3; 3 * 0.05
 
 
 def test_single_metric_has_no_multiplicity_warning(tmp_path: Path) -> None:
