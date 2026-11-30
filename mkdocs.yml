@@ -33,6 +33,7 @@ nav:
       - Evaluation config: config.md
       - Metrics & custom metrics: metrics.md
       - Evaluate a scikit-learn classifier: howto-sklearn.md
+      - Add OSEL to an existing project: howto-existing-project.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - CI integration: ci-integration.md
