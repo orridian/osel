@@ -33,6 +33,7 @@ from osel.report import (
     render_check,
     render_comparison,
     render_run,
+    render_run_markdown,
     run_summary,
     to_json,
 )
@@ -124,6 +125,8 @@ def cmd_report(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     if args.format == "json":
         text = to_json(record.to_dict() if args.full else run_summary(record))
+    elif args.format == "markdown":
+        text = render_run_markdown(record)
     else:
         text = render_run(record)
     if args.output:
@@ -240,7 +243,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     rp = sub.add_parser("report", help="export a report for a run")
     rp.add_argument("run")
-    rp.add_argument("--format", choices=["json", "text"], default="text")
+    rp.add_argument("--format", choices=["json", "text", "markdown"], default="text")
     rp.add_argument("--full", action="store_true", help="JSON: include per-example results")
     rp.add_argument("--output", "-o")
     rp.set_defaults(func=cmd_report)

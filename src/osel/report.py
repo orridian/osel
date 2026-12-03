@@ -70,6 +70,35 @@ def render_run(record: RunRecord) -> str:
     return "\n".join(lines)
 
 
+def _md_cell(value: str) -> str:
+    """Escape a value for Markdown: a pipe would split a table cell or list item."""
+    return value.replace("|", "\\|").replace("\n", " ")
+
+
+def render_run_markdown(record: RunRecord) -> str:
+    """Markdown report of a run, for pasting into a pull request or issue."""
+    conf = int(round(float(record.statistics.get("confidence", 0.95)) * 100))
+    lines = [
+        f"# {_md_cell(record.name)} ({record.run_id})",
+        "",
+        f"Created: {record.created_at} · osel {record.osel_version}",
+        f"Dataset: {_md_cell(str(record.dataset.get('path')))} "
+        f"[{record.dataset.get('n_examples')} examples, {_md_cell(str(record.dataset.get('identity')))}]",
+        "",
+        f"| metric | mean | {conf}% CI | n | errors |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for name, agg in record.aggregates.items():
+        ci = f"[{_fmt(agg.get('ci_low'))}, {_fmt(agg.get('ci_high'))}]"
+        lines.append(
+            f"| {_md_cell(name)} | {_fmt(agg.get('mean'))} | {ci} | "
+            f"{agg.get('n', 0)} | {agg.get('n_errors', 0)} |"
+        )
+    if record.warnings:
+        lines += ["", "## Warnings"] + [f"- {_md_cell(w)}" for w in record.warnings]
+    return "\n".join(lines)
+
+
 def render_comparison(cmp: Comparison) -> str:
     conf = int(round(cmp.confidence * 100))
     lines = [f"Compare baseline {cmp.baseline_run}  ->  current {cmp.current_run}"]
