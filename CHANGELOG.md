@@ -9,6 +9,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `--require-ci` no longer treats a zero-width paired interval as statistical evidence. With one paired example, or with identical non-zero differences on too few examples (sign test: fewer than 6 at 95%), `ci_excludes_zero` is now `null` with an explanation (`ci_note`). Identical differences on enough examples still count.
 
 ### Added
+- `osel report --format markdown` prints a Markdown report (heading with the run name and ID, dataset line, metric table, warnings as bullets) for pasting into a pull request or issue.
 - Text comparisons show the number of paired examples for each metric.
 - Comparisons now carry `warnings`, shown by `osel compare` and `osel check` and included in their JSON: small paired samples (< 30), uninformative intervals, and the higher chance of a false alarm when several metrics are compared.
 
