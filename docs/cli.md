@@ -9,10 +9,12 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 | `osel run show RUN` | Show a run summary | `--json` |
 | `osel run list` | List stored run IDs (oldest first) | |
 | `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--json` |
-| `osel report RUN` | Export a report | `--format json\|text`, `--full`, `--output/-o` |
+| `osel report RUN` | Export a report | `--format json\|text\|markdown`, `--full`, `--output/-o` |
 | `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--missing-baseline fail\|warn`, `--json` |
 
 `RUN`, `BASELINE` and `CURRENT` accept a file path, a full run ID, a unique run-ID prefix, or `latest`.
+
+`osel report RUN --format markdown` prints a Markdown report for pasting into a pull request or issue: a heading with the run name and ID, a line with the dataset identity and example count, a table (`metric | mean | 95% CI | n | errors`), and warnings as a bullet list.
 
 ## Exit codes
 
