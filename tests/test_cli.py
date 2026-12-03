@@ -100,6 +100,58 @@ def test_full_workflow(capsys, quickstart: Path, monkeypatch) -> None:
     assert code == 0
 
 
+def test_report_markdown(capsys, quickstart: Path, monkeypatch) -> None:
+    """`osel report --format markdown`: heading, dataset line, table, escaped warnings."""
+    monkeypatch.chdir(quickstart)
+    code, _, _ = run(["eval", "run", "config.yaml", "-o", "baseline.json"], capsys)
+    assert code == 0
+    base = json.loads(Path("baseline.json").read_text(encoding="utf-8"))
+
+    code, out, _ = run(["report", base["run_id"], "--format", "markdown"], capsys)
+    assert code == 0
+    assert out.splitlines()[0] == f"# capitals-v1 ({base['run_id']})"
+    assert base["dataset"]["identity"] in out and "10 examples" in out
+    assert "| metric | mean | 95% CI | n | errors |" in out
+    assert "| exact_match | 0.8000 |" in out
+
+    stored = Path(".osel/runs") / f"{base['run_id']}.json"
+    data = json.loads(stored.read_text(encoding="utf-8"))
+    data["warnings"] = ["small sample | check before merging"]
+    stored.write_text(json.dumps(data), encoding="utf-8")
+    code, out, _ = run(["report", base["run_id"], "--format", "markdown"], capsys)
+    assert code == 0
+    assert "- small sample \\| check before merging" in out
+
+
+def test_report_markdown_escapes_pipes_in_metric_names() -> None:
+    """A pipe inside a metric name must not split the Markdown table row."""
+    from osel.record import RunRecord
+    from osel.report import render_run_markdown
+
+    record = RunRecord(
+        run_id="abc123",
+        created_at="2026-11-29T00:00:00",
+        name="pipe-test",
+        osel_version="0.1.0a1",
+        config={},
+        dataset={"path": "data.jsonl", "n_examples": 4, "identity": "sha256:deadbeef"},
+        metrics={},
+        environment={},
+        statistics={"confidence": 0.95},
+        aggregates={
+            "exact|match": {
+                "mean": 0.5, "ci_low": 0.0, "ci_high": 1.0,
+                "n": 4, "n_errors": 1, "higher_is_better": True,
+            }
+        },
+        examples=[],
+        warnings=["a | b"],
+    )
+    out = render_run_markdown(record)
+    assert "| exact\\|match | 0.5000 | [0.0000, 1.0000] | 4 | 1 |" in out
+    assert "- a \\| b" in out
+
+
 def test_missing_baseline_behaviour(capsys, quickstart: Path, monkeypatch) -> None:
     monkeypatch.chdir(quickstart)
     run(["eval", "run", "config.yaml", "-o", "current.json"], capsys)
