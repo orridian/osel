@@ -67,6 +67,8 @@ New here? Start with the tutorial [Did your model actually improve?](https://orr
 Thank you to everyone who has improved OSEL:
 
 - [@henrivalle](https://github.com/henrivalle): scikit-learn how-to guide ([#20](https://github.com/orridian/osel/pull/20)), paired sample counts in `osel compare` ([#21](https://github.com/orridian/osel/pull/21))
+- [@MudassarGill](https://github.com/MudassarGill): "Add OSEL to an existing project" guide ([#31](https://github.com/orridian/osel/pull/31))
+- [@shengwen0928](https://github.com/shengwen0928): Markdown output for `osel report` ([#33](https://github.com/orridian/osel/pull/33))
 
 Want to be next? Pick a [good first issue](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and read [CONTRIBUTING.md](CONTRIBUTING.md). Docs, examples and bug reports count as contributions too.
 
