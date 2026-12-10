@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orridian.github.io/osel/schemas/run-record-v1.schema.json",
+  "title": "OSEL run record, schema_version 1",
+  "description": "A run file written by `osel eval run` / `osel.save_run`. Fields marked as objects with additionalProperties may gain keys in later osel versions without a schema_version bump.",
+  "type": "object",
+  "required": ["schema_version", "run_id", "created_at", "name", "osel_version", "config", "dataset",
+               "metrics", "environment", "statistics", "aggregates", "examples"],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "created_at": {"type": "string", "description": "UTC ISO-8601 timestamp ending in Z"},
+    "name": {"type": "string"},
+    "osel_version": {"type": "string"},
+    "config": {"type": "object", "description": "The evaluation config as given, with secret-looking keys redacted"},
+    "dataset": {
+      "type": "object",
+      "required": ["path", "identity", "n_examples", "schema_version"],
+      "properties": {
+        "path": {"type": "string", "description": "As written in the config, or \"<memory>\""},
+        "identity": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "n_examples": {"type": "integer", "minimum": 1},
+        "schema_version": {"type": "string"}
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "higher_is_better"],
+        "properties": {"version": {"type": "string"}, "higher_is_better": {"type": "boolean"}}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["osel_version", "python_version", "platform"],
+      "properties": {
+        "dependencies": {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
+        "git": {
+          "type": ["object", "null"],
+          "properties": {"commit": {"type": "string"}, "dirty": {"type": "boolean"}}
+        }
+      }
+    },
+    "statistics": {
+      "type": "object",
+      "required": ["method", "confidence", "bootstrap_samples", "seed"],
+      "properties": {
+        "method": {"type": "string"},
+        "confidence": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "bootstrap_samples": {"type": "integer", "minimum": 1},
+        "seed": {"type": "integer"}
+      }
+    },
+    "aggregates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["n", "n_errors", "mean", "ci_low", "ci_high", "higher_is_better"],
+        "properties": {
+          "n": {"type": "integer", "minimum": 0},
+          "n_errors": {"type": "integer", "minimum": 0},
+          "mean": {"type": ["number", "null"]},
+          "std": {"type": ["number", "null"]},
+          "min": {"type": ["number", "null"]},
+          "max": {"type": ["number", "null"]},
+          "ci_low": {"type": ["number", "null"]},
+          "ci_high": {"type": ["number", "null"]},
+          "higher_is_better": {"type": "boolean"},
+          "small_sample": {"type": "boolean"}
+        }
+      }
+    },
+    "examples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "scores", "errors"],
+        "properties": {
+          "id": {"type": "string"},
+          "scores": {"type": "object", "additionalProperties": {"type": "number"}},
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["stage", "type", "message"],
+              "properties": {
+                "stage": {"enum": ["predict", "score"]},
+                "type": {"type": "string"},
+                "message": {"type": "string"},
+                "metric": {"type": "string"}
+              }
+            }
+          },
+          "prediction": {"description": "Present unless record_predictions is false; any JSON value"}
+        }
+      }
+    },
+    "warnings": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -68,11 +68,10 @@ def test_invalid_config_raises_with_details():
     assert exc.value.details
 
 
-@pytest.mark.xfail(strict=True, reason="proposed: in-memory evaluate() for 0.1.0a2")
-def test_proposed_in_memory_evaluate():
+def test_in_memory_evaluate():
     examples = [{"id": "a", "input": "2+2", "reference": "4"}, {"id": "b", "input": "3+3", "reference": "6"}]
-    rec = osel.evaluate(  # type: ignore[attr-defined]
-        examples, predict=lambda ex: "4", metrics=["exact_match"], name="toy", seed=0
+    rec = osel.evaluate(
+        examples, predict=lambda inp: "4", metrics=["exact_match"], name="toy", seed=0
     )
     assert rec.aggregates["exact_match"]["mean"] == pytest.approx(0.5)
     assert rec.dataset["identity"] == load_dataset_identity(examples)
@@ -85,6 +84,51 @@ def load_dataset_identity(examples):  # helper for the proposed test
     return compute_identity([example_from_dict(e) for e in examples])
 
 
-@pytest.mark.xfail(strict=True, reason="proposed: top-level export (issue #27)")
-def test_proposed_top_level_exports():
+def test_top_level_exports():
     assert hasattr(osel, "find_regressions") and hasattr(osel, "config_from_mapping")
+
+
+def test_sdk_and_cli_paths_give_identical_statistics():
+    """CLI/SDK parity: same examples + predictions -> same identity and aggregates."""
+    file_run = _run("predictions_v1.jsonl")
+    rows = [json.loads(line) for line in (QS / "data.jsonl").read_text(encoding="utf-8").splitlines() if line]
+    preds = {
+        r["id"]: r["output"]
+        for r in map(json.loads, (QS / "predictions_v1.jsonl").read_text(encoding="utf-8").splitlines())
+    }
+    mem_run = osel.evaluate(rows, predictions=preds, metrics=["exact_match"])
+    assert mem_run.dataset["identity"] == file_run.dataset["identity"]
+    assert mem_run.aggregates == file_run.aggregates
+    compare_runs(file_run, mem_run)  # comparable without allow_incompatible
+
+
+def test_predict_exceptions_are_recorded_per_example():
+    def flaky(inp):
+        if inp == "boom":
+            raise RuntimeError("model timeout")
+        return inp
+
+    rec = osel.evaluate(
+        [{"id": "a", "input": "x", "reference": "x"}, {"id": "b", "input": "boom", "reference": "y"}],
+        predict=flaky, metrics=["exact_match"],
+    )
+    assert rec.aggregates["exact_match"]["n"] == 1 and rec.aggregates["exact_match"]["n_errors"] == 1
+    assert "model timeout" in json.dumps(rec.examples[1]["errors"])
+
+
+def test_evaluate_argument_errors():
+    rows = [{"id": "a", "input": "x", "reference": "x"}]
+    with pytest.raises(InvalidInputError):
+        osel.evaluate(rows, metrics=["exact_match"])  # neither predict nor predictions
+    with pytest.raises(InvalidInputError):
+        osel.evaluate(rows, predict=str, predictions={}, metrics=["exact_match"])
+    with pytest.raises(InvalidInputError) as exc:
+        osel.evaluate([{"id": "a"}], predict=str, metrics=["exact_match"])
+    assert any("row 1" in d for d in exc.value.details)
+    with pytest.raises(InvalidInputError):
+        osel.evaluate(rows, predict=str, metrics=[])
+
+
+def test_in_memory_run_saves_and_reloads(tmp_path):
+    rec = osel.evaluate([{"id": "a", "input": "x", "reference": "x"}], predict=str, metrics=["exact_match"])
+    assert load_run(save_run(rec, tmp_path / "m.json")).dataset["path"] == "<memory>"

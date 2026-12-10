@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,7 +13,7 @@ from typing import Any
 
 from osel import stats
 from osel.config import EvalConfig
-from osel.dataset import canonical_json, load_dataset
+from osel.dataset import Dataset, canonical_json, load_dataset
 from osel.errors import InvalidInputError
 from osel.metrics import Metric, check_score, import_object, resolve_metric
 from osel.record import RunRecord, environment_metadata, redact
@@ -109,7 +109,17 @@ def _aggregate(
 
 def run_evaluation(config: EvalConfig, *, created_at: datetime | None = None) -> RunRecord:
     """Execute a configured evaluation and return its run record (not yet saved)."""
-    dataset = load_dataset(config.dataset, config.encoding)
+    return _execute(config, load_dataset(config.dataset, config.encoding), created_at=created_at)
+
+
+def _execute(
+    config: EvalConfig,
+    dataset: Dataset,
+    *,
+    created_at: datetime | None = None,
+    predict_fn: Callable[[Any], Any] | None = None,
+    predictions_map: dict[str, Any] | None = None,
+) -> RunRecord:
     warnings: list[str] = []
 
     with _extra_sys_path(config.python_path):
@@ -121,8 +131,14 @@ def run_evaluation(config: EvalConfig, *, created_at: datetime | None = None) ->
 
         predict: Callable[[Any], Any] | None = None
         predictions: dict[str, Any] = {}
-        if config.predictions is not None:
-            predictions = load_predictions(config.predictions, config.encoding)
+        if predict_fn is not None:
+            predict = predict_fn
+        elif predictions_map is not None or config.predictions is not None:
+            predictions = (
+                {str(k): v for k, v in predictions_map.items()}
+                if predictions_map is not None
+                else load_predictions(config.predictions, config.encoding)  # type: ignore[arg-type]
+            )
             extra = sorted(set(predictions) - {e.id for e in dataset.examples})
             if extra:
                 warnings.append(
@@ -217,4 +233,58 @@ def run_evaluation(config: EvalConfig, *, created_at: datetime | None = None) ->
         },
         examples=results,
         warnings=warnings,
+    )
+
+
+def evaluate(
+    examples: Any,
+    *,
+    metrics: list[str | dict[str, Any]],
+    predict: Callable[[Any], Any] | None = None,
+    predictions: Mapping[str, Any] | None = None,
+    name: str = "run",
+    seed: int = 0,
+    confidence: float = 0.95,
+    bootstrap_samples: int = 1000,
+    record_predictions: bool = True,
+    created_at: datetime | None = None,
+) -> RunRecord:
+    """Evaluate in memory: no dataset, predictions or config files needed.
+
+    ``examples`` is a :class:`~osel.dataset.Dataset` or an iterable of example dicts
+    (``{"id", "input", "reference", ...}``). Give exactly one of ``predict`` (called with each
+    example's ``input``, like a config's ``system:``) or ``predictions`` (mapping id -> output).
+    Returns the same :class:`RunRecord` as ``osel eval run``; dataset identity is computed the same
+    way, so in-memory and file-based runs of the same examples can be compared. Not saved.
+    """
+    from osel.config import config_from_mapping
+    from osel.dataset import dataset_from_records
+
+    if (predict is None) == (predictions is None):
+        raise InvalidInputError("give exactly one of predict= or predictions=")
+    if predict is not None and not callable(predict):
+        raise InvalidInputError("predict must be callable")
+    dataset = examples if isinstance(examples, Dataset) else dataset_from_records(examples)
+    raw: dict[str, Any] = {
+        "name": name,
+        "dataset": dataset.path,
+        "metrics": list(metrics),
+        "seed": seed,
+        "confidence": confidence,
+        "bootstrap_samples": bootstrap_samples,
+        "record_predictions": record_predictions,
+    }
+    if predict is not None:
+        module = getattr(predict, "__module__", None) or "<unknown>"
+        qualname = getattr(predict, "__qualname__", None) or type(predict).__name__
+        raw["system"] = f"{module}:{qualname}"  # recorded for provenance only; never imported
+    else:
+        raw["predictions"] = "<memory>"
+    config = config_from_mapping(raw, Path.cwd())
+    return _execute(
+        config,
+        dataset,
+        created_at=created_at,
+        predict_fn=predict,
+        predictions_map=dict(predictions) if predictions is not None else None,
     )

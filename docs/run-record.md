@@ -1,5 +1,7 @@
 # Run record format (schema version 1)
 
+A machine-readable JSON Schema (draft 2020-12) is published at [`schemas/run-record-v1.schema.json`](https://github.com/orridian/osel/blob/main/schemas/run-record-v1.schema.json). Tests check it against real runs. Validate a run with any JSON Schema tool, e.g. `python -m jsonschema` or `check-jsonschema`.
+
 ```json
 {
   "schema_version": "1",

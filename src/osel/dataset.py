@@ -120,6 +120,12 @@ def validate_dataset(
     p = Path(path)
     text = _read_text(p, encoding)
     records, errors = _parse_records(p, text)
+    return _build(str(path), records, errors)
+
+
+def _build(
+    path: str, records: list[tuple[int, Any]], errors: list[RowError]
+) -> tuple[Dataset | None, list[RowError]]:
     examples: list[Example] = []
     seen: dict[str, int] = {}
     for row, rec in records:
@@ -138,7 +144,23 @@ def validate_dataset(
     if errors:
         return None, errors
     ex_tuple = tuple(examples)
-    return Dataset(path=str(path), examples=ex_tuple, identity=compute_identity(ex_tuple)), []
+    return Dataset(path=path, examples=ex_tuple, identity=compute_identity(ex_tuple)), []
+
+
+def dataset_from_records(records: Any, path: str = "<memory>") -> Dataset:
+    """Build a validated Dataset from in-memory example dicts.
+
+    The identity is computed exactly as for a file, so in-memory and file runs of the same
+    examples are comparable. Raises InvalidInputError with row-level details (row = index + 1).
+    """
+    if isinstance(records, (str, bytes)) or not hasattr(records, "__iter__"):
+        raise InvalidInputError("examples must be an iterable of dicts")
+    dataset, errors = _build(path, list(enumerate(records, start=1)), [])
+    if dataset is None:
+        raise InvalidInputError(
+            f"examples are invalid ({len(errors)} problem(s))", [str(e) for e in errors]
+        )
+    return dataset
 
 
 def load_dataset(path: str | Path, encoding: str = "utf-8") -> Dataset:

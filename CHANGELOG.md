@@ -6,6 +6,9 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- JSON Schema for run records: `schemas/run-record-v1.schema.json`, tested against file-based and in-memory runs.
+- `osel.evaluate(examples, predict=... | predictions=..., metrics=[...])`: in-memory evaluation with no dataset, predictions or config files. It returns the same `RunRecord` as the CLI, with the same dataset identity, so in-memory and file runs are comparable. Also `osel.dataset_from_records`.
+- `find_regressions` and `config_from_mapping` are exported from the top-level `osel` package (#27).
 - Run records now include `environment.dependencies` (installed PyYAML version). This is metadata only; it does not pin or lock anything.
 
 ### Changed
