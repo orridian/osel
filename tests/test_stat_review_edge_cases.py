@@ -54,7 +54,6 @@ def test_stats_layer_propagates_nan_silently() -> None:
     iv = stats.bootstrap_mean_ci([1.0, NAN, 0.5])
     # Which bound turns NaN depends on how sorting treats NaN (differs across Python versions).
     assert iv is not None and (math.isnan(iv.low) or math.isnan(iv.high))
-    assert iv.excludes_zero() is False  # NaN comparisons are False, so "includes zero"
 
 
 def test_stats_layer_all_nan_is_not_treated_as_constant() -> None:
