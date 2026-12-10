@@ -15,8 +15,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # Pin to the commit you tested (the v0.1.0a1 tag predates the `n` column shown in the solutions).
-      - run: pip install "git+https://github.com/orridian/osel.git@<commit-sha>"
+      # Pin the release you tested (0.1.0a2 or newer has the `n` column shown in the solutions).
+      - run: pip install "osel==0.1.0a2"
       - name: Evaluate the candidate
         working-directory: evals
         run: osel eval run config_v2.yaml --output current.json

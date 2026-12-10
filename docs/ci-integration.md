@@ -3,7 +3,7 @@
 ## GitHub Actions (composite action)
 
 ```yaml
-- uses: orridian/osel/integrations/github-action@v0.1.0a1
+- uses: orridian/osel/integrations/github-action@v0.1.0a2
   with:
     config: evals/config.yaml
     baseline: evals/baseline.json

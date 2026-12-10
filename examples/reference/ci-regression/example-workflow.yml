@@ -13,9 +13,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install osel
-        # Pinned release. Some output shown in README.md (the n column, warnings) is newer than
-        # 0.1.0a1; see docs/installation.md. Exit codes are the same.
-        run: python -m pip install "git+https://github.com/orridian/osel.git@v0.1.0a1"
+        # Pin the release you tested.
+        run: python -m pip install "osel==0.1.0a2"
       # In a real project, a step before this one would regenerate evals/predictions.jsonl
       # (or the config would use `system:` to call your code directly).
       - name: Evaluate this pull request

@@ -12,8 +12,6 @@ pip install osel
 osel --version
 ```
 
-The output below comes from the `main` branch. With `osel 0.1.0a1` from PyPI, `osel compare` does not yet print the `n` column or the warnings section; they arrive in the next release. To match this page exactly, install from source: `pip install "git+https://github.com/orridian/osel.git"`.
-
 ## Run the example
 
 ```bash

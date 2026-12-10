@@ -17,7 +17,7 @@ pip install .
 osel --version
 ```
 
-You should see `osel 0.1.0a1` (or newer). If not, see [troubleshooting](troubleshooting.md). Install from this source checkout as shown, not an older release: the exercises rely on output (the `n` column in `compare`) that the `v0.1.0a1` tag does not have.
+You should see `osel 0.1.0a1` (or newer). If not, see [troubleshooting](troubleshooting.md). Use osel 0.1.0a2 or newer: the exercises rely on output (the `n` column in `compare`) that 0.1.0a1 does not have.
 
 Then go to the starter folder. All commands below are run from here:
 

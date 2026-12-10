@@ -5,6 +5,8 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+## [0.1.0a2] — 2026-12-10
+
 ### Added
 - JSON Schema for run records: `schemas/run-record-v1.schema.json`, tested against file-based and in-memory runs.
 - `osel.evaluate(examples, predict=... | predictions=..., metrics=[...])`: in-memory evaluation with no dataset, predictions or config files. It returns the same `RunRecord` as the CLI, with the same dataset identity, so in-memory and file runs are comparable. Also `osel.dataset_from_records`.
