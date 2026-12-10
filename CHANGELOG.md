@@ -7,6 +7,7 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ### Added
 - GitLab CI example in `docs/ci-integration.md` (#52).
+- `osel run list --json` prints a machine-readable array of stored runs (`run_id`, `created_at`, `name`, `path`), oldest first; an empty store prints `[]` (#26).
 
 ## [0.1.0a2] — 2026-12-10
 
