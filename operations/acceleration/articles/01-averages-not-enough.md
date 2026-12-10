@@ -1,5 +1,5 @@
 ---
-status: draft (not published)
+status: published 2026-12-10 as /blog/averages-not-enough/
 title: "Your eval average dropped 6.7 points. Is that a regression?"
 series: OSEL tutorials, part 1 of 4
 ---

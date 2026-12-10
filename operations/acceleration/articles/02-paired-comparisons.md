@@ -1,5 +1,5 @@
 ---
-status: draft (not published)
+status: published 2026-12-10 as /blog/paired-comparisons/
 title: "Comparing two models on the same test set? Pair the examples"
 series: OSEL tutorials, part 2 of 4
 ---
