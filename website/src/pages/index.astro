@@ -11,7 +11,12 @@ import { site, url } from "../site";
       researchers. Our first tool, <code>osel</code>, records exactly what produced an evaluation result and tells you,
       honestly, whether a change made things better or worse.
     </p>
-    <p><a class="btn" href={url(site.docs)}>Read the docs and try it</a></p>
+    <p>
+      When a model, prompt or dataset changes, <code>osel</code> helps you compare evaluation results, understand the
+      uncertainty, and catch regressions in CI. It runs on your machine: no account, no telemetry.
+    </p>
+    <pre><code>pip install osel</code></pre>
+    <p><a class="btn" href={url(site.docs + "quickstart/")}>Run your first evaluation (5 minutes)</a></p>
   </section>
 
   <h2>Who it's for</h2>
@@ -41,7 +46,7 @@ CHECK FAILED: 2 regression(s)</code></pre>
 
   <h2>Current status</h2>
   <p>
-    Alpha, under active development, and not yet published to a package index. We are looking for a few
+    Alpha (<code>pip install osel</code>), under active development; interfaces may change before 1.0. We are looking for a few
     <a href={url("/community")}>alpha testers</a>. See the <a href={url("/roadmap")}>roadmap</a> for what comes next.
   </p>
 

@@ -1,0 +1,25 @@
+# Exercise 5 stretch solution: a GitHub Actions workflow that gates a PR on the workshop data.
+# The osel commands below were run locally (see README.md). This workflow file itself has NOT been
+# executed on GitHub as part of the workshop; adapt paths before using it.
+# Security: osel runs your configs and any Python they name with the job's permissions. There is no
+# sandbox. Use the pull_request trigger (never pull_request_target) and give the job no secrets.
+name: eval
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Pin to the commit you tested (the v0.1.0a1 tag predates the `n` column shown in the solutions).
+      - run: pip install "git+https://github.com/orridian/osel.git@<commit-sha>"
+      - name: Evaluate the candidate
+        working-directory: evals
+        run: osel eval run config_v2.yaml --output current.json
+      - name: Regression gate (exit 1 fails the job)
+        working-directory: evals
+        run: osel check --baseline baseline.json --current current.json --max-drop exact_match=0.02

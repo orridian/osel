@@ -30,5 +30,5 @@ osel is **alpha** software. These are the limitations we know about. If you hit 
 ## Platform and distribution
 
 - Tested on Linux, macOS and Windows with Python 3.10–3.13 in CI.
-- Not yet published to PyPI. Install from source.
+- Published on PyPI as an alpha (`pip install osel`). Interfaces may change before 1.0.
 - There is no plugin system, web UI or hosted service, by design for now.

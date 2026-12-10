@@ -1,0 +1,7 @@
+# Workshop run: sentiment model v2 predictions on the 40-review dataset.
+name: sentiment-v2
+dataset: reviews.jsonl
+predictions: predictions_v2.jsonl
+metrics:
+  - exact_match
+seed: 0

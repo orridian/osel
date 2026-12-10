@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://osel.example/sitemap-index.xml

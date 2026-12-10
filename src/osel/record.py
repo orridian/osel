@@ -77,6 +77,19 @@ def _git_info(directory: Path) -> dict[str, Any] | None:
     return {"commit": commit, "dirty": bool(status.strip())}
 
 
+def _dependency_versions() -> dict[str, str | None]:
+    """Installed versions of osel's runtime dependencies (metadata only, not a lock)."""
+    from importlib import metadata
+
+    versions: dict[str, str | None] = {}
+    for dist in ("PyYAML",):
+        try:
+            versions[dist] = metadata.version(dist)
+        except metadata.PackageNotFoundError:
+            versions[dist] = None
+    return versions
+
+
 def environment_metadata(directory: Path | None = None) -> dict[str, Any]:
     from osel import __version__
 
@@ -87,6 +100,7 @@ def environment_metadata(directory: Path | None = None) -> dict[str, Any]:
         "platform": platform.platform(),
         "machine": platform.machine(),
         "byteorder": sys.byteorder,
+        "dependencies": _dependency_versions(),
     }
     if directory is not None:
         env["git"] = _git_info(directory)

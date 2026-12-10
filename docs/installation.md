@@ -4,27 +4,27 @@
 
 Python 3.10–3.13 on Linux, macOS or Windows. The only runtime dependency is PyYAML.
 
-## Install (alpha, from source)
+## Install (alpha, from PyPI)
 
 Use a virtual environment so osel doesn't affect other projects:
 
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
-pip install "git+https://github.com/orridian/osel.git@v0.1.0a1"
+pip install "osel==0.1.0a1"
 osel --version
 ```
 
-Pin the version tag (`@v0.1.0a1`). Alpha releases may change behavior between versions.
+Pin the version. Alpha releases may change behavior between versions.
 
-Once osel is on PyPI, this will become `pip install "osel==0.1.0a1"`.
+Some features in these docs (the `n` column and warnings in `osel compare`, "CI not informative", Markdown reports) are on the `main` branch and arrive in the next release. To try them now, install from source: `pip install "git+https://github.com/orridian/osel.git"`.
 
 If `osel` isn't found after installing, the virtual environment probably isn't active. You can always use `python -m osel ...` instead.
 
 ## Upgrading
 
 ```bash
-pip install --upgrade "git+https://github.com/orridian/osel.git@<new-tag>"
+pip install --upgrade "osel==<new-version>"
 ```
 
 Before upgrading:

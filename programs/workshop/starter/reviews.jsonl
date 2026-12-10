@@ -1,0 +1,40 @@
+{"id": "r01", "input": "The battery lasts all day and charges fast.", "reference": "positive"}
+{"id": "r02", "input": "Screen cracked after one week.", "reference": "negative"}
+{"id": "r03", "input": "It arrived on Tuesday.", "reference": "neutral"}
+{"id": "r04", "input": "Best headphones I have owned.", "reference": "positive"}
+{"id": "r05", "input": "The app keeps crashing on start.", "reference": "negative"}
+{"id": "r06", "input": "The box contains a cable and a manual.", "reference": "neutral"}
+{"id": "r07", "input": "Setup took two minutes. Great experience.", "reference": "positive"}
+{"id": "r08", "input": "Customer support never replied.", "reference": "negative"}
+{"id": "r09", "input": "The colour is dark blue.", "reference": "neutral"}
+{"id": "r10", "input": "Sound quality is excellent for the price.", "reference": "positive"}
+{"id": "r11", "input": "It stopped working after the update.", "reference": "negative"}
+{"id": "r12", "input": "The package weighs about one kilogram.", "reference": "neutral"}
+{"id": "r13", "input": "My kids love it.", "reference": "positive"}
+{"id": "r14", "input": "Too loud and the fan rattles.", "reference": "negative"}
+{"id": "r15", "input": "It uses a USB-C port.", "reference": "neutral"}
+{"id": "r16", "input": "Comfortable even after hours of use.", "reference": "positive"}
+{"id": "r17", "input": "Refund took six weeks.", "reference": "negative"}
+{"id": "r18", "input": "The manual is printed in four languages.", "reference": "neutral"}
+{"id": "r19", "input": "Exactly as described, would buy again.", "reference": "positive"}
+{"id": "r20", "input": "The strap broke on the first day.", "reference": "negative"}
+{"id": "r21", "input": "It is available in three sizes.", "reference": "neutral"}
+{"id": "r22", "input": "Fast shipping and solid build.", "reference": "positive"}
+{"id": "r23", "input": "Overpriced for what you get.", "reference": "negative"}
+{"id": "r24", "input": "The device has two buttons.", "reference": "neutral"}
+{"id": "r25", "input": "Not bad at all, pleasantly surprised.", "reference": "positive"}
+{"id": "r26", "input": "I would not recommend this to anyone.", "reference": "negative"}
+{"id": "r27", "input": "Delivery was scheduled for the morning.", "reference": "neutral"}
+{"id": "r28", "input": "Works perfectly with my laptop.", "reference": "positive"}
+{"id": "r29", "input": "The keys started sticking within a month.", "reference": "negative"}
+{"id": "r30", "input": "The charger is sold separately.", "reference": "neutral"}
+{"id": "r31", "input": "Brilliant camera in low light.", "reference": "positive"}
+{"id": "r32", "input": "Cheap plastic, feels flimsy.", "reference": "negative"}
+{"id": "r33", "input": "The warranty lasts one year.", "reference": "neutral"}
+{"id": "r34", "input": "Love the design and the colours.", "reference": "positive"}
+{"id": "r35", "input": "Arrived damaged and incomplete.", "reference": "negative"}
+{"id": "r36", "input": "It ships from a warehouse in Ohio.", "reference": "neutral"}
+{"id": "r37", "input": "Easy to clean and very quiet.", "reference": "positive"}
+{"id": "r38", "input": "Battery drains overnight.", "reference": "negative"}
+{"id": "r39", "input": "The lid opens to the left.", "reference": "neutral"}
+{"id": "r40", "input": "Does the job, no complaints.", "reference": "positive"}

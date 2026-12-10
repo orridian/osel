@@ -1,0 +1,7 @@
+{"id": "r01", "input": "The battery lasts all day and charges fast.", "reference": "positive"}
+{"id": "r02", "input": "Screen cracked after one week.", "reference": "negative"}
+{"id": "r01", "input": "It arrived on Tuesday.", "reference": "neutral"}
+{"id": "r04", "input": "Best headphones I have owned.", "reference": "positive"}
+{"id": "r05", "input": "The app keeps crashing on start.", "refrence": "negative"}
+{"id": "r06", "input": "The box contains a cable and a manual.", "reference": "neutral"}
+{"id": "r07", "input": "Missing closing brace"

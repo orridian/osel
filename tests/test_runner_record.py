@@ -97,3 +97,24 @@ def test_config_validation(tmp_path: Path) -> None:
     text = str(info.value)
     for fragment in ("unknown key", "exactly one of", "non-empty list", "'seed'"):
         assert fragment in text
+
+
+def test_environment_records_dependency_versions():
+    from importlib import metadata
+
+    from osel.record import environment_metadata
+
+    deps = environment_metadata()["dependencies"]
+    assert deps["PyYAML"] == metadata.version("PyYAML")
+
+
+def test_check_help_documents_every_option(capsys):
+    import pytest
+
+    from osel.cli import main
+
+    with pytest.raises(SystemExit):
+        main(["check", "--help"])
+    out = capsys.readouterr().out
+    assert "baseline run: ID, prefix" in out
+    assert "baseline does not exist yet" in out

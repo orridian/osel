@@ -11,12 +11,22 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "The OSEL contributors" }]
-keywords = ["evaluation", "reproducibility", "regression-testing", "ci"]
+keywords = [
+  "evaluation", "llm-evaluation", "model-evaluation", "reproducibility", "regression-testing",
+  "bootstrap", "confidence-intervals", "statistics", "ci",
+]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Software Development :: Testing",
 ]
 dependencies = ["PyYAML>=6.0"]
@@ -29,9 +39,11 @@ docs = ["mkdocs-material>=9.5"]
 osel = "osel.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/orridian/osel"
-Documentation = "https://github.com/orridian/osel/tree/main/docs"
+Homepage = "https://orridian.github.io/osel/"
+Documentation = "https://orridian.github.io/osel/docs/"
+Source = "https://github.com/orridian/osel"
 Issues = "https://github.com/orridian/osel/issues"
+Changelog = "https://github.com/orridian/osel/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "osel.__version__" }

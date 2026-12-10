@@ -249,8 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
     rp.set_defaults(func=cmd_report)
 
     ck = sub.add_parser("check", help="CI regression check: exit 1 if a metric degraded")
-    ck.add_argument("--baseline", required=True)
-    ck.add_argument("--current", required=True)
+    ck.add_argument("--baseline", required=True, help="baseline run: ID, prefix, 'latest' or file path")
+    ck.add_argument("--current", required=True, help="current run: ID, prefix, 'latest' or file path")
     ck.add_argument(
         "--tolerance", type=float, default=0.0,
         help="allowed absolute degradation of each metric mean (default 0)",
@@ -267,7 +267,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-new-errors", type=int, default=0, metavar="N",
         help="allowed increase in failed examples per metric before failing (default 0)",
     )
-    ck.add_argument("--missing-baseline", choices=["fail", "warn"], default="fail")
+    ck.add_argument(
+        "--missing-baseline", choices=["fail", "warn"], default="fail",
+        help="what to do if the baseline does not exist yet (default fail)",
+    )
     ck.add_argument("--json", action="store_true")
     ck.set_defaults(func=cmd_check)
     return p

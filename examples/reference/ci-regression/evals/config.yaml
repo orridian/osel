@@ -1,0 +1,5 @@
+name: spam-filter
+dataset: data.jsonl
+predictions: predictions.jsonl
+metrics: [exact_match]
+seed: 0

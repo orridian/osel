@@ -1,0 +1,5 @@
+name: qa-model-b
+dataset: data.jsonl
+predictions: predictions_model_b.jsonl
+metrics: [exact_match, token_f1]
+seed: 0

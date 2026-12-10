@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from osel import stats
-from osel.errors import IncompatibleRunsError
+from osel.errors import IncompatibleRunsError, InvalidInputError
 from osel.record import RunRecord
 
 EPS = 1e-12
@@ -129,6 +130,23 @@ def _comparison_warnings(results: list[MetricComparison], confidence: float) -> 
     return out
 
 
+def _require_finite_scores(label: str, run: RunRecord) -> None:
+    """Refuse records with NaN/inf scores (possible in hand-edited or corrupted run files).
+
+    The runner never stores them (``check_score`` rejects them); without this check a NaN would make
+    every paired statistic NaN and silently read as "CI includes 0".
+    """
+    bad = [
+        f"{ex.get('id')!r}/{metric}"
+        for ex in run.examples
+        for metric, value in (ex.get("scores") or {}).items()
+        if isinstance(value, (int, float)) and not math.isfinite(value)
+    ]
+    if bad:
+        shown = ", ".join(bad[:5]) + (" ..." if len(bad) > 5 else "")
+        raise InvalidInputError(f"{label} run contains non-finite scores", [shown])
+
+
 def compare_runs(
     baseline: RunRecord,
     current: RunRecord,
@@ -142,6 +160,8 @@ def compare_runs(
 
     Paired statistics are computed only for compatible runs, over example IDs scored in both.
     """
+    for label, run in (("baseline", baseline), ("current", current)):
+        _require_finite_scores(label, run)
     issues = compatibility_issues(baseline, current)
     compatible = not issues
     if not compatible and not allow_incompatible:

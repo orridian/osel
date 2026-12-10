@@ -1,0 +1,36 @@
+# Example only. To use it, copy this file to .github/workflows/eval.yml in YOUR repository
+# and copy the evals/ folder next to it. It is not active inside the OSEL repository.
+name: eval
+on: [pull_request]          # never pull_request_target: a PR can change the config, and configs can run code
+permissions:
+  contents: read
+jobs:
+  regression-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install osel
+        # Pinned release. Some output shown in README.md (the n column, warnings) is newer than
+        # 0.1.0a1; see docs/installation.md. Exit codes are the same.
+        run: python -m pip install "git+https://github.com/orridian/osel.git@v0.1.0a1"
+      # In a real project, a step before this one would regenerate evals/predictions.jsonl
+      # (or the config would use `system:` to call your code directly).
+      - name: Evaluate this pull request
+        run: osel eval run evals/config.yaml --output "$RUNNER_TEMP/current.json"
+      - name: Regression gate
+        run: |
+          set +e
+          osel check --baseline evals/baseline.json --current "$RUNNER_TEMP/current.json" \
+            --max-drop exact_match=0.02 --max-new-errors 0 | tee "$RUNNER_TEMP/check.txt"
+          code=${PIPESTATUS[0]}
+          { echo '## osel regression gate'; echo '```text'; cat "$RUNNER_TEMP/check.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          case "$code" in
+            0) echo "No regression beyond the configured limits." ;;
+            1) echo "::error::Regression detected (exit 1). See the job summary." ;;
+            2) echo "::error::Invalid input (exit 2): missing baseline, bad file, or incompatible runs (dataset or metric version changed)." ;;
+            *) echo "::error::Internal error in osel (exit $code). Please report it." ;;
+          esac
+          exit "$code"

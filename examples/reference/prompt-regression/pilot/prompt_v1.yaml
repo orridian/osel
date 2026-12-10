@@ -1,0 +1,5 @@
+name: router-pilot-prompt-v1
+dataset: data.jsonl
+predictions: predictions_prompt_v1.jsonl
+metrics: [exact_match]
+seed: 0

@@ -1,0 +1,24 @@
+{
+  "manifest_version": 1,
+  "study_id": "study-XXX-short-name",
+  "status": "proposed | exploratory | confirmed | independently-reproduced",
+  "protocol": {"path": "PROTOCOL.md", "committed_at": "YYYY-MM-DD", "commit": "<git sha>"},
+  "code": {"repository": "<url>", "commit": "<git sha>", "osel_version": "<version>"},
+  "seeds": {"master_seed": 0, "derivation": "describe how per-cell seeds are derived"},
+  "datasets": [
+    {
+      "name": "<name>",
+      "version": "<version>",
+      "source_url": "<url>",
+      "license": "TO VERIFY",
+      "license_verified_url": null,
+      "license_verified_on": null,
+      "osel_dataset_identity": "<hash>",
+      "redistributed": false
+    }
+  ],
+  "environment_file": "environment.json",
+  "commands": ["<exact command 1>", "<exact command 2>"],
+  "artifacts": [{"path": "results/summary.csv", "sha256": "<hex>"}],
+  "reviews": []
+}

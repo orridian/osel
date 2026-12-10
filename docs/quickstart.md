@@ -8,9 +8,11 @@
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate   ·   macOS/Linux: source .venv/bin/activate
-pip install "git+https://github.com/orridian/osel.git"   # PyPI release pending
+pip install osel
 osel --version
 ```
+
+The output below comes from the `main` branch. With `osel 0.1.0a1` from PyPI, `osel compare` does not yet print the `n` column or the warnings section; they arrive in the next release. To match this page exactly, install from source: `pip install "git+https://github.com/orridian/osel.git"`.
 
 ## Run the example
 
@@ -59,6 +61,13 @@ osel check --baseline baseline.json --current current.json
 echo $?    # 1 = regression detected
 osel check --baseline baseline.json --current current.json --tolerance 0.25
 echo $?    # 0 = within tolerance
+```
+
+By default `osel check` fails on *any* drop in a mean, even one that is within noise. To fail only when the paired interval also excludes 0, add `--require-ci`. On this 10-example dataset that passes, because the drop can't be told apart from noise:
+
+```bash
+osel check --baseline baseline.json --current current.json --require-ci
+echo $?    # 0
 ```
 
 ## Use your own data

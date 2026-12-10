@@ -1,5 +1,7 @@
 # Workshop outline
 
+> The current agenda and exercises are in [instructor-guide.md](instructor-guide.md). This outline is kept for reference.
+
 **Duration:** 90 minutes · **Format:** online or in person · **Size:** ≤ 20 participants per moderator
 
 ## Learning objectives

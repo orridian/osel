@@ -5,7 +5,16 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- Run records now include `environment.dependencies` (installed PyYAML version). This is metadata only; it does not pin or lock anything.
+
+### Changed
+- Package metadata: documentation URL points at the live docs (#24); added Source and Changelog links, Python-version and OS classifiers, and more specific keywords.
+- Install docs, quickstart, README and known limitations now say osel is on PyPI.
+- `osel check --help` describes `--baseline`, `--current` and `--missing-baseline`.
+
 ### Fixed
+- `compare_runs` (and so `osel compare` / `osel check`) refuses run records containing NaN or infinite scores, which could appear in hand-edited or corrupted run files. Before, a NaN made the paired statistics NaN and could silently hide a regression under `--require-ci`. Exit code 2.
 - `--require-ci` no longer treats a zero-width paired interval as statistical evidence. With one paired example, or with identical non-zero differences on too few examples (sign test: fewer than 6 at 95%), `ci_excludes_zero` is now `null` with an explanation (`ci_note`). Identical differences on enough examples still count.
 
 ### Added

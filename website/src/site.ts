@@ -3,7 +3,7 @@
 export const site = {
   name: "Open Source Engineering Lab",
   short: "OSEL",
-  tagline: "Reliable, reproducible tools for developers and researchers.",
+  tagline: "OSEL is a local-first toolkit for reproducible AI evaluation, statistical comparison and regression testing.",
   github: "https://github.com/orridian",
   repo: "https://github.com/orridian/osel",
   // The docs site is built into /docs/ of this website (see .github/workflows/pages.yml).
