@@ -36,7 +36,7 @@ def write(folder: str, n: int, v1_correct: int, fixes: int, breaks: int, seed: i
         return rng.choice([x for x in LABELS if x != label])
 
     def jsonl(name: str, rows: list[dict]) -> None:
-        (out / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        (out / name).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8", newline="\n")
 
     jsonl("data.jsonl", [{"id": i, "input": f"synthetic ticket {i}", "reference": refs[i]} for i in ids])
     for version, ok in (("v1", v1_ok), ("v2", v2_ok)):
@@ -48,6 +48,7 @@ def write(folder: str, n: int, v1_correct: int, fixes: int, breaks: int, seed: i
             f"name: router-{folder}-prompt-{version}\ndataset: data.jsonl\n"
             f"predictions: predictions_prompt_{version}.jsonl\nmetrics: [exact_match]\nseed: 0\n",
             encoding="utf-8",
+            newline="\n",
         )
 
 

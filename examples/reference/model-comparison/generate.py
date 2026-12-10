@@ -41,7 +41,7 @@ for i in range(N):
 
 
 def jsonl(name: str, objs: list[dict]) -> None:
-    (HERE / name).write_text("".join(json.dumps(o) + "\n" for o in objs), encoding="utf-8")
+    (HERE / name).write_text("".join(json.dumps(o) + "\n" for o in objs), encoding="utf-8", newline="\n")
 
 
 jsonl("data.jsonl", rows)
@@ -52,5 +52,6 @@ for m in ("a", "b"):
         f"name: qa-model-{m}\ndataset: data.jsonl\npredictions: predictions_model_{m}.jsonl\n"
         "metrics: [exact_match, token_f1]\nseed: 0\n",
         encoding="utf-8",
+        newline="\n",
     )
 print("wrote data.jsonl, predictions_model_a.jsonl, predictions_model_b.jsonl, model_a.yaml, model_b.yaml")

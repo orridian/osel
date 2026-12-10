@@ -37,7 +37,7 @@ def preds(ok: set[str]) -> list[dict]:
 
 def jsonl(path: Path, objs: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(o) + "\n" for o in objs), encoding="utf-8")
+    path.write_text("".join(json.dumps(o) + "\n" for o in objs), encoding="utf-8", newline="\n")
 
 
 data = [{"id": i, "input": f"synthetic message {i}", "reference": refs[i]} for i in ids]
