@@ -7,6 +7,7 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ### Added
 - GitLab CI example in `docs/ci-integration.md` (#52).
+- `osel eval run --quiet` prints only the saved-run line; the run record and exit code are unchanged (#2).
 
 ## [0.1.0a2] — 2026-12-10
 
