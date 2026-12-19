@@ -8,6 +8,7 @@ them answered. Each adjacent pair is compared with osel's exact paired method
 
 Usage: python audit.py DATA_DIR OUT_DIR
 """
+
 from __future__ import annotations
 
 import csv
@@ -30,7 +31,7 @@ def bootstrap_resolved(n: int, b: int, c: int, seed: int = 0) -> bool:
     -1 (b cells), +1 (c cells) and 0, so drawing those counts directly gives the
     same bootstrap distribution as resampling rows, in O(1) per resample.
     """
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 - statistical resampling, not cryptography
     means = []
     for _ in range(N_RESAMPLES):
         nb = rng.binomialvariate(n, b / n) if b else 0
@@ -67,21 +68,30 @@ def audit_benchmark(name: str, table: dict[str, dict[str, float]]) -> list[dict]
     acc = {m: sum(s[i] for i in ids) / len(ids) for m, s in models.items()}
     ranked = sorted(acc, key=lambda m: (-acc[m], m))
     rows = []
-    for rank, (hi, lo) in enumerate(zip(ranked, ranked[1:]), start=1):
+    for rank, (hi, lo) in enumerate(zip(ranked, ranked[1:], strict=False), start=1):
         base = [models[lo][i] for i in ids]
         cur = [models[hi][i] for i in ids]
         ex = stats.paired_binary(base, cur)
-        rows.append({
-            "benchmark": name, "n_questions": len(ids), "n_models": len(ranked),
-            "rank": rank, "higher": hi, "lower": lo,
-            "acc_higher": round(acc[hi], 4), "acc_lower": round(acc[lo], 4),
-            "gap_pts": round(100 * (acc[hi] - acc[lo]), 2),
-            "flips_for": ex.discordant_c, "flips_against": ex.discordant_b,
-            "mcnemar_p": ex.mcnemar_p,
-            "exact_low": round(ex.interval.low, 4), "exact_high": round(ex.interval.high, 4),
-            "exact_resolved": ex.mcnemar_p < ALPHA and ex.interval.excludes_zero(),
-            "bootstrap_resolved": bootstrap_resolved(len(ids), ex.discordant_b, ex.discordant_c),
-        })
+        rows.append(
+            {
+                "benchmark": name,
+                "n_questions": len(ids),
+                "n_models": len(ranked),
+                "rank": rank,
+                "higher": hi,
+                "lower": lo,
+                "acc_higher": round(acc[hi], 4),
+                "acc_lower": round(acc[lo], 4),
+                "gap_pts": round(100 * (acc[hi] - acc[lo]), 2),
+                "flips_for": ex.discordant_c,
+                "flips_against": ex.discordant_b,
+                "mcnemar_p": ex.mcnemar_p,
+                "exact_low": round(ex.interval.low, 4),
+                "exact_high": round(ex.interval.high, 4),
+                "exact_resolved": ex.mcnemar_p < ALPHA and ex.interval.excludes_zero(),
+                "bootstrap_resolved": bootstrap_resolved(len(ids), ex.discordant_b, ex.discordant_c),
+            }
+        )
     return rows
 
 
@@ -101,14 +111,19 @@ def main(data_dir: str, out_dir: str) -> None:
     summary = []
     for b, rs in by.items():
         top = rs[0]
-        summary.append({
-            "benchmark": b, "n_questions": rs[0]["n_questions"], "n_models": rs[0]["n_models"],
-            "adjacent_pairs": len(rs),
-            "unresolved_exact": sum(not r["exact_resolved"] for r in rs),
-            "bootstrap_only": sum(r["bootstrap_resolved"] and not r["exact_resolved"] for r in rs),
-            "top1_gap_pts": top["gap_pts"], "top1_p": round(top["mcnemar_p"], 4),
-            "top1_resolved": top["exact_resolved"],
-        })
+        summary.append(
+            {
+                "benchmark": b,
+                "n_questions": rs[0]["n_questions"],
+                "n_models": rs[0]["n_models"],
+                "adjacent_pairs": len(rs),
+                "unresolved_exact": sum(not r["exact_resolved"] for r in rs),
+                "bootstrap_only": sum(r["bootstrap_resolved"] and not r["exact_resolved"] for r in rs),
+                "top1_gap_pts": top["gap_pts"],
+                "top1_p": round(top["mcnemar_p"], 4),
+                "top1_resolved": top["exact_resolved"],
+            }
+        )
     with (out / "summary.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(summary[0]))
         w.writeheader()
@@ -117,8 +132,10 @@ def main(data_dir: str, out_dir: str) -> None:
     un = sum(not r["exact_resolved"] for r in all_rows)
     bo = sum(r["bootstrap_resolved"] and not r["exact_resolved"] for r in all_rows)
     t1 = sum(not s["top1_resolved"] for s in summary)
-    print(f"benchmarks={len(summary)} adjacent_pairs={tot} unresolved={un} ({un/tot:.1%})"
-          f" bootstrap_only={bo} top1_unresolved={t1}/{len(summary)}")
+    print(
+        f"benchmarks={len(summary)} adjacent_pairs={tot} unresolved={un} ({un / tot:.1%})"
+        f" bootstrap_only={bo} top1_unresolved={t1}/{len(summary)}"
+    )
 
 
 if __name__ == "__main__":
