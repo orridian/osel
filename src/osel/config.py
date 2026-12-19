@@ -64,7 +64,10 @@ def _parse_file(path: Path) -> Any:
             return json.loads(text)
         return yaml.safe_load(text)
     except (json.JSONDecodeError, yaml.YAMLError) as exc:
-        raise InvalidInputError(f"cannot parse config {path}: {exc}") from exc
+        # A tab indent is the one YAML failure people hit and pyyaml's
+        # scanner text never names: it reports the column, not the cause (#6).
+        hint = " (YAML does not allow tab indentation)" if "\t" in text else ""
+        raise InvalidInputError(f"cannot parse config {path}: {exc}{hint}") from exc
 
 
 def config_from_mapping(raw: Any, base_dir: Path) -> EvalConfig:
