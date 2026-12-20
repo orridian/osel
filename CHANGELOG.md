@@ -6,6 +6,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `osel compare-repeated --baseline RUN... --current RUN...` and `osel.compare_repeated(...)`: compare several runs per side on the same dataset. Reports the paired interval of per-example averaged scores and splits the standard error into run-to-run (prediction) and data noise (Wang, arXiv 2512.21326).
 - `osel run list --json` prints a machine-readable array of stored runs (`run_id`, `created_at`, `name`, `path`), oldest first; an empty store prints `[]` (#26).
 - `osel eval run --quiet` prints only the saved-run line; the run record and exit code are unchanged (#2).
 - `regex_match` built-in metric: 1 if the prediction fully matches the reference regex; an invalid pattern is a metric error (#3).

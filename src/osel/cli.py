@@ -136,6 +136,17 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_compare_repeated(args: argparse.Namespace) -> int:
+    from osel.repeated import compare_repeated, render_repeated
+
+    store = RunStore(args.store)
+    cmp = compare_repeated(
+        [store.load(r) for r in args.baseline], [store.load(r) for r in args.current]
+    )
+    _out(to_json(cmp.to_dict()) if args.json else render_repeated(cmp))
+    return EXIT_OK
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     if args.format == "json":
@@ -261,6 +272,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="paired interval: bootstrap (default) or auto (exact interval for 0/1 metrics)",
     )
     c.set_defaults(func=cmd_compare)
+
+    cr = sub.add_parser(
+        "compare-repeated",
+        help="compare several baseline runs with several current runs (run-to-run noise)",
+    )
+    cr.add_argument("--baseline", nargs="+", required=True, metavar="RUN",
+                    help="baseline runs: IDs, prefixes or file paths")
+    cr.add_argument("--current", nargs="+", required=True, metavar="RUN",
+                    help="current runs: IDs, prefixes or file paths")
+    cr.add_argument("--json", action="store_true")
+    cr.set_defaults(func=cmd_compare_repeated)
 
     rp = sub.add_parser("report", help="export a report for a run")
     rp.add_argument("run")

@@ -9,6 +9,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 | `osel run show RUN` | Show a run summary | `--json` |
 | `osel run list [--json]` | List stored run IDs (oldest first), or a machine-readable run list | `--json` |
 | `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json` |
+| `osel compare-repeated --baseline RUN... --current RUN...` | Compare repeated runs and split noise into run-to-run and data parts | `--json` |
 | `osel report RUN` | Export a report | `--format json\|text\|markdown`, `--full`, `--output/-o` |
 | `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--paired-method bootstrap\|auto`, `--missing-baseline fail\|warn`, `--json` |
 

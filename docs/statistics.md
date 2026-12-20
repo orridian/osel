@@ -76,6 +76,21 @@ Assumptions: examples are independent, with no clustered items and one predictio
 
 The default is still `bootstrap`, so existing verdicts do not change. When a metric is pass/fail and the bootstrap is in use, `osel compare` adds a warning suggesting `--paired-method auto`. A future release may make `auto` the default. That change will be announced in the changelog first.
 
+## Repeated runs (`osel compare-repeated`)
+
+A single run per side only measures **data noise**: which examples happen to be in the eval set. Nondeterministic systems (sampling, temperature, tool timing) also vary from run to run. Run each side several times on the same dataset and compare them together:
+
+```bash
+osel compare-repeated --baseline b1.json b2.json b3.json --current c1.json c2.json c3.json
+```
+
+Each example's score is averaged over its runs on each side, and the per-example differences get the usual paired bootstrap interval. With at least two runs per side, the standard error of the difference is also split into two parts, following Wang, *Measuring all the noises of LLM Evals* (arXiv 2512.21326):
+
+- **prediction (run-to-run)**: estimated from the within-example variance across runs (denominator *k* − 1), divided by the number of runs. More runs shrink this part.
+- **data (which examples)**: the remainder, clipped at 0. Only more examples shrink this part.
+
+`total² = prediction² + data²`. If prediction noise dominates, add runs; if data noise dominates, add examples. All runs must be comparable: same dataset identity and metric versions. The interval treats examples as independent; see the next section.
+
 ## What the intervals mean, and what they don't
 
 - A 95% paired CI of `[-0.12, -0.03]` means: if these examples are representative and independent, resampling them suggests the true mean difference is likely in that range.

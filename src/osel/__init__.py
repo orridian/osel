@@ -10,6 +10,7 @@ from osel.dataset import Dataset, dataset_from_records, load_dataset
 from osel.errors import IncompatibleRunsError, InvalidInputError, OselError
 from osel.metrics import Metric
 from osel.record import RunRecord, load_run, save_run
+from osel.repeated import RepeatedComparison, compare_repeated
 from osel.runner import evaluate, run_evaluation
 from osel.schema import Example
 
@@ -25,6 +26,8 @@ __all__ = [
     "RunRecord",
     "__version__",
     "compare_runs",
+    "compare_repeated",
+    "RepeatedComparison",
     "config_from_mapping",
     "dataset_from_records",
     "evaluate",
