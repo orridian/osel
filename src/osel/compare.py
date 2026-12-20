@@ -40,6 +40,7 @@ class MetricComparison:
     discordant_b: int | None = None
     discordant_c: int | None = None
     mcnemar_p: float | None = None
+    effect_size: float | None = None
 
     def degradation(self) -> float:
         """How much worse current is than baseline (positive = worse)."""
@@ -82,6 +83,19 @@ def compatibility_issues(baseline: RunRecord, current: RunRecord) -> list[str]:
     if not set(baseline.metrics) & set(current.metrics):
         issues.append("runs share no metrics")
     return issues
+
+
+def _cohens_dz(baseline: list[float], current: list[float]) -> float | None:
+    """Standardized paired effect size (Cohen's d_z = mean(diff) / sd(diff))."""
+    if len(baseline) != len(current) or len(baseline) < 2:
+        return None
+    diffs = [c - b for b, c in zip(baseline, current, strict=True)]
+    mean_diff = sum(diffs) / len(diffs)
+    var = sum((d - mean_diff) ** 2 for d in diffs) / (len(diffs) - 1)
+    sd = math.sqrt(var)
+    if sd <= EPS:
+        return None
+    return mean_diff / sd
 
 
 def _direction(delta: float | None, higher_is_better: bool) -> str:
@@ -221,6 +235,7 @@ def compare_runs(
             ids = sorted(set(b_scores) & set(c_scores))
             b_vals = [b_scores[k] for k in ids]
             c_vals = [c_scores[k] for k in ids]
+            mc.effect_size = _cohens_dz(b_vals, c_vals)
             binary = stats.is_binary(b_vals) and stats.is_binary(c_vals)
             if paired_method == "auto" and binary:
                 exact = stats.paired_binary(b_vals, c_vals, confidence=conf)

@@ -88,3 +88,46 @@ def test_missing_metric_is_regression(make_eval) -> None:
     assert cmp.missing_in_current == ["token_f1"]
     regs = find_regressions(cmp)
     assert [r.metric for r in regs] == ["token_f1"]
+
+
+def test_effect_size_cohens_dz_and_zero_variance() -> None:
+    import math
+
+    from osel.report import render_comparison
+
+    def _rec(run_id: str, scores: list[float]) -> RunRecord:
+        examples = [
+            {"id": f"e{i}", "scores": {"m": s}, "errors": []} for i, s in enumerate(scores)
+        ]
+        mean = sum(scores) / len(scores)
+        return RunRecord(
+            schema_version=1,
+            run_id=run_id,
+            name=run_id,
+            created_at="2026-12-20T00:00:00Z",
+            osel_version="0.1.0",
+            dataset={"path": "d.jsonl", "n_examples": len(scores), "identity": "id1"},
+            metrics={"m": {"version": "1", "higher_is_better": True}},
+            statistics={"confidence": 0.95, "bootstrap_samples": 200, "seed": 0},
+            aggregates={"m": {"mean": mean, "n": len(scores), "n_errors": 0, "higher_is_better": True}},
+            examples=examples,
+            config={},
+            environment={},
+            warnings=[],
+        )
+
+    # diffs = [1, 2, 3, 2], mean = 2.0, sample var = 2/3, sd = sqrt(2/3), d_z = sqrt(6)
+    cmp = compare_runs(_rec("b", [0.0, 0.0, 0.0, 0.0]), _rec("c", [1.0, 2.0, 3.0, 2.0]))
+    mc = cmp.metrics[0]
+    assert mc.effect_size == pytest.approx(math.sqrt(6.0))
+    payload = cmp.to_dict()
+    assert "effect_size" in payload["metrics"][0]
+    assert payload["metrics"][0]["effect_size"] == pytest.approx(math.sqrt(6.0))
+    text = render_comparison(cmp)
+    assert "effect size d_z = +2.449" in text
+
+    # zero-variance diffs = [0.5, 0.5, 0.5, 0.5] -> None
+    cmp_zero = compare_runs(_rec("b2", [0.0, 0.0, 0.0, 0.0]), _rec("c2", [0.5, 0.5, 0.5, 0.5]))
+    assert cmp_zero.metrics[0].effect_size is None
+    assert cmp_zero.to_dict()["metrics"][0]["effect_size"] is None
+    assert "effect size d_z" not in render_comparison(cmp_zero)

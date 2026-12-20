@@ -76,6 +76,10 @@ Assumptions: examples are independent, with no clustered items and one predictio
 
 The default is still `bootstrap`, so existing verdicts do not change. When a metric is pass/fail and the bootstrap is in use, `osel compare` adds a warning suggesting `--paired-method auto`. A future release may make `auto` the default. That change will be announced in the changelog first.
 
+## Standardized effect size (`effect_size`)
+
+For compatible paired comparisons with at least two paired examples, `osel compare` computes Cohen's $d_z$ (the mean paired difference divided by the sample standard deviation of the paired differences). It is included as `effect_size` in `--json` output and printed as a line below the comparison table. When the standard deviation of paired differences is zero (or fewer than two examples are paired), `effect_size` is `null` (`None`) and the line is omitted.
+
 ## Repeated runs (`osel compare-repeated`)
 
 A single run per side only measures **data noise**: which examples happen to be in the eval set. Nondeterministic systems (sampling, temperature, tool timing) also vary from run to run. Run each side several times on the same dataset and compare them together:
