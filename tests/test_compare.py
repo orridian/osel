@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import copy
+import json
+from dataclasses import replace
 
 import pytest
 
-from osel.compare import compare_runs, find_regressions
+from osel.cli import main
+from osel.compare import _holm_adjusted, compare_runs, find_regressions
 from osel.config import load_config
-from osel.errors import IncompatibleRunsError
-from osel.record import RunRecord
+from osel.errors import IncompatibleRunsError, InvalidInputError
+from osel.record import RunRecord, save_run
 from osel.runner import run_evaluation
 
 REFS = {f"k{i:02d}": f"v{i}" for i in range(40)}
@@ -51,6 +54,61 @@ def test_require_ci_ignores_noise(make_eval) -> None:
     cmp = compare_runs(a, b)
     assert len(find_regressions(cmp)) == 1
     assert find_regressions(cmp, require_ci=True) == []  # one flip in 40: CI includes 0
+
+
+def test_holm_uses_all_metrics_before_filtering(make_eval) -> None:
+    a, b = _run(make_eval, REFS, "a"), _run(make_eval, _with_wrong(20), "b")
+    cmp = compare_runs(a, b, paired_method="auto")
+    mc = cmp.metrics[0]
+    cmp.metrics = [
+        replace(mc, metric="borderline", mcnemar_p=0.03),
+        replace(mc, metric="improved", mcnemar_p=0.20, delta=0.5, direction="improved"),
+        replace(mc, metric="clear", mcnemar_p=0.01),
+    ]
+    assert _holm_adjusted(cmp.metrics) == pytest.approx(
+        {"clear": 0.03, "borderline": 0.06, "improved": 0.20}
+    )
+    assert [r.metric for r in find_regressions(cmp, require_ci=True)] == ["borderline", "clear"]
+    assert [r.metric for r in find_regressions(cmp, require_ci=True, p_adjust="holm")] == ["clear"]
+    cmp.confidence = 0.90
+    assert len(find_regressions(cmp, require_ci=True, p_adjust="holm")) == 2
+
+
+def test_holm_step_down_and_strict_cutoff(make_eval) -> None:
+    cmp = compare_runs(_run(make_eval, REFS, "a"), _run(make_eval, _with_wrong(20), "b"))
+    mc = cmp.metrics[0]
+    cmp.metrics = [replace(mc, metric=name, mcnemar_p=0.025) for name in ("a", "b")]
+    assert _holm_adjusted(cmp.metrics) == {"a": 0.05, "b": 0.05}
+    assert not find_regressions(cmp, require_ci=True, p_adjust="holm")
+    with pytest.raises(InvalidInputError, match="require-ci"):
+        find_regressions(cmp, p_adjust="holm")
+    with pytest.raises(InvalidInputError, match="p_adjust"):
+        find_regressions(cmp, require_ci=True, p_adjust="unknown")
+
+
+@pytest.mark.parametrize("output", [[], ["--json"]])
+def test_check_holm_reports_missing_p_values(make_eval, tmp_path, capsys, output) -> None:
+    a = save_run(_run(make_eval, REFS, "a"), tmp_path / "a.json")
+    b = save_run(_run(make_eval, _with_wrong(20), "b"), tmp_path / "b.json")
+    args = ["check", "--baseline", str(a), "--current", str(b), "--require-ci", *output]
+    assert main(args) == 1
+    default = capsys.readouterr()
+    assert main([*args, "--p-adjust", "none"]) == 1
+    assert capsys.readouterr() == default
+    assert main([*args, "--p-adjust", "holm"]) == 0
+    report = capsys.readouterr().out
+    assert "exact_match" in report and "no p-value" in report
+    if output:
+        assert json.loads(report)["comparison"]["metrics"][0]["mcnemar_p"] is None
+    assert main([*args, "--paired-method", "auto", "--p-adjust", "holm"]) == 1
+
+
+def test_holm_keeps_error_and_missing_metric_checks(make_eval) -> None:
+    cmp = compare_runs(_run(make_eval, REFS, "a"), _run(make_eval, REFS, "b"))
+    cmp.metrics[0].current_n_errors = 1
+    cmp.missing_in_current.append("missing")
+    regs = find_regressions(cmp, require_ci=True, p_adjust="holm")
+    assert [r.metric for r in regs] == ["missing", "exact_match"]
 
 
 def test_lower_is_better_direction(make_eval) -> None:

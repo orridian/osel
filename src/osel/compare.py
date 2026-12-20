@@ -289,12 +289,25 @@ class Regression:
     reason: str
 
 
+def _holm_adjusted(metrics: list[MetricComparison]) -> dict[str, float]:
+    """Adjust all available p-values before filtering by direction or tolerance."""
+    ranked = sorted((mc.mcnemar_p, mc.metric) for mc in metrics if mc.mcnemar_p is not None)
+    adjusted: dict[str, float] = {}
+    running_max = 0.0
+    for rank, (p, name) in enumerate(ranked):
+        # The step-down procedure cannot reject a hypothesis after a non-rejection.
+        running_max = max(running_max, (len(ranked) - rank) * p)
+        adjusted[name] = min(1.0, running_max)
+    return adjusted
+
+
 def find_regressions(
     comparison: Comparison,
     *,
     tolerance: float = 0.0,
     per_metric: dict[str, float] | None = None,
     require_ci: bool = False,
+    p_adjust: str = "none",
     max_new_errors: int = 0,
 ) -> list[Regression]:
     """Return metrics that regressed.
@@ -308,8 +321,14 @@ def find_regressions(
       rule a system that crashes on hard examples could *improve* its mean;
     - its mean degraded by more than the allowed tolerance (``tolerance``, overridden per
       metric by ``per_metric``). With ``require_ci`` this rule also needs the paired CI to
-      exclude zero (the degradation is distinguishable from resampling noise).
+      exclude zero. With ``p_adjust="holm"`` it additionally needs a Holm-adjusted
+      McNemar p-value strictly below 1 minus the comparison confidence.
     """
+    if p_adjust not in ("none", "holm"):
+        raise InvalidInputError(f"Unknown p_adjust: {p_adjust!r}")
+    if p_adjust == "holm" and not require_ci:
+        raise InvalidInputError("--p-adjust holm requires --require-ci")
+    adjusted = _holm_adjusted(comparison.metrics) if p_adjust == "holm" else None
     limits = per_metric or {}
     out: list[Regression] = [
         Regression(m, float("inf"), limits.get(m, tolerance), "metric missing in current run")
@@ -339,6 +358,10 @@ def find_regressions(
             continue
         if require_ci and mc.ci_excludes_zero is not True:
             continue
+        if adjusted is not None:
+            p = adjusted.get(mc.metric)
+            if p is None or 1.0 - p <= comparison.confidence:
+                continue
         out.append(
             Regression(mc.metric, deg, allowed, f"mean degraded by {deg:.6g} (allowed {allowed:g})")
         )

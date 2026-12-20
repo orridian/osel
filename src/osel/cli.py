@@ -196,8 +196,16 @@ def cmd_check(args: argparse.Namespace) -> int:
         tolerance=args.tolerance,
         per_metric=_parse_max_drop(args.max_drop),
         require_ci=args.require_ci,
+        p_adjust=args.p_adjust,
         max_new_errors=args.max_new_errors,
     )
+    if args.p_adjust == "holm":
+        for mc in cmp.metrics:
+            if mc.mcnemar_p is None:
+                cmp.warnings.append(
+                    f"metric {mc.metric!r}: no p-value available for Holm adjustment; "
+                    "mean degradation cannot be confirmed. Use --paired-method auto for 0/1 metrics."
+                )
     if args.json:
         _out(
             to_json(
@@ -309,6 +317,10 @@ def build_parser() -> argparse.ArgumentParser:
     ck.add_argument(
         "--require-ci", action="store_true",
         help="only fail when the paired confidence interval also excludes zero",
+    )
+    ck.add_argument(
+        "--p-adjust", choices=["none", "holm"], default="none",
+        help="with --require-ci, also require a Holm-adjusted p-value below alpha (default: none)",
     )
     ck.add_argument(
         "--max-new-errors", type=int, default=0, metavar="N",

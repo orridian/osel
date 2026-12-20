@@ -76,6 +76,24 @@ Assumptions: examples are independent, with no clustered items and one predictio
 
 The default is still `bootstrap`, so existing verdicts do not change. When a metric is pass/fail and the bootstrap is in use, `osel compare` adds a warning suggesting `--paired-method auto`. A future release may make `auto` the default. That change will be announced in the changelog first.
 
+## Checking multiple metrics
+
+Run `osel check --baseline B --current C --require-ci --paired-method auto --p-adjust holm`
+to control the chance of a false positive across metrics. The default, `--p-adjust none`,
+keeps the existing decision rule.
+
+Holm adjustment ranks all available McNemar p-values from smallest to largest,
+including metrics that improved. Multiply each by the number of tests remaining
+(including itself), take the running maximum, and cap at 1. For example, raw values
+of 0.01, 0.03 and 0.20 become 0.03, 0.06 and 0.20. At 95% confidence only the
+first clears the strict 0.05 threshold. The drop must also exceed its tolerance
+and the paired interval must exclude zero.
+
+Metrics without p-values stay in the report with a warning and cannot trigger
+a mean regression under Holm. This includes every metric under the default
+bootstrap method. Missing metrics, unscored runs and excess errors still fail
+independently. Holm requires `--require-ci`.
+
 ## Repeated runs (`osel compare-repeated`)
 
 A single run per side only measures **data noise**: which examples happen to be in the eval set. Nondeterministic systems (sampling, temperature, tool timing) also vary from run to run. Run each side several times on the same dataset and compare them together:

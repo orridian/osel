@@ -11,7 +11,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 | `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json` |
 | `osel compare-repeated --baseline RUN... --current RUN...` | Compare repeated runs and split noise into run-to-run and data parts | `--json` |
 | `osel report RUN` | Export a report | `--format json\|text\|markdown`, `--full`, `--output/-o` |
-| `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--paired-method bootstrap\|auto`, `--missing-baseline fail\|warn`, `--json` |
+| `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--p-adjust none\|holm`, `--paired-method bootstrap\|auto`, `--missing-baseline fail\|warn`, `--json` |
 
 `RUN`, `BASELINE` and `CURRENT` accept a file path, a full run ID, a unique run-ID prefix, or `latest`.
 
