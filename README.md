@@ -69,8 +69,21 @@ Thank you to everyone who has improved OSEL:
 - [@henrivalle](https://github.com/henrivalle): scikit-learn how-to guide ([#20](https://github.com/orridian/osel/pull/20)), paired sample counts in `osel compare` ([#21](https://github.com/orridian/osel/pull/21))
 - [@MudassarGill](https://github.com/MudassarGill): "Add OSEL to an existing project" guide ([#31](https://github.com/orridian/osel/pull/31))
 - [@shengwen0928](https://github.com/shengwen0928): Markdown output for `osel report` ([#33](https://github.com/orridian/osel/pull/33))
+- [@Beehtrix](https://github.com/Beehtrix): installation, PowerShell and prediction-id docs ([#58](https://github.com/orridian/osel/pull/58), [#59](https://github.com/orridian/osel/pull/59), [#60](https://github.com/orridian/osel/pull/60))
+- [@suirindo](https://github.com/suirindo): tests that the quickstart output in the docs is real ([#57](https://github.com/orridian/osel/pull/57))
+- [@Iamgs05](https://github.com/Iamgs05): GitLab CI example ([#61](https://github.com/orridian/osel/pull/61))
+- [@lumen482](https://github.com/lumen482): dataset identity tests, `run list --json`, `eval run --quiet`, `regex_match` ([#56](https://github.com/orridian/osel/pull/56), [#63](https://github.com/orridian/osel/pull/63), [#64](https://github.com/orridian/osel/pull/64), [#66](https://github.com/orridian/osel/pull/66))
 
-Want to be next? Pick a [good first issue](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and read [CONTRIBUTING.md](CONTRIBUTING.md). Docs, examples and bug reports count as contributions too.
+## Help wanted
+
+osel is small and young, so a single PR makes a visible difference. Open work, sorted by how much context it needs:
+
+- **First contribution (an hour or two):** [good first issues](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): Wilson intervals, effect sizes, a "too few flips" warning, Markdown comparison reports, a quickstart translation.
+- **Research:** [add a benchmark to the leaderboard audit](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3Aresearch). Your result lands in a public table.
+- **Integrations:** [importers for lm-evaluation-harness and Inspect AI](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3Aintegration).
+- **Statistics:** [Holm correction](https://github.com/orridian/osel/issues/77), [repeated runs in `osel check`](https://github.com/orridian/osel/issues/78).
+
+Comment on an issue to claim it. **Every PR gets a first review within 48 hours.** Docs, examples and bug reports count as contributions too; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy
 
