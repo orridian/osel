@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- `osel import lm-eval SAMPLES.jsonl` and `osel.import_lm_eval(...)`: turn an lm-evaluation-harness `--log_samples` file into an osel run, using lm-eval's own per-sample scores (no re-scoring), so two lm-eval runs can be compared with osel's paired statistics. Dataset identity comes from lm-eval's `doc_hash`/`target_hash`, not the prompt (#80).
+
 ## [0.1.0a4] — 2026-12-20
 
 ### Added
