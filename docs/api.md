@@ -44,6 +44,7 @@ The callable is recorded as `module:qualname` for provenance only. osel does not
 | `load_dataset(path, encoding="utf-8") -> Dataset` | Load and validate; raises `InvalidInputError` with row-level `details` |
 | `osel.dataset.validate_dataset(path)` | `(dataset or None, [RowError])` without raising for row problems |
 | `load_config(path) -> EvalConfig` | Parse and validate a config |
+| `import_lm_eval(path, *, metrics=None, filter=None, name=None, lower_is_better=())` | lm-evaluation-harness `--log_samples` file → `RunRecord` (does not save); see [the guide](howto-lm-eval.md) |
 | `evaluate(examples, *, metrics, predict=None, predictions=None, name='run', seed=0, confidence=0.95, bootstrap_samples=1000)` | In-memory evaluation → `RunRecord` (does not save) |
 | `dataset_from_records(rows) -> Dataset` | Validate in-memory example dicts |
 | `run_evaluation(config) -> RunRecord` | Execute (does not save) |
