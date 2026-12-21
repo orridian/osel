@@ -45,9 +45,9 @@ osel compare a.json b.json --paired-method auto
 ```
 
 For 0/1 metrics such as `acc` or `exact_match`, `--paired-method auto` gives an exact paired
-interval and McNemar test, and shows how many questions flipped in each direction. In CI, use
-`osel check` with the same two files to fail the build only when a drop is larger than the noise
-(see [CI integration](ci-integration.md)).
+interval and McNemar test, and shows how many questions flipped in each direction. In CI,
+`osel check --baseline a.json --current b.json --require-ci --paired-method auto` fails the build
+only when a drop is larger than the noise (see [CI integration](ci-integration.md)).
 
 ## How the runs are matched
 

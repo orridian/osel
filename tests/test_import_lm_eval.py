@@ -144,3 +144,64 @@ def test_imported_run_matches_published_schema():
     schema = json.loads((root / "schemas" / "run-record-v1.schema.json").read_text(encoding="utf-8"))
     rec = osel.import_lm_eval(TWO, metrics=["exact_match"], filter="flexible-extract")
     jsonschema.Draft202012Validator(schema).validate(json.loads(json.dumps(rec.to_dict())))
+
+
+def _rows() -> list[dict]:
+    return [json.loads(line) for line in BASE.read_text(encoding="utf-8").splitlines()]
+
+
+def _write(tmp_path: Path, rows: list[dict], text: str | None = None) -> Path:
+    p = tmp_path / "samples_case.jsonl"
+    p.write_text(text if text is not None else "\n".join(json.dumps(r) for r in rows),
+                 encoding="utf-8")
+    return p
+
+
+def test_huge_integer_score_is_invalid_input_not_a_crash(tmp_path: Path):
+    line = BASE.read_text(encoding="utf-8").splitlines()[0].replace('"acc": 1.0', '"acc": 1' + "0" * 400)
+    with pytest.raises(InvalidInputError, match="not a finite number"):
+        osel.import_lm_eval(_write(tmp_path, [], line), metrics=["acc"])
+
+
+@pytest.mark.parametrize("value", [float("nan"), None])
+def test_nan_and_missing_scores_say_so(tmp_path: Path, value):
+    rows = _rows()
+    rows[0]["acc"] = value
+    p = _write(tmp_path, [], "\n".join(json.dumps(r) for r in rows).replace("NaN", "NaN"))
+    with pytest.raises(InvalidInputError, match="not a finite number") as info:
+        osel.import_lm_eval(p, metrics=["acc"])
+    assert "corpus-level" not in str(info.value)
+
+
+def test_fallback_hash_matches_lm_eval_formula(tmp_path: Path):
+    with_hashes = osel.import_lm_eval(BASE, metrics=["acc"]).dataset["identity"]
+    rows = _rows()
+    for r in rows:
+        del r["doc_hash"], r["target_hash"]
+    without = osel.import_lm_eval(_write(tmp_path, rows), metrics=["acc"]).dataset["identity"]
+    assert with_hashes == without
+
+
+def test_null_filter_is_treated_like_a_missing_filter(tmp_path: Path):
+    rows = _rows()
+    for r in rows:
+        r["filter"] = None
+    rec = osel.import_lm_eval(_write(tmp_path, rows), metrics=["acc"])
+    assert rec.config["filter"] == "none"
+
+
+def test_plain_string_metric_arguments_are_accepted(tmp_path: Path):
+    rec = osel.import_lm_eval(BASE, metrics="acc", lower_is_better="acc")  # type: ignore[arg-type]
+    assert set(rec.aggregates) == {"acc"} and rec.metrics["acc"]["higher_is_better"] is False
+    rows = _rows()
+    for r in rows:
+        r["metrics"] = "acc"
+    assert set(osel.import_lm_eval(_write(tmp_path, rows)).aggregates) == {"acc"}
+
+
+@pytest.mark.parametrize("bad", [None, {"a": 1}, 1.5, True])
+def test_invalid_doc_id_is_rejected(tmp_path: Path, bad):
+    rows = _rows()
+    rows[1]["doc_id"] = bad
+    with pytest.raises(InvalidInputError, match="doc_id"):
+        osel.import_lm_eval(_write(tmp_path, rows), metrics=["acc"])

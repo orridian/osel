@@ -24,7 +24,6 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from osel.dataset import canonical_json
 from osel.errors import InvalidInputError, MetricError
 from osel.record import RunRecord
 from osel.schema import Example
@@ -51,9 +50,27 @@ class PrecomputedScore:
             raise MetricError(f"no lm-eval score for {self.name!r}: {exc}") from exc
 
 
-def _sha(obj: Any) -> str:
-    text = obj if isinstance(obj, str) else canonical_json(obj)
+def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _doc_hash(doc: Any) -> str:
+    """lm-eval's own doc_hash formula, for logs written before it logged the hash."""
+    return _sha(json.dumps(doc, indent=2, default=str, ensure_ascii=False))
+
+
+def _filter_name(sample: dict[str, Any]) -> str:
+    value = sample.get("filter")
+    return "none" if value is None else str(value)
+
+
+def _names(value: Any) -> list[str]:
+    """A metric-name list; a single string means one name, not its letters."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    return [v for v in value if isinstance(v, str)]
 
 
 def _read_samples(path: Path, encoding: str) -> list[dict[str, Any]]:
@@ -76,6 +93,11 @@ def _read_samples(path: Path, encoding: str) -> list[dict[str, Any]]:
                 f"{path}: line {lineno} is not an lm-eval sample (no 'doc_id'); "
                 "use the samples_<task>_<time>.jsonl file written by --log_samples"
             )
+        doc_id = obj["doc_id"]
+        if isinstance(doc_id, bool) or not isinstance(doc_id, (int, str)):
+            raise InvalidInputError(
+                f"{path}: line {lineno} has doc_id {doc_id!r}; expected an integer or a string"
+            )
         samples.append(obj)
     if not samples:
         raise InvalidInputError(f"{path}: no samples found")
@@ -85,8 +107,17 @@ def _read_samples(path: Path, encoding: str) -> list[dict[str, Any]]:
 def _score_value(value: Any, metric: str, doc_id: Any) -> float:
     if isinstance(value, bool):
         return float(value)
-    if isinstance(value, (int, float)) and math.isfinite(value):
-        return float(value)
+    if isinstance(value, (int, float)):
+        try:
+            number = float(value)
+        except OverflowError:
+            number = math.inf
+        if math.isfinite(number):
+            return number
+    if value is None or isinstance(value, (int, float)):
+        raise InvalidInputError(
+            f"metric {metric!r} for doc_id {doc_id} is {value!r}, not a finite number"
+        )
     raise InvalidInputError(
         f"metric {metric!r} has a non-numeric per-sample value for doc_id {doc_id} "
         f"({type(value).__name__}); it is a corpus-level metric in lm-eval (e.g. bleu, f1 "
@@ -114,7 +145,7 @@ def import_lm_eval(
     src = Path(path)
     samples = _read_samples(src, encoding)
 
-    filters = sorted({str(s.get("filter", "none")) for s in samples})
+    filters = sorted({_filter_name(s) for s in samples})
     if filter is None:
         if len(filters) > 1:
             raise InvalidInputError(
@@ -128,14 +159,14 @@ def import_lm_eval(
                 f"no samples with filter {filter!r}; this file has: {', '.join(filters)}"
             )
         chosen_filter = filter
-    rows = [s for s in samples if str(s.get("filter", "none")) == chosen_filter]
+    rows = [s for s in samples if _filter_name(s) == chosen_filter]
 
     available: list[str] = []
     for s in rows:
-        for m in s.get("metrics") or []:
-            if isinstance(m, str) and m not in available:
+        for m in _names(s.get("metrics")):
+            if m not in available:
                 available.append(m)
-    wanted = list(metrics) if metrics is not None else []
+    wanted = list(dict.fromkeys(_names(metrics)))
     if not wanted:
         if len(available) != 1:
             raise InvalidInputError(
@@ -147,7 +178,7 @@ def import_lm_eval(
         raise InvalidInputError(
             f"metric(s) {', '.join(missing)} not in this file; available: {', '.join(available)}"
         )
-    lower = list(lower_is_better)
+    lower = _names(lower_is_better)
     stray = [m for m in lower if m not in wanted]
     if stray:
         raise InvalidInputError(
@@ -169,7 +200,7 @@ def import_lm_eval(
     predictions: dict[str, Any] = {}
     for s in rows:
         ex_id = str(s["doc_id"])
-        doc_hash = s.get("doc_hash") or _sha(s.get("doc"))
+        doc_hash = s.get("doc_hash") or _doc_hash(s.get("doc"))
         target_hash = s.get("target_hash") or _sha(str(s.get("target")))
         examples.append(
             {"id": ex_id, "input": {"doc_hash": doc_hash}, "reference": target_hash}
