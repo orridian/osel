@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Fixed
+- `osel compare` and `osel check` now warn when both sides resolve to the same run; exit codes are unchanged (#103).
+
 ## [0.1.0a4] — 2026-12-20
 
 ### Added
