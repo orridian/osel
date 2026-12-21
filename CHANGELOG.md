@@ -6,12 +6,13 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `osel import lm-eval SAMPLES.jsonl` and `osel.import_lm_eval(...)`: turn an lm-evaluation-harness `--log_samples` file into an osel run, using lm-eval's own per-sample scores (no re-scoring), so two lm-eval runs can be compared with osel's paired statistics. Dataset identity comes from lm-eval's `doc_hash`/`target_hash`, not the prompt (#80).
+- `osel check --require-ci --p-adjust holm` optionally corrects for multiple metrics and reports missing p-values (#77).
 - `osel report RUN --format csv` prints one row per example (`id`, one column per metric with empty cells when unscored, and `errors` count) (#105).
 
 ## [0.1.0a4] — 2026-12-20
 
 ### Added
-- `osel check --require-ci --p-adjust holm` optionally corrects for multiple metrics and reports missing p-values (#77).
 - `osel compare-repeated --baseline RUN... --current RUN...` and `osel.compare_repeated(...)`: compare several runs per side on the same dataset. Reports the paired interval of per-example averaged scores and splits the standard error into run-to-run (prediction) and data noise (Wang, arXiv 2512.21326).
 - `osel run list --json` prints a machine-readable array of stored runs (`run_id`, `created_at`, `name`, `path`), oldest first; an empty store prints `[]` (#26).
 - `osel eval run --quiet` prints only the saved-run line; the run record and exit code are unchanged (#2).
