@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- `osel report RUN --format csv` prints one row per example (`id`, one column per metric with empty cells when unscored, and `errors` count) (#105).
+
 ## [0.1.0a4] — 2026-12-20
 
 ### Added
