@@ -37,6 +37,7 @@ nav:
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
+      - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
       - CI integration: ci-integration.md
   - Reference:
       - CLI: cli.md

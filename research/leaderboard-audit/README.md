@@ -63,3 +63,7 @@ python research/leaderboard-audit/audit.py data results
 ```
 
 The run is deterministic (seeded bootstrap) and takes about 2–3 minutes in pure Python.
+
+## Tied with #1
+
+`tied_groups.py DATA_DIR results docs/leaderboard-ties.md` compares each benchmark's #1 with every other model (same filters and the same exact test) and writes `results/tied_with_top.csv` and the docs page [Leaderboard ties](../../docs/leaderboard-ties.md). On 14 of 27 benchmarks, #1 is statistically tied with at least one other model.
