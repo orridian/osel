@@ -35,11 +35,13 @@ nav:
       - Evaluate a scikit-learn classifier: howto-sklearn.md
       - Add OSEL to an existing project: howto-existing-project.md
       - Compare two lm-evaluation-harness runs: howto-lm-eval.md
+      - Compare two promptfoo runs: howto-promptfoo.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
       - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
       - "Power: how big a gap can you detect?": power.md
+      - Copy one file instead of adding a dependency: vendor.md
       - CI integration: ci-integration.md
       - "Teaching: class notebook": teaching.md
   - Reference:

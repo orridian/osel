@@ -6,7 +6,9 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `vendor/osel_paired.py`: a single-file, standard-library-only (Python 3.9+) MIT reference implementation of osel's paired statistics (exact McNemar, Newcombe paired interval, Wilson, Holm, seeded paired bootstrap, McNemar power) for projects that prefer copying one file to adding a dependency. Tests check it gives exactly the same numbers as osel. New docs page **Copy one file instead of adding a dependency**.
 - `osel power` and `osel.stats.mcnemar_power` / `min_detectable_difference` / `questions_needed`: exact power of the McNemar test, so you can see how big a pass/fail gap a benchmark can resolve (e.g. HumanEval at 15% disagreement: 8.7 points). New docs page **Power**.
+- `osel import promptfoo RESULTS.json` and `osel.import_promptfoo(...)`: turn one (prompt, provider) column of a promptfoo `eval -o results.json` file (results format versions 2 and 3) into an osel run with per-test `pass`, `score` and named assertion metrics, so two promptfoo evals can be compared test by test with exact McNemar statistics. Tests are paired by `testIdx` plus a hash of their vars; `--prompt`/`--provider`/`--column` pick a column. New guide **Compare two promptfoo runs**.
 - `osel report RUN --format csv` prints one row per example (`id`, one column per metric with empty cells when unscored, and `errors` count) (#105).
 
 ### Docs

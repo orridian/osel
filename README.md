@@ -11,6 +11,7 @@
 - **Records runs** as inspectable JSON: dataset identity, config (secrets redacted), metric versions, environment, git commit, per-example scores.
 - **Compares runs honestly.** It refuses incompatible comparisons (changed dataset or metric version) and reports paired bootstrap confidence intervals with stated assumptions.
 - **Checks for regressions in CI**, with explicit thresholds and stable exit codes.
+- **No dependency wanted?** Copy [`vendor/osel_paired.py`](vendor/osel_paired.py): one standard-library file with the same paired statistics (McNemar, Newcombe, Holm, bootstrap). See [Copy one file](https://orridian.github.io/osel/docs/vendor/).
 
 > ⚠️ **Security:** an osel config can name Python code to run (`system:` and custom metrics), and osel runs it with **no sandbox**. Only run configs you trust. See [docs/config.md](docs/config.md).
 

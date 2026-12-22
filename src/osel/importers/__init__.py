@@ -3,5 +3,6 @@
 from __future__ import annotations
 
 from osel.importers.lm_eval import import_lm_eval
+from osel.importers.promptfoo import import_promptfoo
 
-__all__ = ["import_lm_eval"]
+__all__ = ["import_lm_eval", "import_promptfoo"]
