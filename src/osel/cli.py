@@ -165,6 +165,47 @@ def cmd_import_lighteval(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_export_hf(args: argparse.Namespace) -> int:
+    from osel.hf_export import export_hf_eval_results
+
+    export = export_hf_eval_results(
+        RunStore(args.store).load(args.run),
+        model_id=args.model,
+        dataset_id=args.dataset,
+        task_id=args.task,
+        scale=args.scale,
+        metric=args.metric,
+        dataset_revision=args.dataset_revision,
+        date=args.date,
+        source_url=args.source_url,
+        source_name=args.source_name,
+        notes=args.notes,
+        allow_errors=args.allow_errors,
+    )
+    out = Path(args.output)
+    if out.suffix != ".yaml":
+        raise InvalidInputError(f"--output must end in .yaml (the Hub reads *.yaml), got {out}")
+    files = [(out, export.yaml_text)]
+    if args.card:
+        files.append((Path(args.card), export.card))
+        if out.resolve() == Path(args.card).resolve():
+            raise InvalidInputError("--output and --card must be different files")
+    existing = [str(p) for p, _ in files if p.exists()]
+    if existing and not args.force:
+        raise InvalidInputError("file already exists; pass --force to replace it", existing)
+    for path, text in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        _out(f"Wrote {path}")
+    _out(f"Nothing was uploaded. To publish, add the .yaml to .eval_results/ in {args.model}.")
+    if "date" not in export.entries[0]:
+        _out("No date written: this run does not record when the model was evaluated (use --date).")
+    if not args.card:
+        _out("\nModel card block (--card FILE writes it to a file):\n")
+        _out(export.card)
+    return EXIT_OK
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     _out(to_json(run_summary(record)) if args.json else render_run(record))
@@ -481,6 +522,34 @@ def build_parser() -> argparse.ArgumentParser:
     lv.add_argument("-o", "--output", help="also write the run record to this path")
     lv.add_argument("--json", action="store_true", help="print a JSON summary")
     lv.set_defaults(func=cmd_import_lighteval)
+
+    ex = sub.add_parser("export", help="write a run in another tool's format").add_subparsers(
+        dest="export_command", required=True, metavar="FORMAT"
+    )
+    hf = ex.add_parser(
+        "hf-eval-results",
+        help="write a Hugging Face .eval_results YAML file locally (never uploads)",
+    )
+    hf.add_argument("run", help="run ID, prefix, 'latest' or file path")
+    hf.add_argument("--model", required=True, metavar="ORG/NAME", help="Hub id of the model evaluated")
+    hf.add_argument("--dataset", required=True, metavar="ORG/NAME",
+                    help="Hub id of the benchmark dataset")
+    hf.add_argument("--task", required=True, metavar="ID",
+                    help="task id, as defined in the benchmark's eval.yaml")
+    hf.add_argument("--scale", required=True, choices=["percent", "as-is"],
+                    help="percent: multiply a 0-1 score by 100; as-is: leave it. Match the leaderboard")
+    hf.add_argument("--output", "-o", required=True, metavar="FILE.yaml", help="file to write")
+    hf.add_argument("--metric", help="metric to export; optional if the run has exactly one")
+    hf.add_argument("--dataset-revision", metavar="SHA", help="git SHA of the benchmark dataset used")
+    hf.add_argument("--date", help="when the model was evaluated (ISO-8601)")
+    hf.add_argument("--source-url", metavar="URL", help="link to logs, a paper or the full run")
+    hf.add_argument("--source-name", metavar="TEXT", help="display name for --source-url")
+    hf.add_argument("--notes", help="evaluation setup, e.g. '5-shot, no tools'; put before osel's notes")
+    hf.add_argument("--card", metavar="FILE.md", help="write the model card block here, not to stdout")
+    hf.add_argument("--allow-errors", action="store_true",
+                    help="export even if some examples could not be scored (stated in the notes)")
+    hf.add_argument("--force", action="store_true", help="replace existing files")
+    hf.set_defaults(func=cmd_export_hf)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"

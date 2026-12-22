@@ -73,6 +73,7 @@ Not listed (generated, don't upload): `.venv/` (Python environment), `website/no
 | `record.py` | Run record format; saves and loads runs; redacts secrets; records environment (Python, OS, git commit) but never environment variables; local run store with ID-prefix and `latest` lookup |
 | `stats.py` | Mean, standard deviation, quantiles, seeded bootstrap confidence intervals, paired differences, with assumptions documented |
 | `compare.py` | Compares two runs, refuses incompatible ones (dataset or metric version changed), computes paired statistics, finds regressions against thresholds |
+| `hf_export.py` | Hugging Face `.eval_results` export and model card uncertainty block; no network access |
 | `report.py` | Text and JSON output; statuses spelled out in words, never colour-only |
 | `cli.py` | The commands: `dataset validate`, `eval run`, `run show`, `run list`, `compare`, `report`, `check` |
 | `py.typed` | Marks the package as type-annotated |

@@ -47,6 +47,7 @@ The callable is recorded as `module:qualname` for provenance only. osel does not
 | `import_lm_eval(path, *, metrics=None, filter=None, name=None, lower_is_better=())` | lm-evaluation-harness `--log_samples` file → `RunRecord` (does not save); see [the guide](howto-lm-eval.md) |
 | `import_lighteval(path, *, metrics=None, name=None, lower_is_better=())` | Hugging Face lighteval details file (Parquet with `osel[lighteval]`, or a JSON Lines export) → `RunRecord` (does not save); see [the guide](howto-lighteval.md) |
 | `import_promptfoo(path, *, prompt=None, provider=None, column=None, name=None)` | One column of a promptfoo `eval -o results.json` file → `RunRecord` with `pass`, `score` and named metrics (does not save); see [the guide](howto-promptfoo.md) |
+| `osel.hf_export.export_hf_eval_results(record, *, model_id, dataset_id, task_id, scale, metric=None, ...)` | One metric → Hugging Face `.eval_results` content (`.entries`, `.yaml_text`) and a model card block (`.card`); does not write files; see [the guide](howto-huggingface.md) |
 | `evaluate(examples, *, metrics, predict=None, predictions=None, name='run', seed=0, confidence=0.95, bootstrap_samples=1000)` | In-memory evaluation → `RunRecord` (does not save) |
 | `dataset_from_records(rows) -> Dataset` | Validate in-memory example dicts |
 | `run_evaluation(config) -> RunRecord` | Execute (does not save) |
