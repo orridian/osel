@@ -16,5 +16,6 @@
 | Add my own metric | [Metrics](metrics.md) |
 | Know what the confidence intervals mean | [Statistics](statistics.md) |
 | Block regressions in CI | [CI integration](ci-integration.md) |
+| Read the docs in another language | [简体中文](zh/index.md) · [Português (Brasil)](pt-BR/index.md) · [日本語](ja/index.md) — community translations, awaiting native review ([Translations](translations.md)) |
 
 **Design principles:** local-first · plain JSON files · no telemetry · refuse misleading comparisons · stable exit codes.

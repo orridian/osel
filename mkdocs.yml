@@ -53,3 +53,17 @@ nav:
   - Architecture: architecture.md
   - Troubleshooting: troubleshooting.md
   - Contributing: contributing.md
+  - "Translations / 翻译 / Traduções / 翻訳":
+      - About translations: translations.md
+      - "简体中文":
+          - "首页 (README)": zh/index.md
+          - "快速上手": zh/quickstart.md
+          - "教学": zh/teaching.md
+      - "Português (Brasil)":
+          - "Início (README)": pt-BR/index.md
+          - "Início rápido": pt-BR/quickstart.md
+          - "Ensino": pt-BR/teaching.md
+      - "日本語":
+          - "トップ (README)": ja/index.md
+          - "クイックスタート": ja/quickstart.md
+          - "授業": ja/teaching.md
