@@ -6,7 +6,7 @@ This does not mean the leaderboards are wrong. It means that, for most adjacent 
 
 ## Data
 
-Per-question pass/fail results collected by the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Sida I. Wang et al., *Measuring all the noises of LLM Evals*, arXiv 2512.21326), release [`data-12-25-25`](https://github.com/all-the-noises/eval-arena/releases/tag/data-12-25-25). The raw data is not redistributed here. Download it from that release and run the script.
+Per-question pass/fail results collected by the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Sida I. Wang, *Measuring all the noises of LLM Evals*, arXiv 2512.21326), release [`data-12-25-25`](https://github.com/all-the-noises/eval-arena/releases/tag/data-12-25-25). The raw data is not redistributed here. Download it from that release and run the script.
 
 The benchmarks include HumanEval(+), MBPP(+), SWE-bench (Verified, Lite, full test, bash-only, multimodal), LiveCodeBench, Terminal-Bench 2.0, DS-1000, MMLU, GSM8K, HellaSwag, ARC-Challenge, PIQA, SIQA, NQ, TriviaQA, AGIEval, SAFIM and CRUXEval.
 

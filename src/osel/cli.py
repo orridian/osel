@@ -15,6 +15,7 @@ import sys
 import traceback
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from osel import __version__
 from osel.compare import compare_runs, find_regressions
@@ -247,6 +248,108 @@ def cmd_check(args: argparse.Namespace) -> int:
     return EXIT_REGRESSION if regressions else EXIT_OK
 
 
+def _disagreement_from_runs(paths: list[str], metric: str | None, store: RunStore) -> dict[str, Any]:
+    from osel.stats import is_binary
+
+    base, cur = store.load(paths[0]), store.load(paths[1])
+    names = [m for m in base.metrics if m in cur.metrics]
+    if metric is None:
+        binary = [
+            m for m in names
+            if is_binary(list(base.scores_by_id(m).values()))
+            and is_binary(list(cur.scores_by_id(m).values()))
+        ]
+        if len(binary) != 1:
+            raise InvalidInputError(
+                "choose a metric with --metric", [f"0/1 metrics in both runs: {binary or 'none'}"]
+            )
+        metric = binary[0]
+    if metric not in names:
+        raise InvalidInputError(f"metric {metric!r} is not in both runs", names)
+    b, c = base.scores_by_id(metric), cur.scores_by_id(metric)
+    ids = [i for i in b if i in c]
+    if not ids:
+        raise InvalidInputError("the two runs share no example IDs")
+    xs, ys = [b[i] for i in ids], [c[i] for i in ids]
+    if not (is_binary(xs) and is_binary(ys)):
+        raise InvalidInputError(f"metric {metric!r} is not 0/1 in both runs")
+    disagree = sum(1 for x, y in zip(xs, ys, strict=True) if x != y)
+    return {
+        "metric": metric,
+        "paired_questions": len(ids),
+        "disagreements": disagree,
+        "disagreement": disagree / len(ids),
+        "observed_gap": (sum(ys) - sum(xs)) / len(ids),
+    }
+
+
+def cmd_power(args: argparse.Namespace) -> int:
+    import math
+
+    from osel.stats import min_detectable_difference, questions_needed
+
+    def bad(msg: str) -> InvalidInputError:
+        return InvalidInputError(msg)
+
+    if not 0 < args.power < 1:
+        raise bad("--power must be between 0 and 1")
+    if not 0 < args.alpha < 1:
+        raise bad("--alpha must be between 0 and 1")
+    result: dict[str, Any] = {"power": args.power, "alpha": args.alpha}
+    rate = args.disagreement
+    n = args.questions
+    if args.from_runs:
+        if rate is not None:
+            raise bad("use either --disagreement or --from-runs, not both")
+        est = _disagreement_from_runs(args.from_runs, args.metric, RunStore(args.store))
+        result["from_runs"] = est
+        rate = est["disagreement"]
+        if n is None and args.gap is None:
+            n = est["paired_questions"]
+        if rate == 0:
+            raise bad("the two runs never disagree; the disagreement rate cannot be estimated")
+    if rate is None:
+        raise bad("give --disagreement R (fraction of questions where the two systems differ)"
+                  " or --from-runs A B")
+    if not 0 < rate <= 1:
+        raise bad("--disagreement must be in (0, 1]")
+    if (n is None) == (args.gap is None):
+        raise bad("give exactly one of --questions N or --gap G")
+    result["disagreement"] = rate
+    if n is not None:
+        if n < 1:
+            raise bad("--questions must be a positive integer")
+        mdd = min_detectable_difference(n, rate, args.power, args.alpha)
+        result.update(questions=n, min_detectable_gap=None if math.isinf(mdd) else mdd)
+        if args.json:
+            _out(to_json(result))
+        elif math.isinf(mdd):
+            _out(f"With {n} questions and {rate:.1%} disagreement, no gap can be detected"
+                 f" with {args.power:.0%} power at alpha={args.alpha:g}.")
+        else:
+            _out(f"With {n} questions and {rate:.1%} disagreement, the exact McNemar test"
+                 f" detects a gap of {100 * mdd:.1f} points or more with {args.power:.0%} power"
+                 f" (alpha={args.alpha:g}). Smaller true gaps will often look like ties.")
+    else:
+        gap = abs(args.gap)
+        if gap == 0 or gap > rate:
+            raise bad("--gap must be non-zero and at most the disagreement rate")
+        need = questions_needed(gap, rate, args.power, args.alpha)
+        result.update(gap=gap, questions_needed=need)
+        if args.json:
+            _out(to_json(result))
+        else:
+            _out(f"To detect a {100 * gap:.1f}-point gap at {rate:.1%} disagreement with"
+                 f" {args.power:.0%} power (alpha={args.alpha:g}), you need about {need}"
+                 " paired questions.")
+    if "from_runs" in result and not args.json:
+        est = result["from_runs"]
+        _out(f"(Estimated from runs: metric {est['metric']}, {est['disagreements']} of"
+             f" {est['paired_questions']} questions differ; observed gap"
+             f" {100 * est['observed_gap']:+.1f} points.)")
+    return EXIT_OK
+
+
 # --- parser ---------------------------------------------------------------------------------
 
 
@@ -380,6 +483,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ck.add_argument("--json", action="store_true")
     ck.set_defaults(func=cmd_check)
+
+    pw = sub.add_parser(
+        "power",
+        help="how big an accuracy gap a benchmark can resolve (exact McNemar power)",
+    )
+    pw.add_argument("--questions", type=int, metavar="N",
+                    help="number of paired questions; prints the minimum detectable gap")
+    pw.add_argument("--gap", type=float, metavar="G",
+                    help="accuracy gap as a fraction (0.02 = 2 points); prints questions needed")
+    pw.add_argument("--disagreement", type=float, metavar="R",
+                    help="fraction of questions on which the two systems' 0/1 scores differ")
+    pw.add_argument("--from-runs", nargs=2, metavar=("BASELINE", "CURRENT"),
+                    help="estimate the disagreement rate from two runs (IDs or file paths)")
+    pw.add_argument("--metric", help="0/1 metric to use with --from-runs")
+    pw.add_argument("--power", type=float, default=0.8, help="target power (default 0.8)")
+    pw.add_argument("--alpha", type=float, default=0.05, help="test level (default 0.05)")
+    pw.add_argument("--json", action="store_true")
+    pw.set_defaults(func=cmd_power)
     return p
 
 

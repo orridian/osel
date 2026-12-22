@@ -6,9 +6,20 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `osel power` and `osel.stats.mcnemar_power` / `min_detectable_difference` / `questions_needed`: exact power of the McNemar test, so you can see how big a pass/fail gap a benchmark can resolve (e.g. HumanEval at 15% disagreement: 8.7 points). New docs page **Power**.
+
+### Docs
+- New 45-minute class notebook `examples/notebooks/is-my-model-really-better.ipynb` (paired tests, McNemar, power on small benchmarks, Holm; Colab-ready) and an instructor guide, **Teaching** (`docs/teaching.md`).
+
+## [0.1.0a5] — 2026-12-21
+
+### Added
 - `osel import lm-eval SAMPLES.jsonl` and `osel.import_lm_eval(...)`: turn an lm-evaluation-harness `--log_samples` file into an osel run, using lm-eval's own per-sample scores (no re-scoring), so two lm-eval runs can be compared with osel's paired statistics. Dataset identity comes from lm-eval's `doc_hash`/`target_hash`, not the prompt (#80).
 - `osel check --require-ci --p-adjust holm` optionally corrects for multiple metrics and reports missing p-values (#77).
 - `osel report RUN --format csv` prints one row per example (`id`, one column per metric with empty cells when unscored, and `errors` count) (#105).
+
+### Docs
+- New page **Leaderboard ties**: for 27 public benchmarks, which models are statistically tied with #1 (14 of 27 have at least one), from `research/leaderboard-audit/tied_groups.py` (#107).
 
 ## [0.1.0a4] — 2026-12-20
 

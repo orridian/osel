@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.1.0a4"
+__version__ = "0.1.0a5"
 
 from osel.compare import Comparison, compare_runs, find_regressions
 from osel.config import EvalConfig, config_from_mapping, load_config
