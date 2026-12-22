@@ -134,9 +134,13 @@ def render_comparison(cmp: Comparison) -> str:
             )
     for mc in cmp.metrics:
         if mc.paired_method == "exact-binary" and mc.mcnemar_p is not None:
+            # b counts 1 -> 0 and c counts 0 -> 1; which of them is worse depends on the metric.
+            worse, better = mc.discordant_b, mc.discordant_c
+            if not mc.higher_is_better:
+                worse, better = better, worse
             lines.append(
                 f"  {mc.metric}: exact paired interval (Newcombe score); flips "
-                f"{mc.discordant_b} worse, {mc.discordant_c} better; McNemar exact p = {mc.mcnemar_p:.4g}"
+                f"{worse} worse, {better} better; McNemar exact p = {mc.mcnemar_p:.4g}"
             )
     if cmp.missing_in_current:
         lines.append(f"  missing in current: {', '.join(cmp.missing_in_current)}")

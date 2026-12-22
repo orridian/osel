@@ -10,6 +10,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
 
 ### Fixed
+- `osel compare` and `osel check` text output with `--paired-method auto` labelled flips the wrong way round for 0/1 metrics where lower is better: an improvement from 1 to 0 was counted as "worse". Only the label changes; counts, intervals, p-values and `--json` are the same.
 - Docs, class notebook and docstrings described the exact McNemar null as `min(b, c) ~ Binomial(b + c, 1/2)`; it is `b` that is binomial, and the p-value doubles the smaller tail. The computed p-values were always correct.
 
 ## [0.1.0a6] — 2026-12-22
