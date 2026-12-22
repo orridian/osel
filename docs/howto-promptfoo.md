@@ -104,12 +104,15 @@ and provider are **not** part of the identity: they are usually what you are com
   promptfoo writes version 3). JSONL, CSV, YAML and HTML outputs are not.
 - Runs made with `--repeat N` are refused, because the repetitions of a test are not independent
   examples. promptfoo 0.125.0 and later mark each repetition (`repeatGroupId`), so osel always
-  detects them. Older versions give each repetition its own `testIdx` and only record the count in
-  `config.evaluateOptions.repeat`. osel refuses such files when that setting is above 1. If the
-  setting is missing, osel can't tell repetitions apart and imports them, with a warning that
-  several tests share the same vars. (Red-team suites and tests that differ only in their
-  assertions can share vars legitimately, which is why this is a warning and not an error.) Run
-  without `--repeat`, or use `osel compare-repeated` for several runs per side.
+  detects them. Older versions give each repetition its own `testIdx` and record the repeat count
+  only when it was set in the config file (`evaluateOptions.repeat` or `commandLineOptions.repeat`);
+  osel refuses those files when the count is above 1. **A `--repeat` given on the command line to
+  promptfoo before 0.125 is not recorded in the output file**, so osel can't recognise those
+  repetitions. It imports them as separate tests and warns that several tests share the same vars.
+  If you see that warning on a file from an older promptfoo, check whether the eval used
+  `--repeat`. (Red-team suites and tests that differ only in their assertions can share vars
+  legitimately, which is why this is a warning and not an error.) Run without `--repeat`, or use
+  `osel compare-repeated` for several runs per side.
 - Red-team evals generate their attack vars (`promptfoo redteam run` / `redteam generate`), and a
   new generation gives new vars, so two such runs can't be paired. osel stops with a "dataset
   changed" error rather than pairing different attacks. Runs evaluated from the same generated test

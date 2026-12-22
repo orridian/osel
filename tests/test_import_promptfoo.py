@@ -238,6 +238,15 @@ def test_repeat_count_in_config_is_refused_for_pre_0125_files(tmp_path: Path):
                  str(_write(tmp_path, data))]) == 2
 
 
+def test_repeat_in_command_line_options_is_refused(tmp_path: Path):
+    data = _pre_0125_repeated()
+    data["config"]["commandLineOptions"] = {"repeat": 2}
+    with pytest.raises(InvalidInputError, match="--repeat"):
+        osel.import_promptfoo(_write(tmp_path, data))
+    data["config"]["commandLineOptions"] = {"repeat": 1}
+    assert any("share their vars" in w for w in osel.import_promptfoo(_write(tmp_path, data)).warnings)
+
+
 def test_repeat_of_one_in_config_is_not_refused(tmp_path: Path):
     data = _load()
     data["config"]["evaluateOptions"] = {"repeat": 1}

@@ -245,12 +245,16 @@ def import_promptfoo(
         raise InvalidInputError(f"{src}: no results found")
     col = _choose(columns, prompt, provider, column, src)
 
-    # promptfoo >= 0.125.0 marks repetitions with repeatGroupId; older files only record the
-    # requested count in config.evaluateOptions.repeat (each repetition gets its own testIdx).
+    # promptfoo >= 0.125.0 marks repetitions with repeatGroupId. Older files record the count
+    # only if it was set in the config (evaluateOptions / commandLineOptions); a CLI --repeat
+    # is not written to the file, so those runs are caught only by the duplicate-vars warning.
     config = data.get("config")
-    options = config.get("evaluateOptions") if isinstance(config, dict) else None
-    repeat = options.get("repeat") if isinstance(options, dict) else None
-    repeated = isinstance(repeat, (int, float)) and not isinstance(repeat, bool) and repeat > 1
+    repeated = False
+    for key in ("evaluateOptions", "commandLineOptions"):
+        options = config.get(key) if isinstance(config, dict) else None
+        repeat = options.get("repeat") if isinstance(options, dict) else None
+        if isinstance(repeat, (int, float)) and not isinstance(repeat, bool) and repeat > 1:
+            repeated = True
     if repeated or any(r.get("repeatGroupId") is not None for r in col.rows):
         raise InvalidInputError(
             f"{src.name} was run with --repeat: each test has several results per column, "
