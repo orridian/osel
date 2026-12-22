@@ -3,15 +3,19 @@
 lighteval saves one details file per task with ``--save-details`` (or pushes it to a
 ``details_<model>`` dataset on the Hub): ``details/<model>/<timestamp>/details_<task>_<timestamp>.parquet``,
 written by ``EvaluationTracker.save_details`` in ``src/lighteval/logging/evaluation_tracker.py``.
-Each row is one ``DetailsLogger.Detail`` (``src/lighteval/logging/info_loggers.py``). Two row
+Each row is one ``DetailsLogger.Detail`` (``src/lighteval/logging/info_loggers.py``). Three row
 layouts exist in the wild:
 
 * **lighteval >= 0.11**: three columns, ``doc`` (the ``Doc``: ``query``, ``choices``, ``gold_index``,
   ``instruction``, ``id``, ``task_name``, ``num_samples``, ...), ``model_response`` and ``metric``
   (a mapping from metric name to the per-sample value).
-* **lighteval <= 0.10**: flat columns ``example`` (the query), ``instruction``, ``choices``, ``gold``,
-  ``gold_index``, ``predictions``, ..., ``metrics`` (the per-sample mapping) and ``specifics``.
-  There is no document ID in this layout.
+* **lighteval 0.8 to 0.10**: flat, typed columns ``example`` (the query), ``instruction``,
+  ``choices``, ``gold``, ``gold_index``, ``predictions``, ..., ``metrics`` (the per-sample mapping)
+  and ``specifics``. There is no document ID in this layout.
+* **lighteval 0.4 to 0.7** (and 0.3 when typed columns failed): the same flat columns, but every
+  cell is ``str(value)``, e.g. ``metrics = "{'acc_norm': 0}"``. osel parses the cells it needs
+  (``metrics``, ``choices``, ``gold``, ``gold_index``) with :func:`ast.literal_eval`, never ``eval``,
+  and accepts only dicts, lists, strings, numbers, booleans and ``None``.
 
 The file is Parquet. lighteval has no JSON details output, so Parquet support needs ``pyarrow``
 (``pip install 'osel[lighteval]'``). A JSON Lines (or JSON array) export of the same rows, for
@@ -19,8 +23,10 @@ example ``datasets.Dataset.to_json``, is read with the standard library.
 
 Pairing key. lighteval >= 0.11 sets ``doc.id`` to the document's index in its evaluation split,
 before the seeded shuffle and before ``--max-samples`` is applied, so it is stable across runs and
-row order does not matter. Each example's ID is that ``doc.id``. For the older layout, which has no
-ID, the example ID is the first 16 hex digits of the content hash below. In both layouts the
+row order does not matter. Each example's ID is that ``doc.id``. For the older layouts, which have
+no ID, the example ID is the first 16 hex digits of the content hash below. If doc.ids repeat (a
+task evaluated on several splits restarts the index per split) but the content hashes are unique,
+those are used instead, with a warning. In every layout the
 example's input is a SHA-256 of the document content (``query``/``example``, ``instruction``,
 ``choices``, ``gold``/``gold_index``) as canonical JSON, so two files whose documents differ (another
 task version, prompt function or ``--max-samples``) get different dataset identities and osel
@@ -32,6 +38,7 @@ osel does not re-score anything: each score is lighteval's own per-sample metric
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib
 import json
@@ -48,6 +55,13 @@ _METRIC_REF = "osel.importers.lighteval:LightevalScore"
 _PARQUET_MAGIC = b"PAR1"
 _NEW_COLUMNS = ("doc", "metric")
 _LEGACY_COLUMNS = ("example", "instruction", "choices", "gold", "gold_index", "metrics")
+_STRING_CELL_COLUMNS = ("choices", "gold", "gold_index", "metrics")
+_LITERAL_TYPES = (dict, list, str, int, float, bool, type(None))
+_LAYOUT_NAMES = {
+    "doc": "lighteval>=0.11",
+    "flat": "lighteval 0.8-0.10",
+    "flat-str": "lighteval 0.3-0.7 (string cells)",
+}
 _INSTALL_HINT = (
     "reading lighteval Parquet details needs pyarrow: pip install 'osel[lighteval]' "
     "(or export the rows to JSON Lines and import that file)"
@@ -158,11 +172,30 @@ def _read_rows(path: Path, encoding: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _literal(value: Any, column: str, row: int, path: Path) -> Any:
+    """Parse one ``str(value)`` cell written by lighteval 0.3-0.7, safely (no ``eval``)."""
+    if not isinstance(value, str):
+        return value
+    try:
+        parsed = ast.literal_eval(value)
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+        raise InvalidInputError(
+            f"{path.name}: row {row} column {column!r} is the string {value[:80]!r}, which is not a "
+            "Python literal osel can read (lighteval 0.3-0.7 store every cell as str(value))"
+        ) from None
+    if not isinstance(parsed, _LITERAL_TYPES):
+        raise InvalidInputError(
+            f"{path.name}: row {row} column {column!r} holds a {type(parsed).__name__}; "
+            "expected a dict, list, string, number or boolean"
+        )
+    return parsed
+
+
 def _layout(row: dict[str, Any], path: Path) -> str:
     if isinstance(row.get("doc"), dict) and "metric" in row:
         return "doc"
     if "example" in row and "metrics" in row:
-        return "legacy"
+        return "flat-str" if isinstance(row.get("metrics"), str) else "flat"
     raise InvalidInputError(
         f"{path.name} is not a lighteval details file: expected columns doc/model_response/metric "
         "(lighteval >= 0.11) or example/.../metrics (older lighteval); use the "
@@ -220,6 +253,7 @@ def import_lighteval(
     rows = _read_rows(src, encoding)
     layout = _layout(rows[0], src)
     metric_col = "metric" if layout == "doc" else "metrics"
+    warnings: list[str] = []
 
     keyed: list[tuple[str, str, dict[str, Any]]] = []  # (example id, content hash, metric values)
     task_names: set[str] = set()
@@ -227,6 +261,10 @@ def import_lighteval(
     for i, row in enumerate(rows, start=1):
         if _layout(row, src) != layout:
             raise InvalidInputError(f"{src.name}: row {i} has a different layout from row 1")
+        if layout == "flat-str":
+            row = {
+                k: (_literal(v, k, i, src) if k in _STRING_CELL_COLUMNS else v) for k, v in row.items()
+            }
         values = row.get(metric_col)
         if values is None:
             values = {}
@@ -264,10 +302,18 @@ def import_lighteval(
             "import one task's details file at a time"
         )
 
-    counts: dict[str, int] = {}
-    for key, _digest, _values in keyed:
-        counts[key] = counts.get(key, 0) + 1
+    counts = _counts(k for k, _d, _v in keyed)
     dupes = [k for k, n in counts.items() if n > 1]
+    if dupes and layout == "doc":
+        by_content = _counts(d[:16] for _k, d, _v in keyed)
+        if all(n == 1 for n in by_content.values()):
+            warnings.append(
+                f"doc.id repeats in {src.name} ({len(dupes)} id(s), e.g. {dupes[0]}), probably because "
+                "the task evaluates several splits; examples are keyed by a hash of the document "
+                "content instead, so this run only compares with runs keyed the same way"
+            )
+            keyed = [(d[:16], d, v) for _k, d, v in keyed]
+            dupes = []
     if dupes:
         what = "doc.id" if layout == "doc" else "document (same query, choices and gold)"
         raise InvalidInputError(
@@ -314,7 +360,7 @@ def import_lighteval(
     task = next(iter(task_names), None) or _task_from_name(src)
     record.config["importer"] = "lighteval"
     record.config["source"] = src.name
-    record.config["layout"] = "lighteval>=0.11" if layout == "doc" else "lighteval<=0.10"
+    record.config["layout"] = _LAYOUT_NAMES[layout]
     if task:
         record.config["task"] = task
     if max_samples_per_doc > 1:
@@ -324,5 +370,13 @@ def import_lighteval(
             "lighteval's per-document aggregate (e.g. pass@k or maj@k), so pairing is per document, "
             "and the two runs should use the same number of samples"
         )
+    record.warnings.extend(warnings)
     record.dataset["path"] = src.name
     return record
+
+
+def _counts(keys: Iterable[str]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for key in keys:
+        counts[key] = counts.get(key, 0) + 1
+    return counts

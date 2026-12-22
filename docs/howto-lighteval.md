@@ -72,30 +72,40 @@ build only when a drop is larger than the noise (see [CI integration](ci-integra
 ## How the runs are matched
 
 lighteval shuffles documents (with a fixed seed) before evaluating them, so row order in the file
-means nothing. osel pairs examples by a key that does not depend on order:
+means nothing. osel pairs examples by a key that does not depend on order. lighteval has written
+details files in three layouts, and osel reads all of them:
 
-- **lighteval 0.11 and later** store each document as a `doc` column with an `id`: the document's
-  index in its evaluation split, set before the shuffle and before `--max-samples`. Each osel
-  example's ID is that `doc.id`.
-- **lighteval 0.10 and earlier** store flat columns (`example`, `choices`, `gold`, `gold_index`,
-  `metrics`, ...) and no ID. Each osel example's ID is the first 16 hex digits of the content hash
-  below.
+| lighteval version | Layout | osel example ID |
+|---|---|---|
+| 0.11 and later | Columns `doc`, `model_response`, `metric`. `doc.id` is the document's index in its evaluation split, set before the shuffle and before `--max-samples` | `doc.id` |
+| 0.8 to 0.10 | Flat, typed columns: `example` (the query), `instruction`, `choices`, `gold`, `gold_index`, `predictions`, ..., `metrics` (a mapping per row). No document ID | First 16 hex digits of the content hash |
+| 0.4 to 0.7 (and 0.3 when typed columns failed) | The same flat columns, but every cell is a string holding `str(value)`, e.g. `metrics` = `"{'acc_norm': 0}"`. Many public leaderboard details (e.g. Open Arabic LLM Leaderboard v2) use it | First 16 hex digits of the content hash |
 
-In both cases each example records a SHA-256 of the document content (the query, instruction,
+osel reads the string cells it needs (`metrics`, `choices`, `gold`, `gold_index`) with Python's
+`ast.literal_eval`, which only parses literals and never runs code. It accepts dicts, lists,
+strings, numbers, booleans and `None`. Any other cell is an error (exit 2). A string-cell file and a
+typed flat file of the same documents get the same dataset identity, so they can be compared.
+
+If a task evaluates more than one split, `doc.id` restarts at 0 in each split and repeats. When
+that happens and the documents themselves are all different, osel keys the examples by the content
+hash instead, with a warning.
+
+In every layout each example records a SHA-256 of the document content (the query, instruction,
 choices and gold answer), so the dataset identity changes if the documents change (another task
 version or prompt function, another `--max-samples`). osel then refuses to compare the runs
 instead of pairing the wrong rows. The model's responses and few-shot examples are not part of
 the key: they are usually what you are comparing.
 
-Because the two layouts use different keys, a run saved by lighteval 0.10 or earlier cannot be
-compared with one saved by 0.11 or later. Re-run the older one, or compare runs made with the same
-lighteval generation.
+Because the keys differ, a run saved by lighteval 0.10 or earlier cannot be compared with one saved
+by 0.11 or later. Re-run the older one, or compare runs made with versions on the same side of 0.11.
 
 ## What osel refuses or warns about
 
 | Situation | What happens |
 |---|---|
-| The same `doc.id` (or, in old files, the same document) appears twice | Error (exit 2): the rows cannot be paired one-to-one. This happens if several runs were concatenated, or if a task evaluates more than one split, whose indices then overlap |
+| The same `doc.id` appears twice, for different documents (a task evaluated on several splits) | Imported with a warning, keyed by the content hash instead of `doc.id` |
+| The same document appears twice (or `doc.id` repeats and the content hashes do too) | Error (exit 2): the rows cannot be paired one-to-one, e.g. because several runs were concatenated |
+| A string cell (lighteval 0.3 to 0.7) that is not a plain Python literal | Error naming the row and column |
 | Rows from several tasks in one file | Error: import one task's details file at a time |
 | A metric value that is not a number (e.g. `bleu`, which lighteval aggregates over the whole corpus) or is missing | Error naming the metric and the example; nothing is silently dropped |
 | Several generations per document (`num_samples` > 1, e.g. `pass@1:4_samples` or `maj@k`) | Imported, with a warning: each score is lighteval's per-document aggregate, so pairing is per document and both runs should use the same number of samples |

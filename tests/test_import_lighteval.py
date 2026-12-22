@@ -3,7 +3,8 @@
 The fixtures in ``tests/fixtures/lighteval/`` are small hand-written JSON Lines files with exactly the
 columns lighteval writes to ``details_<task>_<timestamp>.parquet``: ``doc``, ``model_response`` and
 ``metric`` for lighteval >= 0.11, and the flat ``example``/``choices``/``gold``/``gold_index``/
-``metrics``/... columns for lighteval <= 0.10 (see ``DetailsLogger.Detail`` in
+``metrics``/... columns for lighteval 0.8-0.10, and the same flat columns with every cell written as
+``str(value)`` for lighteval 0.4-0.7 (see ``DetailsLogger.Detail`` in
 ``src/lighteval/logging/info_loggers.py``). The Parquet tests write the same rows with pyarrow.
 """
 
@@ -26,6 +27,7 @@ BASE = FIX / "details_toy_mc_2026-12-21T10-00-00.000000.jsonl"
 CUR = FIX / "details_toy_mc_2026-12-21T11-00-00.000000.jsonl"
 GEN = FIX / "details_toy_gen_2026-12-21T10-00-00.000000.jsonl"
 LEGACY = FIX / "details_toy_mc_legacy_2026-12-21T10-00-00.000000.jsonl"
+STRCELLS = FIX / "details_toy_mc_strcells_2024-05-23T12-43-02.109891.jsonl"
 
 
 def _rows(path: Path = BASE) -> list[dict[str, Any]]:
@@ -92,7 +94,7 @@ def test_doc_ids_pointing_at_other_documents_do_not_compare(tmp_path: Path):
 
 def test_legacy_layout_is_keyed_by_content():
     rec = osel.import_lighteval(LEGACY, metrics=["acc"])
-    assert rec.config["layout"] == "lighteval<=0.10"
+    assert rec.config["layout"] == "lighteval 0.8-0.10"
     assert rec.config["task"] == "toy_mc_legacy"
     ids = [e["id"] for e in rec.examples]
     assert len(set(ids)) == 3 and all(len(i) == 16 for i in ids)
@@ -278,3 +280,66 @@ def test_imported_run_matches_published_schema():
     schema = json.loads((root / "schemas" / "run-record-v1.schema.json").read_text(encoding="utf-8"))
     for rec in (osel.import_lighteval(GEN), osel.import_lighteval(LEGACY, metrics=["acc"])):
         jsonschema.Draft202012Validator(schema).validate(json.loads(json.dumps(rec.to_dict())))
+
+
+def test_string_cell_layout_parses_and_matches_the_typed_layout():
+    rec = osel.import_lighteval(STRCELLS, metrics=["acc", "acc_norm"])
+    assert rec.config["layout"] == "lighteval 0.3-0.7 (string cells)"
+    typed = osel.import_lighteval(LEGACY, metrics=["acc", "acc_norm"])
+    assert rec.dataset["identity"] == typed.dataset["identity"]
+    assert rec.aggregates == typed.aggregates
+    assert _rows(STRCELLS)[0]["metrics"] == "{'acc': 1, 'acc_norm': 1}"
+
+
+def test_string_cell_layout_pairs_with_another_string_cell_run(tmp_path: Path):
+    rows = _rows(STRCELLS)
+    rows.reverse()
+    for r in rows:
+        r["metrics"] = "{'acc': 1, 'acc_norm': 1}"
+    cur = osel.import_lighteval(_write(tmp_path, rows), metrics=["acc"])
+    base = osel.import_lighteval(STRCELLS, metrics=["acc"])
+    assert osel.compare_runs(base, cur).metrics[0].delta == pytest.approx(1 / 3)
+
+
+def test_string_cell_layout_from_parquet(tmp_path: Path):
+    rec = osel.import_lighteval(_parquet(tmp_path, _rows(STRCELLS)), metrics=["acc"])
+    assert rec.dataset["identity"] == osel.import_lighteval(STRCELLS, metrics=["acc"]).dataset["identity"]
+
+
+@pytest.mark.parametrize(
+    ("cell", "message"),
+    [
+        ("__import__('os').getcwd()", "not a Python literal"),
+        ("{'acc': nan}", "not a Python literal"),
+        ("{1, 2}", "holds a set"),
+        ("b'acc'", "holds a bytes"),
+        ("[1, 2]", "no per-sample metric mapping"),
+    ],
+)
+def test_bad_string_cells_are_invalid_input_never_evaluated(tmp_path: Path, cell, message):
+    rows = _rows(STRCELLS)
+    rows[1]["metrics"] = cell
+    p = _write(tmp_path, rows)
+    with pytest.raises(InvalidInputError, match=message):
+        osel.import_lighteval(p, metrics=["acc"])
+    assert main(["import", "lighteval", str(p), "--metric", "acc"]) == 2
+
+
+def test_string_cell_non_numeric_metric_is_rejected(tmp_path: Path):
+    rows = _rows(STRCELLS)
+    rows[0]["metrics"] = "{'acc': ('pred', 'ref')}"  # tuples are not accepted inside either
+    with pytest.raises(InvalidInputError, match="corpus-level"):
+        osel.import_lighteval(_write(tmp_path, rows), metrics=["acc"])
+
+
+def test_doc_ids_repeating_across_splits_fall_back_to_content_keys(tmp_path: Path):
+    rows = _rows()
+    extra = json.loads(json.dumps(rows[0]))
+    extra["doc"]["query"] = "Question: 10-1?\nAnswer:"  # another split, same index
+    rows.append(extra)
+    rec = osel.import_lighteval(_write(tmp_path, rows), metrics=["acc"])
+    assert rec.aggregates["acc"]["n"] == 4
+    assert all(len(e["id"]) == 16 for e in rec.examples)
+    assert any("doc.id repeats" in w for w in rec.warnings)
+    again = osel.import_lighteval(_write(tmp_path, list(reversed(rows)), "other.jsonl"), metrics=["acc"])
+    assert again.dataset["identity"] == rec.dataset["identity"]
