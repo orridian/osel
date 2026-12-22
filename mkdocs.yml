@@ -52,4 +52,6 @@ nav:
       - Python API: api.md
   - Architecture: architecture.md
   - Troubleshooting: troubleshooting.md
-  - Contributing: contributing.md
+  - Contributing:
+      - Contributing: contributing.md
+      - Contributing an importer: contributing-an-importer.md
