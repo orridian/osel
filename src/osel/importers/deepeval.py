@@ -46,6 +46,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,7 @@ from osel.schema import Example
 _METRIC_REF = "osel.importers.deepeval:DeepEvalScore"
 _PASS = "pass"  # noqa: S105 - a metric name, not a password
 _PASS_SUFFIX = " [pass]"  # noqa: S105
+_DEFAULT_NAME = re.compile(r"(conversational_)?test_case_\d+")
 
 
 class DeepEvalScore:
@@ -111,6 +113,10 @@ def _read(path: Path, encoding: str) -> dict[str, Any]:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
         raise InvalidInputError(f"{path}: not valid JSON ({exc.msg})") from None
+    except ValueError as exc:  # e.g. an integer with more digits than Python allows
+        raise InvalidInputError(f"{path}: not valid JSON ({exc})") from None
+    except RecursionError:
+        raise InvalidInputError(f"{path}: JSON is nested too deeply") from None
     if not isinstance(data, dict):
         raise InvalidInputError(f"{path}: expected a JSON object (a DeepEval test run)")
     return data
@@ -296,8 +302,8 @@ def _cases_from_results(results: Iterable[Any]) -> list[_Case]:
 # --- metric direction --------------------------------------------------------------------------
 
 
-def _check_direction(cases: list[_Case], name: str, higher: bool) -> None:
-    """Refuse if DeepEval's own verdicts contradict the assumed direction for this metric."""
+def _contradiction(cases: list[_Case], name: str, higher: bool) -> str | None:
+    """The first case whose DeepEval verdict contradicts the direction, described; else None."""
     for c in cases:
         for m in c.metrics:
             if m["name"] != name:
@@ -308,16 +314,25 @@ def _check_direction(cases: list[_Case], name: str, higher: bool) -> None:
             if ok != ((s > t) if higher else (s < t)):
                 verdict = "passed" if ok else "failed"
                 side = "above" if s > t else "below"
-                hint = (
-                    f"if a lower {name!r} score is better (older DeepEval scored Bias, Toxicity "
-                    f"and Hallucination this way), pass --lower-is-better '{name}'"
-                    if higher else f"remove --lower-is-better '{name}'"
+                return (
+                    f"{name!r} (DeepEval {verdict} test case {c.name!r} with score {s} {side} "
+                    f"its threshold {t})"
                 )
-                raise InvalidInputError(
-                    f"metric {name!r}: DeepEval {verdict} test case {c.name!r} with score {s} "
-                    f"{side} its threshold {t}, which contradicts "
-                    f"{'higher' if higher else 'lower'}-is-better; {hint}"
-                )
+    return None
+
+
+def _check_encodable(data: Any, where: str) -> None:
+    """Refuse lone surrogates and pathologically deep nesting up front (they break hashing)."""
+    try:
+        json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
+    except UnicodeEncodeError:
+        raise InvalidInputError(
+            f"{where}: contains text that is not valid Unicode (a lone surrogate)"
+        ) from None
+    except RecursionError:
+        raise InvalidInputError(f"{where}: nested too deeply") from None
+    except ValueError as exc:
+        raise InvalidInputError(f"{where}: {exc}") from None
 
 
 # --- public API ----------------------------------------------------------------------------------
@@ -328,6 +343,7 @@ def import_deepeval(
     *,
     name: str | None = None,
     lower_is_better: Iterable[str] = (),
+    higher_is_better: Iterable[str] = (),
     encoding: str = "utf-8",
 ) -> RunRecord:
     """Build a run record from a DeepEval test run (not saved).
@@ -337,8 +353,10 @@ def import_deepeval(
     ``.deepeval/.latest_test_run.json``); the parsed JSON object; an ``EvaluationResult`` returned
     by ``deepeval.evaluate(...)``; or a list of its ``TestResult`` objects.
     ``lower_is_better``: metric names whose score is better when lower (default: higher is
-    better). Each metric's ``score``, ``threshold`` and ``success`` are only used to refuse a
-    direction that DeepEval's own verdicts contradict.
+    better). ``higher_is_better``: metric names stated to be better when higher. For a metric in
+    neither list, a direction contradicted by DeepEval's own verdicts (``score``, ``threshold``,
+    ``success``) is refused; for a metric named in either list it is only a warning (use this for
+    metrics whose pass rule is not a plain threshold, e.g. a band).
     """
     from osel.runner import evaluate
 
@@ -347,12 +365,14 @@ def import_deepeval(
     if isinstance(source, (str, Path)):
         src = Path(source)
         data = _unwrap(_read(src, encoding), str(src))
+        _check_encodable(data, str(src))
         cases = _cases_from_run(data, str(src))
         src_name = src.name
         default_name = src.stem.lstrip(".") or "deepeval"
         meta = data
     elif isinstance(source, Mapping):
         data = _unwrap(dict(source), "test run")
+        _check_encodable(data, "test run")
         cases = _cases_from_run(data, "test run")
         default_name = "deepeval"
         meta = data
@@ -371,18 +391,27 @@ def import_deepeval(
         )
     if not cases:
         raise InvalidInputError("the DeepEval test run has no test cases")
+    for c in cases:
+        _check_encodable([c.name, c.key, c.output], f"test case {c.name!r}")
 
     lower = [lower_is_better] if isinstance(lower_is_better, str) else list(lower_is_better)
+    upper = [higher_is_better] if isinstance(higher_is_better, str) else list(higher_is_better)
+    both = [m for m in lower if m in upper]
+    if both:
+        raise InvalidInputError(
+            f"metric {both[0]!r} is given both --lower-is-better and --higher-is-better"
+        )
 
     metric_names: list[str] = []
     for c in cases:
         for m in c.metrics:
             if m["name"] not in metric_names:
                 metric_names.append(m["name"])
-    unknown = [m for m in lower if m not in metric_names]
+    unknown = [(f, m) for f, ms in (("--lower-is-better", lower), ("--higher-is-better", upper))
+               for m in ms if m not in metric_names]
     if unknown:
         raise InvalidInputError(
-            f"--lower-is-better {unknown[0]!r} is not a metric in this run; metrics: "
+            f"{unknown[0][0]} {unknown[0][1]!r} is not a metric in this run; metrics: "
             + ", ".join(repr(m) for m in metric_names)
         )
     out_names = [_PASS] + [x for m in metric_names for x in (m, m + _PASS_SUFFIX)]
@@ -395,9 +424,42 @@ def import_deepeval(
 
     warnings: list[str] = []
     higher: dict[str, bool] = {}
+    contradictions: list[str] = []
     for mn in metric_names:
         higher[mn] = mn not in lower
-        _check_direction(cases, mn, higher[mn])
+        found = _contradiction(cases, mn, higher[mn])
+        if found is None:
+            continue
+        if mn in lower or mn in upper:
+            warnings.append(
+                f"metric {found}: DeepEval's verdicts do not follow a plain "
+                f"{'higher' if higher[mn] else 'lower'}-is-better threshold; using the direction "
+                "you gave"
+            )
+        else:
+            contradictions.append(found)
+    if contradictions:
+        raise InvalidInputError(
+            "DeepEval's own pass/fail verdicts contradict higher-is-better for: "
+            + "; ".join(contradictions)
+            + ". For each metric, pass --lower-is-better METRIC if a lower score is better (older "
+            "DeepEval scored Bias, Toxicity and Hallucination this way), or --higher-is-better "
+            "METRIC to state the direction yourself when its pass rule is not a plain threshold"
+        )
+
+    by_hash: dict[str, list[str]] = {}
+    for c in cases:
+        by_hash.setdefault(case_hash(c.key), []).append(c.name)
+    n_twins = sum(
+        len(names) for names in by_hash.values()
+        if len(names) > 1 and any(_DEFAULT_NAME.fullmatch(n) for n in names)
+    )
+    if n_twins:
+        warnings.append(
+            f"{n_twins} test cases have the same inputs as another case and are told apart only "
+            "by DeepEval's position-based default name; if their order changes between runs their "
+            "results can be swapped. Give them distinct names"
+        )
 
     examples: list[dict[str, Any]] = []
     predictions: dict[str, Any] = {}

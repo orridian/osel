@@ -194,12 +194,13 @@ def test_missing_metric_verdict_is_an_error_for_its_pass_metric(tmp_path: Path):
 
 
 def test_direction_defaults_to_higher_and_contradictions_are_refused(tmp_path: Path):
-    with pytest.raises(InvalidInputError, match="metric 'Toxicity'.*--lower-is-better 'Toxicity'"):
+    with pytest.raises(InvalidInputError, match="higher-is-better for: 'Toxicity'.*--lower-is-better"):
         osel.import_deepeval(MIXED)
     rec = osel.import_deepeval(MIXED, lower_is_better=["Toxicity"])
     assert rec.metrics["Toxicity"]["higher_is_better"] is False
-    with pytest.raises(InvalidInputError, match="contradicts lower-is-better"):
-        osel.import_deepeval(BASE, lower_is_better=["Answer Relevancy"])
+    rec = osel.import_deepeval(BASE, lower_is_better=["Answer Relevancy"])  # stated: warn only
+    assert rec.metrics["Answer Relevancy"]["higher_is_better"] is False
+    assert any("'Answer Relevancy'" in w and "direction you gave" in w for w in rec.warnings)
     with pytest.raises(InvalidInputError, match="not a metric"):
         osel.import_deepeval(BASE, lower_is_better="Faithfulness")
 
@@ -217,7 +218,7 @@ def test_direction_does_not_depend_on_the_run_outcome(tmp_path: Path):
     data["testCases"][0]["metricsData"][1].update(score=0.4, success=False)
     failing_low = osel.import_deepeval(_write(tmp_path, data), lower_is_better=["Toxicity"])
     assert clean_low.metrics["Toxicity"] == failing_low.metrics["Toxicity"]
-    with pytest.raises(InvalidInputError, match="contradicts higher-is-better"):
+    with pytest.raises(InvalidInputError, match="contradict higher-is-better"):
         osel.import_deepeval(_write(tmp_path, data))
 
 
@@ -417,10 +418,18 @@ def test_in_memory_conversations_match_the_file_and_refuse_reordering(tmp_path: 
 
 
 def test_deepeval_is_not_imported():
+    """Run in a fresh interpreter: an installed deepeval's pytest plugin would load it here."""
+    import subprocess
     import sys
 
-    osel.import_deepeval(BASE)
-    assert "deepeval" not in sys.modules
+    src = Path(__file__).resolve().parents[1] / "src"
+    code = (
+        "import sys; sys.path.insert(0, sys.argv[1]); import osel; "
+        "osel.import_deepeval(sys.argv[2]); print('deepeval' in sys.modules)"
+    )
+    out = subprocess.run([sys.executable, "-c", code, str(src), str(BASE)],
+                         capture_output=True, text=True, check=True).stdout
+    assert out.strip() == "False"
 
 
 def test_name_override():
@@ -472,3 +481,80 @@ def test_imported_run_matches_published_schema():
     for path in (CUR, MIXED):
         rec = osel.import_deepeval(path, lower_is_better=["Toxicity"] if path == MIXED else ())
         jsonschema.Draft202012Validator(schema).validate(json.loads(json.dumps(rec.to_dict())))
+
+
+def _band_run() -> dict[str, Any]:
+    """A band metric (passes when 0.4 <= score <= 0.6) and a plainly lower-is-better one."""
+    data = _load()
+    for i, c in enumerate(data["testCases"][:6]):
+        s = (0.5, 0.9, 0.1, 0.45, 0.95, 0.55)[i]
+        c["metricsData"].append({"name": "Length Band", "score": s, "threshold": 0.4,
+                                 "success": 0.4 <= s <= 0.6})
+        tox = (0.0, 0.8, 0.1, 0.9, 0.2, 0.0)[i]
+        c["metricsData"].append({"name": "Toxicity", "score": tox, "threshold": 0.5,
+                                 "success": tox <= 0.5})
+    return data
+
+
+def test_all_contradicting_metrics_are_listed_at_once(tmp_path: Path, capsys):
+    p = _write(tmp_path, _band_run())
+    with pytest.raises(InvalidInputError) as info:
+        osel.import_deepeval(p)
+    msg = str(info.value)
+    assert "'Length Band'" in msg and "'Toxicity'" in msg
+    assert "--lower-is-better" in msg and "--higher-is-better" in msg
+    assert main(["--store", str(tmp_path / "runs"), "import", "deepeval", str(p)]) == 2
+
+
+def test_higher_is_better_states_the_direction_and_skips_the_check(tmp_path: Path, capsys):
+    p = _write(tmp_path, _band_run())
+    rec = osel.import_deepeval(p, higher_is_better=["Length Band"], lower_is_better=["Toxicity"])
+    assert rec.metrics["Length Band"]["higher_is_better"] is True
+    assert rec.metrics["Toxicity"]["higher_is_better"] is False
+    assert any("'Length Band'" in w and "direction you gave" in w for w in rec.warnings)
+    assert not any("'Toxicity'" in w and "direction you gave" in w for w in rec.warnings)
+    assert main(["--store", str(tmp_path / "runs"), "import", "deepeval", str(p),
+                 "--higher-is-better", "Length Band", "--lower-is-better", "Toxicity"]) == 0
+
+
+def test_a_metric_in_both_direction_lists_is_invalid(tmp_path: Path):
+    with pytest.raises(InvalidInputError, match="both"):
+        osel.import_deepeval(BASE, lower_is_better=["Answer Relevancy"],
+                             higher_is_better=["Answer Relevancy"])
+    assert main(["--store", str(tmp_path / "runs"), "import", "deepeval", str(BASE),
+                 "--lower-is-better", "Answer Relevancy",
+                 "--higher-is-better", "Answer Relevancy"]) == 2
+    with pytest.raises(InvalidInputError, match="--higher-is-better 'Nope' is not a metric"):
+        osel.import_deepeval(BASE, higher_is_better=["Nope"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"testCases": [{"name": "a", "input": "x", "score": 1' + "0" * 5000 + "}]}",
+        '{"testCases": [{"name": "a", "input": "\\ud800"}]}',
+        '{"testCases": ' + "[" * 100000 + "]" * 100000 + "}",
+    ],
+    ids=["huge-int", "lone-surrogate", "deep-nesting"],
+)
+def test_hostile_json_exits_2(tmp_path: Path, text):
+    p = _write(tmp_path, text)
+    with pytest.raises(InvalidInputError):
+        osel.import_deepeval(p)
+    assert main(["--store", str(tmp_path / "runs"), "import", "deepeval", str(p)]) == 2
+
+
+def test_lone_surrogate_in_memory_is_invalid():
+    ev = _as_evaluation_result(BASE)
+    ev.test_results[0].name = "bad\ud800"
+    with pytest.raises(InvalidInputError, match="not valid Unicode"):
+        osel.import_deepeval(ev)
+
+
+def test_identical_default_named_cases_warn(tmp_path: Path):
+    data = _load()
+    twin = dict(data["testCases"][0], name="test_case_20", order=20)
+    data["testCases"].append(twin)
+    rec = osel.import_deepeval(_write(tmp_path, data))
+    assert any(w.startswith("2 test cases have the same inputs") for w in rec.warnings)
+    assert not any("same inputs" in w for w in osel.import_deepeval(BASE).warnings)

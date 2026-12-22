@@ -150,6 +150,7 @@ def cmd_import_deepeval(args: argparse.Namespace) -> int:
         args.results,
         name=args.name,
         lower_is_better=args.lower_is_better or (),
+        higher_is_better=args.higher_is_better or (),
     )
     path = RunStore(args.store).save(record)
     if args.output:
@@ -468,6 +469,10 @@ def build_parser() -> argparse.ArgumentParser:
     de.add_argument(
         "--lower-is-better", action="append", metavar="METRIC",
         help="DeepEval metric whose score is better when lower (repeatable; default: higher is better)",
+    )
+    de.add_argument(
+        "--higher-is-better", action="append", metavar="METRIC",
+        help="state that METRIC is better when higher and skip the threshold check (repeatable)",
     )
     de.add_argument("--name", help="run name (default: the file name)")
     de.add_argument("-o", "--output", help="also write the run record to this path")
