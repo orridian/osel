@@ -33,6 +33,8 @@ the most useful first contributions you can make. You do not need to know the co
    a maintainer updates the note at its top and the status in the table above. Until then the
    "awaiting review" note stays.
 
+**Keeping in sync:** a pull request that changes an English onboarding page or notebook cell should update the matching `docs/<lang>/` page or `examples/notebooks/i18n/<lang>.json` entry (rebuilding with the script), or open an issue tagging the translation as out of date.
+
 When an English page changes, its translation can fall behind. If you notice that, open an issue
 or a pull request; the English version always wins.
 
