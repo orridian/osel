@@ -27,6 +27,7 @@ nav:
   - Installation & upgrading: installation.md
   - Quick start: quickstart.md
   - Known limitations: known-limitations.md
+  - "Calculator: is this difference real?": calculator.md
   - Guides:
       - Concepts: concepts.md
       - Dataset schema: dataset-schema.md

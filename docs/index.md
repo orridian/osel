@@ -9,6 +9,7 @@
 |---|---|
 | Install or upgrade | [Installation](installation.md) |
 | Try it in 2 minutes | [Quick start](quickstart.md) |
+| Check whether two pass rates really differ, with no install | [Calculator: is this difference real?](calculator.md) |
 | Know what it can't do yet | [Known limitations](known-limitations.md) |
 | Understand runs, identity and comparisons | [Concepts](concepts.md) |
 | Prepare my data | [Dataset schema](dataset-schema.md) |

@@ -6,6 +6,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- New docs page **Is this difference real?**: a calculator that runs in the browser, with no install. Enter four paired counts or paste two 0/1 columns to get the paired difference, Newcombe 95% interval, exact McNemar p-value and a plain-language verdict. Tests compare its numbers with `vendor/osel_paired.py`.
 - `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
 
 ## [0.1.0a6] — 2026-12-22
