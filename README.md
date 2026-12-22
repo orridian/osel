@@ -32,6 +32,8 @@ osel check --baseline baseline.json --current current.json   # exits 1: v2 regre
 
 Expected results are documented in [examples/quickstart/README.md](examples/quickstart/README.md) and verified in CI.
 
+It worked? Tell us in 30 seconds with the [I ran osel](https://github.com/orridian/osel/issues/new?template=i_ran_osel.yml) check-in. osel has no telemetry, so this is the only way we know. Using it in a project? See [ADOPTERS.md](ADOPTERS.md).
+
 ## Commands
 
 | Command | Purpose |
