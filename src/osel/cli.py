@@ -143,6 +143,50 @@ def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _save_imported(args: argparse.Namespace, record: Any) -> int:
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json(run_summary(record)))
+    else:
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
+def cmd_import_phoenix(args: argparse.Namespace) -> int:
+    from osel.importers import import_phoenix
+
+    record = import_phoenix(
+        args.export,
+        metrics=args.metric,
+        pass_labels=args.pass_label,
+        repetition=args.repetition,
+        aggregate=args.aggregate,
+        name=args.name,
+        lower_is_better=args.lower_is_better or (),
+    )
+    return _save_imported(args, record)
+
+
+def cmd_import_langfuse(args: argparse.Namespace) -> int:
+    from osel.importers import import_langfuse
+
+    record = import_langfuse(
+        args.export,
+        experiment=args.experiment,
+        metrics=args.metric,
+        pass_labels=args.pass_label,
+        aggregate=args.aggregate,
+        name=args.name,
+        lower_is_better=args.lower_is_better or (),
+    )
+    return _save_imported(args, record)
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     _out(to_json(run_summary(record)) if args.json else render_run(record))
@@ -438,6 +482,44 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("-o", "--output", help="also write the run record to this path")
     pf.add_argument("--json", action="store_true", help="print a JSON summary")
     pf.set_defaults(func=cmd_import_promptfoo)
+    px = im.add_parser(
+        "phoenix",
+        help="import an Arize Phoenix experiment (Download JSON/CSV, GET /v1/experiments/ID/json)",
+    )
+    px.add_argument("export", help="experiment JSON or CSV downloaded from Phoenix")
+    px.add_argument(
+        "--repetition", type=int, metavar="N",
+        help="import only repetition N of an experiment run with repetitions",
+    )
+    lf = im.add_parser(
+        "langfuse",
+        help="import one Langfuse experiment (dataset run) from an experiment-items export",
+    )
+    lf.add_argument("export", help="JSON/JSONL of Langfuse experiment items with their scores")
+    lf.add_argument("--experiment", metavar="NAME_OR_ID", help="experiment (dataset run) to import")
+    for ip, what in ((px, "evaluator"), (lf, "score")):
+        ip.add_argument(
+            "--metric", action="append", metavar="NAME",
+            help=f"{what} to import (repeatable; default: every {what} with numeric values)",
+        )
+        ip.add_argument(
+            "--pass-label", action="append", metavar=f"{what.upper()}=LABEL",
+            help=f"import a {what}'s labels as 1 for LABEL and 0 for any other label "
+            "(repeatable; labels are never mapped otherwise)",
+        )
+        ip.add_argument(
+            "--aggregate", choices=["mean"],
+            help="average repeated runs of the same item (otherwise they are refused)",
+        )
+        ip.add_argument(
+            "--lower-is-better", action="append", metavar="METRIC",
+            help="imported metric where lower is better (repeatable)",
+        )
+        ip.add_argument("--name", help="run name (default: the file name)")
+        ip.add_argument("-o", "--output", help="also write the run record to this path")
+        ip.add_argument("--json", action="store_true", help="print a JSON summary")
+    px.set_defaults(func=cmd_import_phoenix)
+    lf.set_defaults(func=cmd_import_langfuse)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"

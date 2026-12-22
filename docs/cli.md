@@ -8,6 +8,8 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 | `osel eval run CONFIG` | Run an evaluation; saves it to the store | `--output/-o FILE`, `--name`, `--json`, `--quiet` |
 | `osel import lm-eval SAMPLES.jsonl` | Import an lm-evaluation-harness `--log_samples` file as a run; saves it to the store ([guide](howto-lm-eval.md)) | `--metric M` (repeatable), `--filter F`, `--lower-is-better M`, `--name`, `--output/-o FILE`, `--json` |
 | `osel import promptfoo RESULTS.json` | Import one (prompt, provider) column of a promptfoo `eval -o results.json` file as a run; saves it to the store ([guide](howto-promptfoo.md)) | `--prompt LABEL`, `--provider ID`, `--column N`, `--name`, `--output/-o FILE`, `--json` |
+| `osel import phoenix EXPORT.json\|.csv` | Import an Arize Phoenix experiment download (one metric per scored evaluator) as a run; saves it to the store ([guide](howto-phoenix.md)) | `--metric NAME` (repeatable), `--pass-label EVALUATOR=LABEL` (repeatable), `--repetition N`, `--aggregate mean`, `--lower-is-better M`, `--name`, `--output/-o FILE`, `--json` |
+| `osel import langfuse ITEMS.jsonl` | Import one Langfuse experiment (dataset run) from an experiment-items export as a run; saves it to the store ([guide](howto-langfuse.md)) | `--experiment NAME_OR_ID`, `--metric NAME` (repeatable), `--pass-label SCORE=LABEL` (repeatable), `--aggregate mean`, `--lower-is-better M`, `--name`, `--output/-o FILE`, `--json` |
 | `osel run show RUN` | Show a run summary | `--json` |
 | `osel run list [--json]` | List stored run IDs (oldest first), or a machine-readable run list | `--json` |
 | `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json` |

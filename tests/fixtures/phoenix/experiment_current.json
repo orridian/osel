@@ -1,0 +1,1085 @@
+[
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MQ==",
+    "repetition_number": 1,
+    "input": {
+      "question": "What is the capital of France?"
+    },
+    "reference_output": {
+      "answer": "Paris"
+    },
+    "output": "I am not sure",
+    "error": null,
+    "latency_ms": 812.5,
+    "start_time": "2026-12-20T10:00:07.123456+00:00",
+    "end_time": "2026-12-20T10:00:08.123456+00:00",
+    "trace_id": "trace001",
+    "prompt_token_count": 31,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "incorrect",
+        "score": 0.0,
+        "explanation": "correctness judged incorrect",
+        "trace_id": "eval001cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:00:08.123456+00:00",
+        "end_time": "2026-12-20T10:00:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.55,
+        "explanation": "relevance judged None",
+        "trace_id": "eval001rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:00:08.123456+00:00",
+        "end_time": "2026-12-20T10:00:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "neutral",
+        "score": null,
+        "explanation": "tone judged neutral",
+        "trace_id": "eval001ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:00:08.123456+00:00",
+        "end_time": "2026-12-20T10:00:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6Mg==",
+    "repetition_number": 1,
+    "input": {
+      "question": "What is 7 x 8?"
+    },
+    "reference_output": {
+      "answer": "56"
+    },
+    "output": "I am not sure",
+    "error": null,
+    "latency_ms": 813.5,
+    "start_time": "2026-12-20T10:01:07.123456+00:00",
+    "end_time": "2026-12-20T10:01:08.123456+00:00",
+    "trace_id": "trace011",
+    "prompt_token_count": 32,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "incorrect",
+        "score": 0.0,
+        "explanation": "correctness judged incorrect",
+        "trace_id": "eval011cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:01:08.123456+00:00",
+        "end_time": "2026-12-20T10:01:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.57,
+        "explanation": "relevance judged None",
+        "trace_id": "eval011rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:01:08.123456+00:00",
+        "end_time": "2026-12-20T10:01:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval011ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:01:08.123456+00:00",
+        "end_time": "2026-12-20T10:01:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6Mw==",
+    "repetition_number": 1,
+    "input": {
+      "question": "Who wrote Hamlet?"
+    },
+    "reference_output": {
+      "answer": "Shakespeare"
+    },
+    "output": "Shakespeare",
+    "error": null,
+    "latency_ms": 814.5,
+    "start_time": "2026-12-20T10:02:07.123456+00:00",
+    "end_time": "2026-12-20T10:02:08.123456+00:00",
+    "trace_id": "trace021",
+    "prompt_token_count": 33,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval021cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:02:08.123456+00:00",
+        "end_time": "2026-12-20T10:02:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.59,
+        "explanation": "relevance judged None",
+        "trace_id": "eval021rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:02:08.123456+00:00",
+        "end_time": "2026-12-20T10:02:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval021ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:02:08.123456+00:00",
+        "end_time": "2026-12-20T10:02:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6NA==",
+    "repetition_number": 1,
+    "input": {
+      "question": "Boiling point of water in C?"
+    },
+    "reference_output": {
+      "answer": "100"
+    },
+    "output": "100",
+    "error": null,
+    "latency_ms": 815.5,
+    "start_time": "2026-12-20T10:03:07.123456+00:00",
+    "end_time": "2026-12-20T10:03:08.123456+00:00",
+    "trace_id": "trace031",
+    "prompt_token_count": 34,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": null,
+        "explanation": null,
+        "trace_id": "eval031cor",
+        "error": "LLM judge returned unparseable output",
+        "metadata": {},
+        "start_time": "2026-12-20T10:03:08.123456+00:00",
+        "end_time": "2026-12-20T10:03:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.61,
+        "explanation": "relevance judged None",
+        "trace_id": "eval031rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:03:08.123456+00:00",
+        "end_time": "2026-12-20T10:03:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "neutral",
+        "score": null,
+        "explanation": "tone judged neutral",
+        "trace_id": "eval031ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:03:08.123456+00:00",
+        "end_time": "2026-12-20T10:03:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6NQ==",
+    "repetition_number": 1,
+    "input": {
+      "question": "Largest planet?"
+    },
+    "reference_output": {
+      "answer": "Jupiter"
+    },
+    "output": "Jupiter",
+    "error": null,
+    "latency_ms": 816.5,
+    "start_time": "2026-12-20T10:04:07.123456+00:00",
+    "end_time": "2026-12-20T10:04:08.123456+00:00",
+    "trace_id": "trace041",
+    "prompt_token_count": 35,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval041cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:04:08.123456+00:00",
+        "end_time": "2026-12-20T10:04:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.63,
+        "explanation": "relevance judged None",
+        "trace_id": "eval041rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:04:08.123456+00:00",
+        "end_time": "2026-12-20T10:04:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval041ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:04:08.123456+00:00",
+        "end_time": "2026-12-20T10:04:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6Ng==",
+    "repetition_number": 1,
+    "input": {
+      "question": "Chemical symbol for gold?"
+    },
+    "reference_output": {
+      "answer": "Au"
+    },
+    "output": "Au",
+    "error": null,
+    "latency_ms": 817.5,
+    "start_time": "2026-12-20T10:05:07.123456+00:00",
+    "end_time": "2026-12-20T10:05:08.123456+00:00",
+    "trace_id": "trace051",
+    "prompt_token_count": 36,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval051cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:05:08.123456+00:00",
+        "end_time": "2026-12-20T10:05:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.65,
+        "explanation": "relevance judged None",
+        "trace_id": "eval051rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:05:08.123456+00:00",
+        "end_time": "2026-12-20T10:05:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval051ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:05:08.123456+00:00",
+        "end_time": "2026-12-20T10:05:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6Nw==",
+    "repetition_number": 1,
+    "input": {
+      "question": "Square root of 81?"
+    },
+    "reference_output": {
+      "answer": "9"
+    },
+    "output": "9",
+    "error": null,
+    "latency_ms": 818.5,
+    "start_time": "2026-12-20T10:06:07.123456+00:00",
+    "end_time": "2026-12-20T10:06:08.123456+00:00",
+    "trace_id": "trace061",
+    "prompt_token_count": 37,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval061cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:06:08.123456+00:00",
+        "end_time": "2026-12-20T10:06:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.67,
+        "explanation": "relevance judged None",
+        "trace_id": "eval061rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:06:08.123456+00:00",
+        "end_time": "2026-12-20T10:06:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "neutral",
+        "score": null,
+        "explanation": "tone judged neutral",
+        "trace_id": "eval061ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:06:08.123456+00:00",
+        "end_time": "2026-12-20T10:06:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6OA==",
+    "repetition_number": 1,
+    "input": {
+      "question": "Capital of Japan?"
+    },
+    "reference_output": {
+      "answer": "Tokyo"
+    },
+    "output": "Tokyo",
+    "error": null,
+    "latency_ms": 819.5,
+    "start_time": "2026-12-20T10:07:07.123456+00:00",
+    "end_time": "2026-12-20T10:07:08.123456+00:00",
+    "trace_id": "trace071",
+    "prompt_token_count": 38,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval071cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:07:08.123456+00:00",
+        "end_time": "2026-12-20T10:07:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.69,
+        "explanation": "relevance judged None",
+        "trace_id": "eval071rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:07:08.123456+00:00",
+        "end_time": "2026-12-20T10:07:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval071ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:07:08.123456+00:00",
+        "end_time": "2026-12-20T10:07:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6OQ==",
+    "repetition_number": 1,
+    "input": {
+      "question": "How many continents?"
+    },
+    "reference_output": {
+      "answer": "7"
+    },
+    "output": "7",
+    "error": null,
+    "latency_ms": 820.5,
+    "start_time": "2026-12-20T10:08:07.123456+00:00",
+    "end_time": "2026-12-20T10:08:08.123456+00:00",
+    "trace_id": "trace081",
+    "prompt_token_count": 39,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval081cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:08:08.123456+00:00",
+        "end_time": "2026-12-20T10:08:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.71,
+        "explanation": "relevance judged None",
+        "trace_id": "eval081rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:08:08.123456+00:00",
+        "end_time": "2026-12-20T10:08:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval081ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:08:08.123456+00:00",
+        "end_time": "2026-12-20T10:08:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTA=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Author of 1984?"
+    },
+    "reference_output": {
+      "answer": "Orwell"
+    },
+    "output": "Orwell",
+    "error": null,
+    "latency_ms": 821.5,
+    "start_time": "2026-12-20T10:09:07.123456+00:00",
+    "end_time": "2026-12-20T10:09:08.123456+00:00",
+    "trace_id": "trace091",
+    "prompt_token_count": 40,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval091cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:09:08.123456+00:00",
+        "end_time": "2026-12-20T10:09:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.73,
+        "explanation": "relevance judged None",
+        "trace_id": "eval091rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:09:08.123456+00:00",
+        "end_time": "2026-12-20T10:09:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "neutral",
+        "score": null,
+        "explanation": "tone judged neutral",
+        "trace_id": "eval091ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:09:08.123456+00:00",
+        "end_time": "2026-12-20T10:09:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTE=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Fastest land animal?"
+    },
+    "reference_output": {
+      "answer": "Cheetah"
+    },
+    "output": "Cheetah",
+    "error": null,
+    "latency_ms": 822.5,
+    "start_time": "2026-12-20T10:10:07.123456+00:00",
+    "end_time": "2026-12-20T10:10:08.123456+00:00",
+    "trace_id": "trace101",
+    "prompt_token_count": 41,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval101cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:10:08.123456+00:00",
+        "end_time": "2026-12-20T10:10:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.75,
+        "explanation": "relevance judged None",
+        "trace_id": "eval101rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:10:08.123456+00:00",
+        "end_time": "2026-12-20T10:10:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval101ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:10:08.123456+00:00",
+        "end_time": "2026-12-20T10:10:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTI=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Smallest prime?"
+    },
+    "reference_output": {
+      "answer": "2"
+    },
+    "output": "2",
+    "error": null,
+    "latency_ms": 823.5,
+    "start_time": "2026-12-20T10:11:07.123456+00:00",
+    "end_time": "2026-12-20T10:11:08.123456+00:00",
+    "trace_id": "trace111",
+    "prompt_token_count": 42,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval111cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:11:08.123456+00:00",
+        "end_time": "2026-12-20T10:11:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.77,
+        "explanation": "relevance judged None",
+        "trace_id": "eval111rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:11:08.123456+00:00",
+        "end_time": "2026-12-20T10:11:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval111ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:11:08.123456+00:00",
+        "end_time": "2026-12-20T10:11:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTM=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Capital of Canada?"
+    },
+    "reference_output": {
+      "answer": "Ottawa"
+    },
+    "output": "Ottawa",
+    "error": null,
+    "latency_ms": 824.5,
+    "start_time": "2026-12-20T10:12:07.123456+00:00",
+    "end_time": "2026-12-20T10:12:08.123456+00:00",
+    "trace_id": "trace121",
+    "prompt_token_count": 43,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval121cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:12:08.123456+00:00",
+        "end_time": "2026-12-20T10:12:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.79,
+        "explanation": "relevance judged None",
+        "trace_id": "eval121rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:12:08.123456+00:00",
+        "end_time": "2026-12-20T10:12:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "neutral",
+        "score": null,
+        "explanation": "tone judged neutral",
+        "trace_id": "eval121ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:12:08.123456+00:00",
+        "end_time": "2026-12-20T10:12:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTQ=",
+    "repetition_number": 1,
+    "input": {
+      "question": "H2O is?"
+    },
+    "reference_output": {
+      "answer": "Water"
+    },
+    "output": "Water",
+    "error": null,
+    "latency_ms": 825.5,
+    "start_time": "2026-12-20T10:13:07.123456+00:00",
+    "end_time": "2026-12-20T10:13:08.123456+00:00",
+    "trace_id": "trace131",
+    "prompt_token_count": 44,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval131cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:13:08.123456+00:00",
+        "end_time": "2026-12-20T10:13:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.81,
+        "explanation": "relevance judged None",
+        "trace_id": "eval131rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:13:08.123456+00:00",
+        "end_time": "2026-12-20T10:13:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval131ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:13:08.123456+00:00",
+        "end_time": "2026-12-20T10:13:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTU=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Days in a leap year?"
+    },
+    "reference_output": {
+      "answer": "366"
+    },
+    "output": "366",
+    "error": null,
+    "latency_ms": 826.5,
+    "start_time": "2026-12-20T10:14:07.123456+00:00",
+    "end_time": "2026-12-20T10:14:08.123456+00:00",
+    "trace_id": "trace141",
+    "prompt_token_count": 45,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval141cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:14:08.123456+00:00",
+        "end_time": "2026-12-20T10:14:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.83,
+        "explanation": "relevance judged None",
+        "trace_id": "eval141rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:14:08.123456+00:00",
+        "end_time": "2026-12-20T10:14:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval141ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:14:08.123456+00:00",
+        "end_time": "2026-12-20T10:14:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTY=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Painter of the Mona Lisa?"
+    },
+    "reference_output": {
+      "answer": "da Vinci"
+    },
+    "output": "da Vinci",
+    "error": null,
+    "latency_ms": 827.5,
+    "start_time": "2026-12-20T10:15:07.123456+00:00",
+    "end_time": "2026-12-20T10:15:08.123456+00:00",
+    "trace_id": "trace151",
+    "prompt_token_count": 46,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval151cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:15:08.123456+00:00",
+        "end_time": "2026-12-20T10:15:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.85,
+        "explanation": "relevance judged None",
+        "trace_id": "eval151rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:15:08.123456+00:00",
+        "end_time": "2026-12-20T10:15:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "neutral",
+        "score": null,
+        "explanation": "tone judged neutral",
+        "trace_id": "eval151ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:15:08.123456+00:00",
+        "end_time": "2026-12-20T10:15:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTc=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Speed of light (km/s, approx)?"
+    },
+    "reference_output": {
+      "answer": "300000"
+    },
+    "output": "300000",
+    "error": null,
+    "latency_ms": 828.5,
+    "start_time": "2026-12-20T10:16:07.123456+00:00",
+    "end_time": "2026-12-20T10:16:08.123456+00:00",
+    "trace_id": "trace161",
+    "prompt_token_count": 47,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval161cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:16:08.123456+00:00",
+        "end_time": "2026-12-20T10:16:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.87,
+        "explanation": "relevance judged None",
+        "trace_id": "eval161rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:16:08.123456+00:00",
+        "end_time": "2026-12-20T10:16:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval161ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:16:08.123456+00:00",
+        "end_time": "2026-12-20T10:16:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTg=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Capital of Kenya?"
+    },
+    "reference_output": {
+      "answer": "Nairobi"
+    },
+    "output": "Nairobi",
+    "error": null,
+    "latency_ms": 829.5,
+    "start_time": "2026-12-20T10:17:07.123456+00:00",
+    "end_time": "2026-12-20T10:17:08.123456+00:00",
+    "trace_id": "trace171",
+    "prompt_token_count": 48,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval171cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:17:08.123456+00:00",
+        "end_time": "2026-12-20T10:17:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.89,
+        "explanation": "relevance judged None",
+        "trace_id": "eval171rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:17:08.123456+00:00",
+        "end_time": "2026-12-20T10:17:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "friendly",
+        "score": null,
+        "explanation": "tone judged friendly",
+        "trace_id": "eval171ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:17:08.123456+00:00",
+        "end_time": "2026-12-20T10:17:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MTk=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Freezing point of water in F?"
+    },
+    "reference_output": {
+      "answer": "32"
+    },
+    "output": "32",
+    "error": null,
+    "latency_ms": 830.5,
+    "start_time": "2026-12-20T10:18:07.123456+00:00",
+    "end_time": "2026-12-20T10:18:08.123456+00:00",
+    "trace_id": "trace181",
+    "prompt_token_count": 49,
+    "completion_token_count": 6,
+    "annotations": [
+      {
+        "name": "correctness",
+        "annotator_kind": "LLM",
+        "label": "correct",
+        "score": 1.0,
+        "explanation": "correctness judged correct",
+        "trace_id": "eval181cor",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:18:08.123456+00:00",
+        "end_time": "2026-12-20T10:18:09.123456+00:00"
+      },
+      {
+        "name": "relevance",
+        "annotator_kind": "LLM",
+        "label": null,
+        "score": 0.91,
+        "explanation": "relevance judged None",
+        "trace_id": "eval181rel",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:18:08.123456+00:00",
+        "end_time": "2026-12-20T10:18:09.123456+00:00"
+      },
+      {
+        "name": "tone",
+        "annotator_kind": "LLM",
+        "label": "neutral",
+        "score": null,
+        "explanation": "tone judged neutral",
+        "trace_id": "eval181ton",
+        "error": null,
+        "metadata": {},
+        "start_time": "2026-12-20T10:18:08.123456+00:00",
+        "end_time": "2026-12-20T10:18:09.123456+00:00"
+      }
+    ]
+  },
+  {
+    "example_id": "RGF0YXNldEV4YW1wbGU6MjA=",
+    "repetition_number": 1,
+    "input": {
+      "question": "Longest river?"
+    },
+    "reference_output": {
+      "answer": "Nile"
+    },
+    "output": null,
+    "error": "openai.RateLimitError: 429",
+    "latency_ms": 831.5,
+    "start_time": "2026-12-20T10:19:07.123456+00:00",
+    "end_time": "2026-12-20T10:19:08.123456+00:00",
+    "trace_id": "trace191",
+    "prompt_token_count": 50,
+    "completion_token_count": null,
+    "annotations": []
+  }
+]

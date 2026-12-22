@@ -1,0 +1,2057 @@
+{
+  "data": [
+    {
+      "id": "obs-qa-candidate-00",
+      "traceId": "tr-qa-candidate-00",
+      "startTime": "2026-12-20T11:00:00.000Z",
+      "endTime": "2026-12-20T11:00:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0000",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "What is the capital of France?"
+      },
+      "output": "not sure",
+      "expectedOutput": "Paris",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": false,
+          "id": "sc-qa-candidate-00-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:00:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:00:05.100Z",
+          "updatedAt": "2026-12-20T11:00:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-00"
+          },
+          "stringValue": "False"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.55,
+          "id": "sc-qa-candidate-00-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:00:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:00:05.100Z",
+          "updatedAt": "2026-12-20T11:00:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-00"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 0.0,
+          "id": "sc-qa-candidate-00-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:00:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:00:05.100Z",
+          "updatedAt": "2026-12-20T11:00:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-00"
+          },
+          "stringValue": "fail"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-00-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:00:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:00:05.100Z",
+          "updatedAt": "2026-12-20T11:00:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-00"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-01",
+      "traceId": "tr-qa-candidate-01",
+      "startTime": "2026-12-20T11:01:00.000Z",
+      "endTime": "2026-12-20T11:01:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0001",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "What is 7 x 8?"
+      },
+      "output": "not sure",
+      "expectedOutput": "56",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": false,
+          "id": "sc-qa-candidate-01-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:01:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:01:05.100Z",
+          "updatedAt": "2026-12-20T11:01:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-01"
+          },
+          "stringValue": "False"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.57,
+          "id": "sc-qa-candidate-01-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:01:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:01:05.100Z",
+          "updatedAt": "2026-12-20T11:01:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-01"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 0.0,
+          "id": "sc-qa-candidate-01-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:01:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:01:05.100Z",
+          "updatedAt": "2026-12-20T11:01:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-01"
+          },
+          "stringValue": "fail"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-01-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:01:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:01:05.100Z",
+          "updatedAt": "2026-12-20T11:01:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-01"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-02",
+      "traceId": "tr-qa-candidate-02",
+      "startTime": "2026-12-20T11:02:00.000Z",
+      "endTime": "2026-12-20T11:02:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0002",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Who wrote Hamlet?"
+      },
+      "output": "Shakespeare",
+      "expectedOutput": "Shakespeare",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-02-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:02:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:02:05.100Z",
+          "updatedAt": "2026-12-20T11:02:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-02"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.59,
+          "id": "sc-qa-candidate-02-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:02:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:02:05.100Z",
+          "updatedAt": "2026-12-20T11:02:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-02"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-02-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:02:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:02:05.100Z",
+          "updatedAt": "2026-12-20T11:02:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-02"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-02-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:02:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:02:05.100Z",
+          "updatedAt": "2026-12-20T11:02:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-02"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-03",
+      "traceId": "tr-qa-candidate-03",
+      "startTime": "2026-12-20T11:03:00.000Z",
+      "endTime": "2026-12-20T11:03:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0003",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Boiling point of water in C?"
+      },
+      "output": "100",
+      "expectedOutput": "100",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-03-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:03:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:03:05.100Z",
+          "updatedAt": "2026-12-20T11:03:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-03"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.61,
+          "id": "sc-qa-candidate-03-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:03:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:03:05.100Z",
+          "updatedAt": "2026-12-20T11:03:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-03"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-03-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:03:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:03:05.100Z",
+          "updatedAt": "2026-12-20T11:03:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-03"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-03-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:03:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:03:05.100Z",
+          "updatedAt": "2026-12-20T11:03:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-03"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-04",
+      "traceId": "tr-qa-candidate-04",
+      "startTime": "2026-12-20T11:04:00.000Z",
+      "endTime": "2026-12-20T11:04:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0004",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Largest planet?"
+      },
+      "output": "Jupiter",
+      "expectedOutput": "Jupiter",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-04-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:04:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:04:05.100Z",
+          "updatedAt": "2026-12-20T11:04:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-04"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.63,
+          "id": "sc-qa-candidate-04-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:04:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:04:05.100Z",
+          "updatedAt": "2026-12-20T11:04:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-04"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-04-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:04:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:04:05.100Z",
+          "updatedAt": "2026-12-20T11:04:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-04"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-04-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:04:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:04:05.100Z",
+          "updatedAt": "2026-12-20T11:04:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-04"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-05",
+      "traceId": "tr-qa-candidate-05",
+      "startTime": "2026-12-20T11:05:00.000Z",
+      "endTime": "2026-12-20T11:05:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0005",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Chemical symbol for gold?"
+      },
+      "output": "Au",
+      "expectedOutput": "Au",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-05-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:05:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:05:05.100Z",
+          "updatedAt": "2026-12-20T11:05:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-05"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.65,
+          "id": "sc-qa-candidate-05-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:05:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:05:05.100Z",
+          "updatedAt": "2026-12-20T11:05:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-05"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-05-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:05:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:05:05.100Z",
+          "updatedAt": "2026-12-20T11:05:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-05"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-05-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:05:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:05:05.100Z",
+          "updatedAt": "2026-12-20T11:05:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-05"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-06",
+      "traceId": "tr-qa-candidate-06",
+      "startTime": "2026-12-20T11:06:00.000Z",
+      "endTime": "2026-12-20T11:06:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0006",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Square root of 81?"
+      },
+      "output": "9",
+      "expectedOutput": "9",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-06-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:06:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:06:05.100Z",
+          "updatedAt": "2026-12-20T11:06:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-06"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.67,
+          "id": "sc-qa-candidate-06-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:06:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:06:05.100Z",
+          "updatedAt": "2026-12-20T11:06:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-06"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-06-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:06:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:06:05.100Z",
+          "updatedAt": "2026-12-20T11:06:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-06"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-06-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:06:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:06:05.100Z",
+          "updatedAt": "2026-12-20T11:06:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-06"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-07",
+      "traceId": "tr-qa-candidate-07",
+      "startTime": "2026-12-20T11:07:00.000Z",
+      "endTime": "2026-12-20T11:07:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0007",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Capital of Japan?"
+      },
+      "output": "Tokyo",
+      "expectedOutput": "Tokyo",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-07-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:07:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:07:05.100Z",
+          "updatedAt": "2026-12-20T11:07:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-07"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.69,
+          "id": "sc-qa-candidate-07-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:07:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:07:05.100Z",
+          "updatedAt": "2026-12-20T11:07:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-07"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-07-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:07:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:07:05.100Z",
+          "updatedAt": "2026-12-20T11:07:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-07"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-07-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:07:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:07:05.100Z",
+          "updatedAt": "2026-12-20T11:07:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-07"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-08",
+      "traceId": "tr-qa-candidate-08",
+      "startTime": "2026-12-20T11:08:00.000Z",
+      "endTime": "2026-12-20T11:08:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0008",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "How many continents?"
+      },
+      "output": "7",
+      "expectedOutput": "7",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-08-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:08:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:08:05.100Z",
+          "updatedAt": "2026-12-20T11:08:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-08"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.71,
+          "id": "sc-qa-candidate-08-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:08:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:08:05.100Z",
+          "updatedAt": "2026-12-20T11:08:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-08"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-08-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:08:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:08:05.100Z",
+          "updatedAt": "2026-12-20T11:08:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-08"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-08-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:08:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:08:05.100Z",
+          "updatedAt": "2026-12-20T11:08:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-08"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-09",
+      "traceId": "tr-qa-candidate-09",
+      "startTime": "2026-12-20T11:09:00.000Z",
+      "endTime": "2026-12-20T11:09:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0009",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Author of 1984?"
+      },
+      "output": "Orwell",
+      "expectedOutput": "Orwell",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-09-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:09:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:09:05.100Z",
+          "updatedAt": "2026-12-20T11:09:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-09"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.73,
+          "id": "sc-qa-candidate-09-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:09:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:09:05.100Z",
+          "updatedAt": "2026-12-20T11:09:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-09"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-09-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:09:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:09:05.100Z",
+          "updatedAt": "2026-12-20T11:09:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-09"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-09-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:09:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:09:05.100Z",
+          "updatedAt": "2026-12-20T11:09:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-09"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-10",
+      "traceId": "tr-qa-candidate-10",
+      "startTime": "2026-12-20T11:10:00.000Z",
+      "endTime": "2026-12-20T11:10:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0010",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Fastest land animal?"
+      },
+      "output": "Cheetah",
+      "expectedOutput": "Cheetah",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-10-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:10:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:10:05.100Z",
+          "updatedAt": "2026-12-20T11:10:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-10"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.75,
+          "id": "sc-qa-candidate-10-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:10:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:10:05.100Z",
+          "updatedAt": "2026-12-20T11:10:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-10"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-10-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:10:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:10:05.100Z",
+          "updatedAt": "2026-12-20T11:10:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-10"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-10-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:10:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:10:05.100Z",
+          "updatedAt": "2026-12-20T11:10:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-10"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-11",
+      "traceId": "tr-qa-candidate-11",
+      "startTime": "2026-12-20T11:11:00.000Z",
+      "endTime": "2026-12-20T11:11:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0011",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Smallest prime?"
+      },
+      "output": "2",
+      "expectedOutput": "2",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-11-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:11:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:11:05.100Z",
+          "updatedAt": "2026-12-20T11:11:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-11"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.77,
+          "id": "sc-qa-candidate-11-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:11:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:11:05.100Z",
+          "updatedAt": "2026-12-20T11:11:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-11"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-11-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:11:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:11:05.100Z",
+          "updatedAt": "2026-12-20T11:11:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-11"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-11-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:11:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:11:05.100Z",
+          "updatedAt": "2026-12-20T11:11:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-11"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-12",
+      "traceId": "tr-qa-candidate-12",
+      "startTime": "2026-12-20T11:12:00.000Z",
+      "endTime": "2026-12-20T11:12:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0012",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Capital of Canada?"
+      },
+      "output": "Ottawa",
+      "expectedOutput": "Ottawa",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-12-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:12:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:12:05.100Z",
+          "updatedAt": "2026-12-20T11:12:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-12"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.79,
+          "id": "sc-qa-candidate-12-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:12:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:12:05.100Z",
+          "updatedAt": "2026-12-20T11:12:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-12"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-12-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:12:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:12:05.100Z",
+          "updatedAt": "2026-12-20T11:12:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-12"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-12-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:12:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:12:05.100Z",
+          "updatedAt": "2026-12-20T11:12:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-12"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-13",
+      "traceId": "tr-qa-candidate-13",
+      "startTime": "2026-12-20T11:13:00.000Z",
+      "endTime": "2026-12-20T11:13:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0013",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "H2O is?"
+      },
+      "output": "Water",
+      "expectedOutput": "Water",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-13-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:13:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:13:05.100Z",
+          "updatedAt": "2026-12-20T11:13:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-13"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.81,
+          "id": "sc-qa-candidate-13-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:13:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:13:05.100Z",
+          "updatedAt": "2026-12-20T11:13:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-13"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-13-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:13:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:13:05.100Z",
+          "updatedAt": "2026-12-20T11:13:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-13"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-13-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:13:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:13:05.100Z",
+          "updatedAt": "2026-12-20T11:13:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-13"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-14",
+      "traceId": "tr-qa-candidate-14",
+      "startTime": "2026-12-20T11:14:00.000Z",
+      "endTime": "2026-12-20T11:14:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0014",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Days in a leap year?"
+      },
+      "output": "366",
+      "expectedOutput": "366",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-14-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:14:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:14:05.100Z",
+          "updatedAt": "2026-12-20T11:14:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-14"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.83,
+          "id": "sc-qa-candidate-14-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:14:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:14:05.100Z",
+          "updatedAt": "2026-12-20T11:14:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-14"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-14-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:14:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:14:05.100Z",
+          "updatedAt": "2026-12-20T11:14:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-14"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-14-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:14:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:14:05.100Z",
+          "updatedAt": "2026-12-20T11:14:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-14"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-15",
+      "traceId": "tr-qa-candidate-15",
+      "startTime": "2026-12-20T11:15:00.000Z",
+      "endTime": "2026-12-20T11:15:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0015",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Painter of the Mona Lisa?"
+      },
+      "output": "da Vinci",
+      "expectedOutput": "da Vinci",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-15-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:15:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:15:05.100Z",
+          "updatedAt": "2026-12-20T11:15:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-15"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.85,
+          "id": "sc-qa-candidate-15-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:15:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:15:05.100Z",
+          "updatedAt": "2026-12-20T11:15:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-15"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-15-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:15:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:15:05.100Z",
+          "updatedAt": "2026-12-20T11:15:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-15"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-15-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:15:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:15:05.100Z",
+          "updatedAt": "2026-12-20T11:15:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-15"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-16",
+      "traceId": "tr-qa-candidate-16",
+      "startTime": "2026-12-20T11:16:00.000Z",
+      "endTime": "2026-12-20T11:16:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0016",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Speed of light (km/s, approx)?"
+      },
+      "output": "300000",
+      "expectedOutput": "300000",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-16-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:16:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:16:05.100Z",
+          "updatedAt": "2026-12-20T11:16:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-16"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.87,
+          "id": "sc-qa-candidate-16-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:16:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:16:05.100Z",
+          "updatedAt": "2026-12-20T11:16:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-16"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-16-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:16:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:16:05.100Z",
+          "updatedAt": "2026-12-20T11:16:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-16"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-16-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:16:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:16:05.100Z",
+          "updatedAt": "2026-12-20T11:16:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-16"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-17",
+      "traceId": "tr-qa-candidate-17",
+      "startTime": "2026-12-20T11:17:00.000Z",
+      "endTime": "2026-12-20T11:17:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0017",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Capital of Kenya?"
+      },
+      "output": "Nairobi",
+      "expectedOutput": "Nairobi",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-17-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:17:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:17:05.100Z",
+          "updatedAt": "2026-12-20T11:17:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-17"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.89,
+          "id": "sc-qa-candidate-17-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:17:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:17:05.100Z",
+          "updatedAt": "2026-12-20T11:17:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-17"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-17-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:17:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:17:05.100Z",
+          "updatedAt": "2026-12-20T11:17:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-17"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-17-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:17:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:17:05.100Z",
+          "updatedAt": "2026-12-20T11:17:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-17"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-18",
+      "traceId": "tr-qa-candidate-18",
+      "startTime": "2026-12-20T11:18:00.000Z",
+      "endTime": "2026-12-20T11:18:01.000Z",
+      "level": "DEFAULT",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0018",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Freezing point of water in F?"
+      },
+      "output": "32",
+      "expectedOutput": "32",
+      "scores": [
+        {
+          "dataType": "BOOLEAN",
+          "value": true,
+          "id": "sc-qa-candidate-18-exact_match",
+          "projectId": "proj-demo",
+          "name": "exact_match",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:18:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:18:05.100Z",
+          "updatedAt": "2026-12-20T11:18:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-18"
+          },
+          "stringValue": "True"
+        },
+        {
+          "dataType": "NUMERIC",
+          "value": 0.91,
+          "id": "sc-qa-candidate-18-helpfulness",
+          "projectId": "proj-demo",
+          "name": "helpfulness",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:18:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:18:05.100Z",
+          "updatedAt": "2026-12-20T11:18:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-18"
+          }
+        },
+        {
+          "dataType": "CATEGORICAL",
+          "value": 1.0,
+          "id": "sc-qa-candidate-18-verdict",
+          "projectId": "proj-demo",
+          "name": "verdict",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:18:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:18:05.100Z",
+          "updatedAt": "2026-12-20T11:18:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-18"
+          },
+          "stringValue": "pass"
+        },
+        {
+          "dataType": "TEXT",
+          "value": null,
+          "id": "sc-qa-candidate-18-judge_notes",
+          "projectId": "proj-demo",
+          "name": "judge_notes",
+          "source": "EVAL",
+          "timestamp": "2026-12-20T11:18:05.000Z",
+          "environment": "default",
+          "createdAt": "2026-12-20T11:18:05.100Z",
+          "updatedAt": "2026-12-20T11:18:05.100Z",
+          "comment": null,
+          "configId": null,
+          "metadata": {},
+          "authorUserId": null,
+          "queueId": null,
+          "subject": {
+            "type": "TRACE",
+            "traceId": "tr-qa-candidate-18"
+          },
+          "stringValue": "looks fine"
+        }
+      ]
+    },
+    {
+      "id": "obs-qa-candidate-19",
+      "traceId": "tr-qa-candidate-19",
+      "startTime": "2026-12-20T11:19:00.000Z",
+      "endTime": "2026-12-20T11:19:01.000Z",
+      "level": "ERROR",
+      "environment": "sdk-experiment",
+      "experimentId": "exp-cand-0002",
+      "experimentName": "qa-candidate",
+      "experimentItemId": "cm4item0019",
+      "experimentDatasetId": "cm4dataset0001",
+      "experimentItemVersion": "2026-12-01T09:00:00.000Z",
+      "input": {
+        "question": "Longest river?"
+      },
+      "output": "Nile",
+      "expectedOutput": "Nile",
+      "scores": []
+    }
+  ],
+  "meta": {}
+}

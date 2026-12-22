@@ -13,7 +13,7 @@ body:
     attributes:
       label: What worked?
       options:
-        - label: I got results from osel (`osel eval run`, or an `osel import` of lm-eval / promptfoo results)
+        - label: I got results from osel (`osel eval run`, or an `osel import` of lm-eval / promptfoo / Phoenix / Langfuse results)
           required: true
         - label: I compared two runs (`osel compare`)
         - label: I use `osel check` (or the GitHub Action) in CI

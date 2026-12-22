@@ -46,6 +46,8 @@ The callable is recorded as `module:qualname` for provenance only. osel does not
 | `load_config(path) -> EvalConfig` | Parse and validate a config |
 | `import_lm_eval(path, *, metrics=None, filter=None, name=None, lower_is_better=())` | lm-evaluation-harness `--log_samples` file → `RunRecord` (does not save); see [the guide](howto-lm-eval.md) |
 | `import_promptfoo(path, *, prompt=None, provider=None, column=None, name=None)` | One column of a promptfoo `eval -o results.json` file → `RunRecord` with `pass`, `score` and named metrics (does not save); see [the guide](howto-promptfoo.md) |
+| `import_phoenix(path, *, metrics=None, pass_labels=None, repetition=None, aggregate=None, name=None, lower_is_better=())` | Arize Phoenix experiment JSON/CSV download → `RunRecord`, one metric per scored evaluator; labels mapped to 0/1 only via `pass_labels` (does not save); see [the guide](howto-phoenix.md) |
+| `import_langfuse(path, *, experiment=None, metrics=None, pass_labels=None, aggregate=None, name=None, lower_is_better=())` | One experiment from a Langfuse experiment-items export (JSON/JSONL) → `RunRecord`, one metric per NUMERIC/BOOLEAN score (does not save); see [the guide](howto-langfuse.md) |
 | `evaluate(examples, *, metrics, predict=None, predictions=None, name='run', seed=0, confidence=0.95, bootstrap_samples=1000)` | In-memory evaluation → `RunRecord` (does not save) |
 | `dataset_from_records(rows) -> Dataset` | Validate in-memory example dicts |
 | `run_evaluation(config) -> RunRecord` | Execute (does not save) |
