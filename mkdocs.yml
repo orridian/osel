@@ -39,6 +39,7 @@ nav:
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
       - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
+      - "Power: how big a gap can you detect?": power.md
       - CI integration: ci-integration.md
       - "Teaching: class notebook": teaching.md
   - Reference:

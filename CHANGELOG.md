@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- `osel power` and `osel.stats.mcnemar_power` / `min_detectable_difference` / `questions_needed`: exact power of the McNemar test, so you can see how big a pass/fail gap a benchmark can resolve (e.g. HumanEval at 15% disagreement: 8.7 points). New docs page **Power**.
+
 ### Docs
 - New 45-minute class notebook `examples/notebooks/is-my-model-really-better.ipynb` (paired tests, McNemar, power on small benchmarks, Holm; Colab-ready) and an instructor guide, **Teaching** (`docs/teaching.md`).
 
