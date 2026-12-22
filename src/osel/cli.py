@@ -143,6 +143,28 @@ def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_import_lighteval(args: argparse.Namespace) -> int:
+    from osel.importers import import_lighteval
+
+    record = import_lighteval(
+        args.details,
+        metrics=args.metric,
+        name=args.name,
+        lower_is_better=args.lower_is_better or (),
+    )
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json(run_summary(record)))
+    else:
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     _out(to_json(run_summary(record)) if args.json else render_run(record))
@@ -266,6 +288,37 @@ def cmd_check(args: argparse.Namespace) -> int:
     else:
         _out(render_check(cmp, regressions))
     return EXIT_REGRESSION if regressions else EXIT_OK
+
+
+def cmd_agreement(args: argparse.Namespace) -> int:
+    from osel.agreement import agreement, load_labels, render_agreement
+
+    store = RunStore(args.store)
+    sets = []
+    for ref in (args.a, args.b):
+        try:
+            path = store.resolve(ref)
+        except InvalidInputError:
+            path = Path(ref)
+        sets.append(load_labels(path, metric=args.metric, field_name=args.field))
+    a, b = sets
+    a_name, b_name = args.names or (a.name, b.name)
+    if a_name == b_name:
+        a_name, b_name = f"{a_name} #1", f"{b_name} #2"
+    report = agreement(
+        a.labels, b.labels,
+        a_name=a_name, b_name=b_name,
+        kind=args.kind, reference=args.reference, positive=args.positive,
+        confidence=args.confidence, n_resamples=args.resamples, seed=args.seed,
+    )
+    report.unlabelled_a, report.unlabelled_b = len(a.unlabelled), len(b.unlabelled)
+    for side, ls in ((a_name, a), (b_name, b)):
+        if ls.unlabelled:
+            report.warnings.append(
+                f"{side}: {len(ls.unlabelled)} item(s) have no label (null or unscored) and were left out"
+            )
+    _out(to_json(report.to_dict()) if args.json else render_agreement(report))
+    return EXIT_OK
 
 
 def _disagreement_from_runs(paths: list[str], metric: str | None, store: RunStore) -> dict[str, Any]:
@@ -438,6 +491,27 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("-o", "--output", help="also write the run record to this path")
     pf.add_argument("--json", action="store_true", help="print a JSON summary")
     pf.set_defaults(func=cmd_import_promptfoo)
+    lv = im.add_parser(
+        "lighteval",
+        help="import a Hugging Face lighteval details file (details_<task>_<time>.parquet)",
+    )
+    lv.add_argument(
+        "details",
+        help="per-sample details file written by lighteval --save-details (Parquet; needs "
+        "osel[lighteval]) or a JSON Lines export of its rows",
+    )
+    lv.add_argument(
+        "--metric", action="append",
+        help="lighteval metric to import (repeatable); optional if the file has exactly one",
+    )
+    lv.add_argument(
+        "--lower-is-better", action="append", metavar="METRIC",
+        help="imported metric where lower is better (repeatable)",
+    )
+    lv.add_argument("--name", help="run name (default: the file name)")
+    lv.add_argument("-o", "--output", help="also write the run record to this path")
+    lv.add_argument("--json", action="store_true", help="print a JSON summary")
+    lv.set_defaults(func=cmd_import_lighteval)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"
@@ -533,6 +607,30 @@ def build_parser() -> argparse.ArgumentParser:
     pw.add_argument("--alpha", type=float, default=0.05, help="test level (default 0.05)")
     pw.add_argument("--json", action="store_true")
     pw.set_defaults(func=cmd_power)
+
+    ag = sub.add_parser(
+        "agreement",
+        help="how well two raters agree on the same items (e.g. human labels vs an LLM judge)",
+    )
+    ag.add_argument("a", metavar="A", help="run file / run ID, or label file (JSON object, array or JSONL)")
+    ag.add_argument("b", metavar="B", help="second run or label file, keyed by the same example IDs")
+    ag.add_argument("--metric", help="metric to read from run files (needed if a run has several)")
+    ag.add_argument("--field", default="label",
+                    help="label field in JSON array / JSONL label files (default: label)")
+    ag.add_argument("--kind", choices=["auto", "categorical", "ordinal", "numeric"], default="auto",
+                    help="label type (default auto: text or 0/1 = categorical, <=10 integer"
+                         " levels = ordinal, else numeric)")
+    ag.add_argument("--reference", choices=["a", "b"],
+                    help="treat A or B as ground truth: adds sensitivity/specificity of the other")
+    ag.add_argument("--positive", metavar="LABEL",
+                    help="positive label for --reference and binary summaries (default 1 for 0/1)")
+    ag.add_argument("--names", nargs=2, metavar=("NAME_A", "NAME_B"),
+                    help="display names (default: file names or run names)")
+    ag.add_argument("--confidence", type=float, default=0.95, help="interval level (default 0.95)")
+    ag.add_argument("--resamples", type=int, default=1000, help="bootstrap resamples (default 1000)")
+    ag.add_argument("--seed", type=int, default=0, help="bootstrap seed (default 0)")
+    ag.add_argument("--json", action="store_true")
+    ag.set_defaults(func=cmd_agreement)
     return p
 
 
