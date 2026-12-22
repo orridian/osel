@@ -59,7 +59,7 @@ def test_percent_export_has_value_interval_and_n():
     assert out.entries == [entry]
     assert entry["dataset"] == {"id": "openai/gsm8k", "task_id": "gsm8k"}
     assert entry["value"] == 62.5
-    assert entry["date"] == rec.created_at
+    assert entry["date"] == rec.created_at[:23] + "Z"  # milliseconds, not microseconds
     ci = f"95% CI {100 * agg['ci_low']:.2f} to {100 * agg['ci_high']:.2f}"
     assert entry["notes"].startswith(f"8-shot; {ci} (percentile bootstrap of the mean); n=40 ")
     assert "self-reported" in entry["notes"]
@@ -94,7 +94,8 @@ def test_percent_refused_for_scores_outside_0_1():
 def test_zero_width_interval_is_not_reported_as_certainty():
     out = export_hf_eval_results(_run(40, 40), **IDS)
     assert out.entries[0]["value"] == 100.0
-    assert "not informative" in out.entries[0]["notes"] and "100.00 to 100.00" not in out.card
+    assert "not informative (zero-width interval)" in out.entries[0]["notes"]
+    assert "100.00 to 100.00" not in out.card
 
 
 def test_small_sample_missing_interval_and_direction_are_stated():
@@ -219,3 +220,179 @@ def test_docs_example_matches_the_output(tmp_path: Path):
     out = export_hf_eval_results(rec, **IDS, notes="8-shot CoT, greedy decoding")
     assert shown == out.yaml_text
     assert json.loads(json.dumps(out.entries)) == out.entries
+
+
+@pytest.mark.parametrize("flag", ["-o", "--card"])
+@pytest.mark.parametrize("how", ["same", "case", "hardlink", "store-id"])
+def test_force_never_overwrites_the_input_run(tmp_path: Path, capsys, flag: str, how: str):
+    rec = _run()
+    store = tmp_path / "store"
+    run = osel.save_run(rec, store / f"{rec.run_id}.json")
+    if flag == "-o":  # --output must end in .yaml, so the run has to have that name too
+        run = run.rename(store / "run.yaml")
+        if how == "store-id":
+            osel.save_run(rec, store / f"{rec.run_id}.json")
+            run.unlink()
+            run.hardlink_to(store / f"{rec.run_id}.json")
+    target = run
+    if how == "case":
+        target = run.with_name(run.stem.swapcase() + run.suffix)
+        if not target.exists():
+            pytest.skip("case-sensitive file system")
+    elif how == "hardlink":
+        target = tmp_path / "link.yaml"
+        target.hardlink_to(run)
+    before = run.read_bytes()
+    ref = rec.run_id if how == "store-id" else str(run)
+    args = ["--store", str(store), "export", "hf-eval-results", ref, "--model", "a/b", "--dataset",
+            "c/d", "--task", "t", "--scale", "percent", "--force"]
+    other = tmp_path / "other.yaml"
+    args += ["-o", str(target)] if flag == "-o" else ["-o", str(other), "--card", str(target)]
+    assert main(args) == 2
+    assert "refusing to write" in capsys.readouterr().err
+    assert run.read_bytes() == before
+    assert not other.exists()
+
+
+def test_size_on_disk_is_the_checked_size(tmp_path: Path):
+    base = len(export_hf_eval_results(_run(), **IDS, notes="x").yaml_text.encode()) - 1
+    fits = 10_000 - base
+    args, out = _cli(tmp_path, "--notes", "x" * fits)
+    assert main(args) == 0
+    assert out.stat().st_size == 10_000
+    assert b"\r" not in out.read_bytes()
+    assert main([*args, "--force", "--notes", "x" * (fits + 1)]) == 2
+
+
+def test_size_limit_counts_bytes_not_characters():
+    with pytest.raises(InvalidInputError, match="10 kB"):
+        export_hf_eval_results(_run(), **IDS, notes="é" * 6_000)
+
+
+def test_possible_repetitions_are_stated_everywhere(tmp_path: Path, fixtures: Path, capsys):
+    data = json.loads((fixtures / "promptfoo" / "results_baseline.json").read_text(encoding="utf-8"))
+    rows = data["results"]["results"]
+    data["results"]["results"] = [
+        {**row, "testIdx": row["testIdx"] + 20 * k} for k in range(10) for row in rows
+    ]
+    src = tmp_path / "repeated.json"
+    src.write_text(json.dumps(data), encoding="utf-8")
+    rec = osel.import_promptfoo(src)
+    assert rec.aggregates["pass"]["n"] == 200
+    run = osel.save_run(rec, tmp_path / "run.json")
+    out = tmp_path / "out.yaml"
+    assert main(["export", "hf-eval-results", str(run), "--model", "a/b", "--dataset", "c/d",
+                 "--task", "t", "--scale", "percent", "--metric", "pass", "-o", str(out)]) == 0
+    printed = capsys.readouterr()
+    assert "not independent examples" in " ".join(printed.err.split())
+    assert "not independent examples" in _check_format(out.read_text(encoding="utf-8"))[0]["notes"]
+    assert "| Run warning | " in printed.out
+
+
+def test_only_warnings_that_matter_go_in_the_notes():
+    rec = _run()
+    rec.aggregates["other"] = dict(rec.aggregates["exact_match"])
+    rec.warnings = [
+        "metric 'other': only 5 scored examples; bootstrap intervals are unreliable below 30",
+        "2 prediction(s) have ids not in the dataset and were ignored",
+        "something osel does not know",
+    ]
+    out = export_hf_eval_results(rec, **IDS, metric="exact_match")
+    assert "run warning: something osel does not know; metric" in out.entries[0]["notes"]
+    assert "other" not in out.entries[0]["notes"] and "ignored" not in out.entries[0]["notes"]
+    rec.warnings = ["w" * 20_000]
+    _check_format(export_hf_eval_results(rec, **IDS, metric="exact_match").yaml_text)
+
+
+@pytest.mark.parametrize(
+    "good", ["2026-01-15", "2026-01-15T10:30:00Z", "2026-01-15T10:30:00.1Z", "2026-01-15T10:30:00.123Z"]
+)
+def test_documented_dates_are_accepted(good: str):
+    assert export_hf_eval_results(_run(), **IDS, date=good).entries[0]["date"] == good
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["20260115", "2026-W03-4", "2026-01-15 10:30:00Z", "2026-01-15T10:30Z", "2026-01-15T10:30:00",
+     "2026-01-15T10:30:00.123456Z", "2026-01-15T10:30:00+02:00", "2026-02-30", "2026-01-15T24:00:00Z",
+     "2026-01-15\n", "٢٠٢٦-01-15", ""],
+)
+def test_other_dates_are_rejected_on_every_python(bad: str):
+    with pytest.raises(InvalidInputError, match="ISO-8601"):
+        export_hf_eval_results(_run(), **IDS, date=bad)
+
+
+@pytest.mark.parametrize("mean", [12345678902.5, 0.123456789])
+def test_value_is_not_rounded_visibly(mean: float):
+    rec = _run()
+    rec.aggregates["exact_match"].update(
+        mean=mean, min=mean - 1, max=mean + 1, ci_low=mean - 0.1, ci_high=mean + 0.1
+    )
+    assert export_hf_eval_results(rec, **{**IDS, "scale": "as-is"}).entries[0]["value"] == mean
+
+
+@pytest.mark.parametrize("field", ["mean", "ci_low", "ci_high", "min", "max"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_numbers_are_refused(field: str, value: float):
+    rec = _run()
+    rec.aggregates["exact_match"][field] = value
+    with pytest.raises(InvalidInputError, match="non-finite|no scored"):
+        export_hf_eval_results(rec, **{**IDS, "scale": "as-is"})
+
+
+def test_negative_scores_cannot_be_percent():
+    rec = _run()
+    rec.aggregates["exact_match"].update(mean=0.5, min=-0.5)
+    with pytest.raises(InvalidInputError, match="outside 0-1"):
+        export_hf_eval_results(rec, **IDS)
+
+
+def test_confidence_level_comes_from_the_run():
+    notes = export_hf_eval_results(_run(confidence=0.9), **IDS).entries[0]["notes"]
+    assert notes.startswith("90% CI ")
+
+
+def test_card_escapes_html_and_carriage_returns():
+    out = export_hf_eval_results(_run(), **IDS, notes="<img src=x>\rnext\r\nlast")
+    assert "| Setup | &lt;img src=x&gt; next last |" in out.card
+    assert "\r" not in out.card
+    assert out.entries[0]["notes"].startswith("<img src=x>")
+
+
+def test_as_is_hint(tmp_path: Path, capsys):
+    args, _ = _cli(tmp_path)
+    assert main(args) == 0
+    assert "hint:" not in capsys.readouterr().err
+    assert main([*args, "--force", "--scale", "as-is"]) == 0
+    assert capsys.readouterr().err.count("hint:") == 1
+
+
+def test_path_errors_exit_2_and_leave_nothing(tmp_path: Path, capsys):
+    folder = tmp_path / "dir.yaml"
+    folder.mkdir()
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    args, out = _cli(tmp_path)
+    for bad in (["-o", str(folder)], ["-o", str(blocker / "x.yaml")], ["--card", str(folder)],
+                ["--card", str(blocker / "card.md")]):
+        assert main([*args, *bad, "--force"]) == 2
+        assert "internal error" not in capsys.readouterr().err
+        assert not out.exists()
+
+
+def test_failed_card_write_restores_the_yaml(tmp_path: Path, monkeypatch, capsys):
+    card = tmp_path / "card.md"
+    args, out = _cli(tmp_path, "--card", str(card), "--force")
+    real = Path.write_bytes
+
+    def fail(self: Path, data: bytes) -> int:
+        if self == card:
+            raise OSError("disk full")
+        return real(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", fail)
+    assert main(args) == 2
+    assert not out.exists() and not card.exists()
+    real(out, b"old")
+    assert main(args) == 2
+    assert out.read_bytes() == b"old"
