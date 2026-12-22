@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Docs
+- New 45-minute class notebook `examples/notebooks/is-my-model-really-better.ipynb` (paired tests, McNemar, power on small benchmarks, Holm; Colab-ready) and an instructor guide, **Teaching** (`docs/teaching.md`).
+
 ## [0.1.0a5] — 2026-12-21
 
 ### Added
