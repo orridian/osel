@@ -8,15 +8,18 @@ When two models are scored on the same questions, a benchmark can only separate 
 - 19 of 69 cannot reliably detect a 5-point gap at 15% disagreement, and 3 cannot detect any gap at all at that rate (marked n/d).
 - Only 3 of 69 resolve a 1-point gap at 15% disagreement. The median minimum detectable gap is 3.5 points.
 - On the 20 benchmarks with per-question leaderboard data, adjacent-ranked models disagree on a median of 8% to 30% of questions. At those observed rates, 13 of 20 cannot reliably detect a 3-point gap.
+- **On 17 of 20 of those benchmarks, the median gap between neighbouring leaderboard ranks is smaller than the smallest gap the benchmark can detect** at its observed disagreement rate (per-benchmark comparison in the table below).
 
-For scale: across the audit's 1,016 adjacent leaderboard pairs, the median gap between neighbouring models is 0.6 points (interquartile range 0.2 to 1.3). On most of these benchmarks, a typical one-rank difference is smaller than what the benchmark can detect.
+## The model
+
+Two models A and B answer the same n questions. The disagreement rate d is held fixed, and the accuracy gap is P(A right, B wrong) minus P(A wrong, B right), so the gap can never exceed d; when even a gap of d (every disagreement going the same way) does not reach 80% power, the table shows n/d.
 
 ## How to read the table
 
 - **n** is the number of test questions (or tasks), verified from the official paper, dataset card or repository linked in the Source column.
 - **Disagreement rate** is the share of questions where one model passes and the other fails. Only those questions carry information about which model is better, so the detectable gap depends on it as much as on n. Similar models disagree less; very different models disagree more.
 - **Gap at 10% / 15% / 25%** is the minimum detectable accuracy gap, in percentage points, if the two models disagree on that share of questions. A true gap smaller than this is missed more than 20% of the time.
-- **n/d** (not detectable): even if every disagreement went the same way, the test would not reach 80% power. The benchmark is too small for that disagreement rate.
+- **n/d** (not detectable): even if every disagreement went the same way, the test would not reach 80% power. The benchmark is too small for that disagreement rate. AIME 2024 at 25% is a knife edge: its best-case power is 0.797, just under 0.8. AIME 2025 at 25% is a knife edge: its best-case power is 0.797, just under 0.8.
 
 Every number is computed by `osel.stats.min_detectable_difference` ([`osel power`](power.md)); none is approximated.
 
@@ -121,35 +124,36 @@ Every number is computed by `osel.stats.min_detectable_difference` ([`osel power
 
 ## Observed disagreement between adjacent-ranked models
 
-For benchmarks covered by the [leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit), the disagreement rate does not have to be assumed. For each pair of models ranked next to each other, the rate is the share of the audit's common questions on which exactly one of the two passed, (flips for + flips against) / questions, from `results/adjacent_pairs.csv`. The table reports the median over all adjacent pairs and the minimum detectable gap at that rate with the official test-set size.
+For benchmarks covered by the [leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit), the disagreement rate does not have to be assumed. For each pair of models ranked next to each other, the rate is the share of the audit's common questions on which exactly one of the two passed, (flips for + flips against) / questions, from `results/adjacent_pairs.csv`. The table reports the median over all adjacent pairs and the minimum detectable gap at that rate with the official test-set size. It also reports the median accuracy gap between those adjacent pairs (on the audit's question set), and whether that typical one-rank gap is smaller than the detectable gap.
 
-| Benchmark | n | Adjacent pairs | Median disagreement | Gap at observed rate |
-|---|---:|---:|---:|---:|
-| MMLU | 14,042 | 35 | 27.4% | 1.2 |
-| TriviaQA | 11,313 | 35 | 14.9% | 1.0 |
-| HellaSwag | 10,042 | 35 | 7.9% | 0.8 |
-| Natural Questions (open) | 3,610 | 35 | 14.6% | 1.8 |
-| AGIEval (English MC) | 2,546 | 34 | 30.2% | 3.1 |
-| SIQA | 1,954 | 35 | 11.9% | 2.2 |
-| PIQA | 1,838 | 35 | 8.4% | 1.9 |
-| ARC-Challenge | 1,172 | 37 | 18.0% | 3.5 |
-| GSM8K | 1,319 | 36 | 21.5% | 3.6 |
-| LiveCodeBench v6 | 1,055 | 23 | 13.4% | 3.2 |
-| DS-1000 | 1,000 | 104 | 21.1% | 4.2 |
-| CRUXEval-O | 800 | 1 | 21.5% | 4.7 |
-| MBPP+ | 378 | 58 | 20.6% | 6.7 |
-| HumanEval | 164 | 48 | 23.5% | 10.9 |
-| HumanEval+ | 164 | 48 | 24.4% | 11.1 |
-| SWE-bench | 2,294 | 22 | 12.8% | 2.1 |
-| SWE-bench Multimodal | 510 | 11 | 9.4% | 3.9 |
-| SWE-bench Verified | 500 | 130 | 19.0% | 5.6 |
-| SWE-bench Lite | 300 | 83 | 19.0% | 7.2 |
-| Terminal-Bench 2.0 | 89 | 3 | 20.2% | 13.6 |
+| Benchmark | n | Adjacent pairs | Median disagreement | Gap at observed rate | Median adjacent gap | Adjacent gap below detectable? |
+|---|---:|---:|---:|---:|---:|---|
+| MMLU | 14,042 | 35 | 27.4% | 1.2 | 1.36 | no |
+| TriviaQA | 11,313 | 35 | 14.9% | 1.0 | 1.26 | no |
+| HellaSwag | 10,042 | 35 | 7.9% | 0.8 | 0.41 | yes |
+| Natural Questions (open) | 3,610 | 35 | 14.6% | 1.8 | 1.02 | yes |
+| AGIEval (English MC) | 2,546 | 34 | 30.2% | 3.1 | 0.79 | yes |
+| SIQA | 1,954 | 35 | 11.9% | 2.2 | 0.26 | yes |
+| PIQA | 1,838 | 35 | 8.4% | 1.9 | 0.16 | yes |
+| ARC-Challenge | 1,172 | 37 | 18.0% | 3.5 | 0.86 | yes |
+| GSM8K | 1,319 | 36 | 21.5% | 3.6 | 1.33 | yes |
+| LiveCodeBench v6 | 1,055 | 23 | 13.4% | 3.2 | 1.23 | yes |
+| DS-1000 | 1,000 | 104 | 21.1% | 4.2 | 0.30 | yes |
+| CRUXEval-O | 800 | 1 | 21.5% | 4.7 | 16.25 | no |
+| MBPP+ | 378 | 58 | 20.6% | 6.7 | 0.53 | yes |
+| HumanEval | 164 | 48 | 23.5% | 10.9 | 0.61 | yes |
+| HumanEval+ | 164 | 48 | 24.4% | 11.1 | 0.61 | yes |
+| SWE-bench | 2,294 | 22 | 12.8% | 2.1 | 1.59 | yes |
+| SWE-bench Multimodal | 510 | 11 | 9.4% | 3.9 | 0.59 | yes |
+| SWE-bench Verified | 500 | 130 | 19.0% | 5.6 | 0.40 | yes |
+| SWE-bench Lite | 300 | 83 | 19.0% | 7.2 | 0.33 | yes |
+| Terminal-Bench 2.0 | 89 | 3 | 20.2% | 13.6 | 6.74 | yes |
 
 Data: per-question pass/fail results from the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Wang, arXiv 2512.21326), release `data-12-25-25`, filtered as in the audit (pass/fail models only, questions every kept model answered). The audit's question set can be a subset of the official one; only the rate is carried over. CRUXEval-O has just two models in that data, so its rate comes from a single pair.
 
 ## Caveats
 
+- **Contamination is a separate issue.** Test-set contamination changes what an accuracy score means, but not this power calculation, which depends only on n and the disagreement rate.
 - **Questions are treated as independent.** Benchmarks with clustered items (several questions from one passage, repository or subject) carry less information than their size suggests, so the real minimum detectable gap is larger.
 - **One run per model.** The test covers question sampling only. Run-to-run variation from sampling temperature, agent non-determinism or flaky tests adds noise on top, so again the real detectable gap is larger. Averaging several runs per question reduces this.
 - **Disagreement varies by model pair.** Closely related models (two checkpoints of one model) disagree on fewer questions than models from different families, and the median rates above are medians over many pairs. Measure it for your own pair with `osel power --from-runs a.json b.json`.

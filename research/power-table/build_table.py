@@ -30,7 +30,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from osel.stats import min_detectable_difference
+from osel.stats import mcnemar_power, min_detectable_difference
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -59,20 +59,16 @@ def mdd(args: tuple[int, float]) -> float:
     return min_detectable_difference(n, rate, power=POWER, alpha=ALPHA)
 
 
-def observed_disagreement(path: Path) -> dict[str, tuple[float, int]]:
-    """Median adjacent-pair disagreement rate and pair count per audit benchmark."""
+def observed_disagreement(path: Path) -> dict[str, tuple[float, int, float]]:
+    """Per audit benchmark: median adjacent-pair disagreement rate, pair count, median adjacent gap (pts)."""
     rates: dict[str, list[float]] = defaultdict(list)
+    gaps: dict[str, list[float]] = defaultdict(list)
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             d = int(row["flips_for"]) + int(row["flips_against"])
             rates[row["benchmark"]].append(d / int(row["n_questions"]))
-    return {b: (statistics.median(r), len(r)) for b, r in rates.items()}
-
-
-def adjacent_gaps(path: Path) -> list[float]:
-    """Accuracy gaps (points) between adjacent-ranked models in the audit."""
-    with path.open(newline="", encoding="utf-8") as f:
-        return [float(row["gap_pts"]) for row in csv.DictReader(f)]
+            gaps[row["benchmark"]].append(float(row["gap_pts"]))
+    return {b: (statistics.median(r), len(r), statistics.median(gaps[b])) for b, r in rates.items()}
 
 
 def pts(x: float | None) -> str:
@@ -117,12 +113,22 @@ def main() -> None:
     table = []
     for r in verified:
         n = int(r["n"])
-        rec = dict(r, n=n, gaps={rate: results[(n, rate)] for rate in RATES})
+        gaps = {rate: results[(n, rate)] for rate in RATES}
+        # For n/d cells, the best case: every disagreement goes one way (gap = rate).
+        maxpow = {rate: mcnemar_power(n, rate, rate, ALPHA) for rate in RATES if math.isinf(gaps[rate])}
+        rec = dict(r, n=n, gaps=gaps, nd_maxpow=maxpow)
         if r["audit_key"]:
-            rate, pairs = observed[r["audit_key"]]
-            rec.update(obs_rate=rate, obs_pairs=pairs, obs_gap=results[(n, rate)])
+            rate, pairs, med_gap = observed[r["audit_key"]]
+            obs_gap = results[(n, rate)]
+            rec.update(
+                obs_rate=rate,
+                obs_pairs=pairs,
+                obs_gap=obs_gap,
+                med_adj_gap=med_gap,
+                adj_below=med_gap < 100 * obs_gap,
+            )
         else:
-            rec.update(obs_rate=None, obs_pairs=None, obs_gap=None)
+            rec.update(obs_rate=None, obs_pairs=None, obs_gap=None, med_adj_gap=None, adj_below=None)
         table.append(rec)
     table.sort(key=lambda t: (CATEGORY_ORDER.index(t["category"]), -t["n"], t["benchmark"]))
 
@@ -144,6 +150,8 @@ def main() -> None:
                 "audit_adjacent_pairs",
                 "observed_median_disagreement",
                 "mdd_pts_at_observed",
+                "median_adjacent_gap_pts",
+                "median_adjacent_gap_below_detectable",
             ]
         )
         for t in table:
@@ -160,6 +168,8 @@ def main() -> None:
                     t["obs_pairs"] or "",
                     "" if t["obs_rate"] is None else f"{t['obs_rate']:.4f}",
                     csv_val(t["obs_gap"]),
+                    "" if t["med_adj_gap"] is None else f"{t['med_adj_gap']:.2f}",
+                    "" if t["adj_below"] is None else t["adj_below"],
                 ]
             )
 
@@ -180,6 +190,10 @@ def render(table: list[dict], skipped: list[dict]) -> str:
     audited = [t for t in table if t["obs_rate"] is not None]
     obs_rates = [t["obs_rate"] for t in audited]
     obs_miss3 = sum(t["obs_gap"] > HEADLINE_GAP for t in audited)
+    below = sum(t["adj_below"] for t in audited)
+    edges = [
+        (t["benchmark"], rate, p) for t in table for rate, p in t["nd_maxpow"].items() if p >= POWER - 0.01
+    ]
 
     L = [
         "# How big a gap can each benchmark detect?",
@@ -207,13 +221,19 @@ def render(table: list[dict], skipped: list[dict]) -> str:
             f"questions. At those observed rates, {obs_miss3} of {len(audited)} cannot reliably detect a "
             "3-point gap."
         )
-    gaps = adjacent_gaps(AUDIT_PAIRS)
-    q1, med, q3 = statistics.quantiles(gaps, n=4)
+        L.append(
+            f"- **On {below} of {len(audited)} of those benchmarks, the median gap between neighbouring "
+            "leaderboard ranks is smaller than the smallest gap the benchmark can detect** at its observed "
+            "disagreement rate (per-benchmark comparison in the table below)."
+        )
     L += [
         "",
-        f"For scale: across the audit's {len(gaps):,} adjacent leaderboard pairs, the median gap between "
-        f"neighbouring models is {med:.1f} points (interquartile range {q1:.1f} to {q3:.1f}). On most of "
-        "these benchmarks, a typical one-rank difference is smaller than what the benchmark can detect.",
+        "## The model",
+        "",
+        "Two models A and B answer the same n questions. The disagreement rate d is held fixed, and the "
+        "accuracy gap is P(A right, B wrong) minus P(A wrong, B right), so the gap can never exceed d; "
+        "when even a gap of d (every disagreement going the same way) does not reach 80% power, the table "
+        "shows n/d.",
         "",
         "## How to read the table",
         "",
@@ -226,7 +246,11 @@ def render(table: list[dict], skipped: list[dict]) -> str:
         "two models disagree on that share of questions. A true gap smaller than this is missed more than "
         "20% of the time.",
         "- **n/d** (not detectable): even if every disagreement went the same way, the test would not "
-        "reach 80% power. The benchmark is too small for that disagreement rate.",
+        "reach 80% power. The benchmark is too small for that disagreement rate."
+        + "".join(
+            f" {b} at {100 * rate:.0f}% is a knife edge: its best-case power is {pw:.3f}, just under 0.8."
+            for b, rate, pw in edges
+        ),
         "",
         "Every number is computed by `osel.stats.min_detectable_difference` "
         "([`osel power`](power.md)); none is approximated.",
@@ -258,15 +282,18 @@ def render(table: list[dict], skipped: list[dict]) -> str:
         "models ranked next to each other, the rate is the share of the audit's common questions on which "
         "exactly one of the two passed, (flips for + flips against) / questions, from "
         "`results/adjacent_pairs.csv`. The table reports the median over all adjacent pairs and the minimum "
-        "detectable gap at that rate with the official test-set size.",
+        "detectable gap at that rate with the official test-set size. It also reports the median accuracy "
+        "gap between those adjacent pairs (on the audit's question set), and whether that typical "
+        "one-rank gap is smaller than the detectable gap.",
         "",
-        "| Benchmark | n | Adjacent pairs | Median disagreement | Gap at observed rate |",
-        "|---|---:|---:|---:|---:|",
+        "| Benchmark | n | Adjacent pairs | Median disagreement | Gap at observed rate "
+        "| Median adjacent gap | Adjacent gap below detectable? |",
+        "|---|---:|---:|---:|---:|---:|---|",
     ]
     for t in audited:
         L.append(
             f"| {t['benchmark']} | {t['n']:,} | {t['obs_pairs']} | {100 * t['obs_rate']:.1f}% | "
-            f"{pts(t['obs_gap'])} |"
+            f"{pts(t['obs_gap'])} | {t['med_adj_gap']:.2f} | {'yes' if t['adj_below'] else 'no'} |"
         )
     L += [
         "",
@@ -278,6 +305,8 @@ def render(table: list[dict], skipped: list[dict]) -> str:
         "",
         "## Caveats",
         "",
+        "- **Contamination is a separate issue.** Test-set contamination changes what an accuracy score "
+        "means, but not this power calculation, which depends only on n and the disagreement rate.",
         "- **Questions are treated as independent.** Benchmarks with clustered items (several questions "
         "from one passage, repository or subject) carry less information than their size suggests, so the "
         "real minimum detectable gap is larger.",
