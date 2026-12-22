@@ -43,6 +43,7 @@ from osel.importers._scores import (
     Row,
     build,
     content_hash,
+    load_json,
     number,
     parse_pass_labels,
 )
@@ -86,15 +87,16 @@ def _read(path: Path, encoding: str) -> list[dict[str, Any]]:
         raise InvalidInputError(f"cannot read {path}: {exc}") from exc
     items: list[dict[str, Any]] = []
     try:
-        data = json.loads(text)
+        data = load_json(text, str(path))
     except json.JSONDecodeError as exc:
         if exc.msg != "Extra data":
             raise InvalidInputError(f"{path}: not valid JSON ({exc.msg})") from None
-        for lineno, line in enumerate(text.splitlines(), start=1):
+        # split on \n only: str.splitlines() also splits on U+2028/U+2029/U+0085, legal in JSON
+        for lineno, line in enumerate(text.split("\n"), start=1):
             if not line.strip():
                 continue
             try:
-                _items(json.loads(line), items)
+                _items(load_json(line, f"{path}: line {lineno}"), items)
             except json.JSONDecodeError as err:
                 raise InvalidInputError(
                     f"{path}: line {lineno} is not valid JSON ({err.msg})"
@@ -265,6 +267,7 @@ def import_langfuse(
             "experiment. Use a new run name per run, or average each item's runs with "
             "--aggregate mean"
         ),
+        kind="score",
     )
     record = evaluate(
         built.examples, metrics=built.specs, predictions=built.predictions, name=name or src.stem

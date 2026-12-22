@@ -149,11 +149,15 @@ Re-running an experiment with the same run name adds to the same experiment in L
 item can appear several times. Those runs are not independent items, and osel refuses the file
 unless you pass `--aggregate mean`, which averages each item's runs per score and adds a warning.
 Items, not runs, are then the independent units; boolean scores become fractions, so they get the
-paired bootstrap rather than McNemar. To keep runs apart, give each run its own run name and compare
+paired bootstrap rather than McNemar. If any run of an item has no value for a score, that item is
+recorded as an error for that metric rather than averaged over its other runs (failures are rarely
+random); a warning gives the number of items affected per metric. To keep runs apart, give each run its own run name and compare
 several runs per side with `osel compare-repeated`.
 
 ## Limitations
 
+- This importer has been checked against Langfuse's published API spec and SDK models, not
+  against a file exported from a real Langfuse server.
 - Two scores with the same name on one item (an evaluator that ran twice, or a trace score and an
   observation score sharing a name) are ambiguous and refused; keep one per item before importing.
 - The experiment-items endpoint returns at most 50 scores per item by default (`score_limit`).

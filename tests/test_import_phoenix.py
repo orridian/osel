@@ -100,7 +100,7 @@ def test_metric_selection_and_errors():
         osel.import_phoenix(BASE, metrics=["tone"])
     with pytest.raises(InvalidInputError, match="--pass-label names evaluator"):
         osel.import_phoenix(BASE, pass_labels={"nope": "x"})
-    with pytest.raises(InvalidInputError, match="EVALUATOR=LABEL"):
+    with pytest.raises(InvalidInputError, match="NAME=LABEL"):
         osel.import_phoenix(BASE, pass_labels=["tone"])
     with pytest.raises(InvalidInputError, match="not being imported"):
         osel.import_phoenix(BASE, metrics=["relevance"], lower_is_better=["correctness"])
@@ -140,16 +140,37 @@ def test_repetitions_averaged_with_a_warning():
         osel.import_phoenix(REPS, aggregate="median")
 
 
-def test_aggregate_mean_skips_errored_repetitions(tmp_path: Path):
+def test_aggregate_mean_records_items_with_failed_runs_as_errors(tmp_path: Path):
     data = _load(REPS)
-    data[0]["annotations"][0].update(score=None, error="judge timeout")  # example 1, rep 1
-    for r in data[3:6]:  # example 2: every repetition failed
-        r["annotations"] = []
-        r["error"] = "boom"
+    data[0]["annotations"][0].update(score=None, error="judge timeout")  # ex 1 rep 1: eval error
+    data[4]["annotations"] = data[4]["annotations"][1:]  # ex 2 rep 2: correctness missing
+    data[8]["annotations"] = []  # ex 3 rep 3: task error
+    data[8]["error"] = "boom"
     rec = osel.import_phoenix(_write(tmp_path, data), aggregate="mean")
     by_id = {e["id"]: e for e in rec.examples}
-    assert by_id["RGF0YXNldEV4YW1wbGU6MQ=="]["scores"]["correctness"] == 1.0
-    assert "task error" in str(by_id["RGF0YXNldEV4YW1wbGU6Mg=="]["errors"])
+    errs = [str(by_id[gid]["errors"]) for gid in
+            ("RGF0YXNldEV4YW1wbGU6MQ==", "RGF0YXNldEV4YW1wbGU6Mg==", "RGF0YXNldEV4YW1wbGU6Mw==")]
+    assert "1 of 3 runs have no score" in errs[0] and "judge timeout" in errs[0]
+    assert "no 'correctness' evaluation" in errs[1]
+    assert "task error" in errs[2]
+    assert rec.aggregates["correctness"]["n_errors"] == 3
+    assert rec.aggregates["relevance"]["n_errors"] == 1
+    assert any("metric 'correctness': 3 example_id(s) have some runs without a score" in w
+               for w in rec.warnings)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[" * 100000 + "]" * 100000,
+        '[{"example_id": "a", "annotations": [], "input": ' + "1" * 5000 + "}]",
+        '[{"example_id": "a", "annotations": [{"name": "s", "score": 1}], "input": "\\ud800"}]',
+    ],
+    ids=["deep", "huge-int", "lone-surrogate"],
+)
+def test_hostile_json_exits_2(tmp_path: Path, text, capsys):
+    path = _write(tmp_path, text)
+    assert main(["--store", str(tmp_path / "runs"), "import", "phoenix", str(path)]) == 2
 
 
 def test_edited_example_changes_identity(tmp_path: Path):

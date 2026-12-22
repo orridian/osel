@@ -63,15 +63,28 @@ class ImportedScore:
         try:
             return float(prediction["scores"][self.name])
         except (KeyError, TypeError, ValueError) as exc:
-            raise MetricError(f"no score for evaluator {self.name!r}: {exc}") from exc
+            raise MetricError(f"no score for {self.name!r}: {exc}") from exc
 
 
 def content_hash(*parts: Any) -> str:
     """SHA-256 of the parts as canonical JSON (sorted keys, no whitespace)."""
-    text = json.dumps(
-        list(parts), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
-    )
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    try:
+        text = json.dumps(
+            list(parts), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
+        )
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    except (UnicodeEncodeError, RecursionError, ValueError) as exc:
+        raise InvalidInputError(f"cannot hash item content: {type(exc).__name__}") from None
+
+
+def load_json(text: str, where: str) -> Any:
+    """``json.loads`` whose failures (huge integers, deep nesting) are invalid input."""
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise
+    except (ValueError, RecursionError) as exc:
+        raise InvalidInputError(f"{where}: cannot read JSON ({type(exc).__name__})") from None
 
 
 def number(value: Any, what: str, where: str) -> float | None:
@@ -115,7 +128,7 @@ def parse_pass_labels(value: Any) -> dict[str, set[str]]:
         evaluator, sep, label = item.partition("=")
         if not sep or not evaluator or not label:
             raise InvalidInputError(
-                f"--pass-label {item!r}: expected EVALUATOR=LABEL, e.g. correctness=correct"
+                f"--pass-label {item!r}: expected NAME=LABEL, e.g. correctness=correct"
             )
         out.setdefault(evaluator, set()).add(label)
     return out
@@ -142,6 +155,7 @@ def build(
     aggregate: str | None,
     lower_is_better: Iterable[str],
     repeat_hint: str,
+    kind: str = "evaluator",
 ) -> Built:
     """Examples, predictions and metric specs for ``osel.runner.evaluate``."""
     if aggregate is not None and aggregate not in AGGREGATES:
@@ -167,7 +181,7 @@ def build(
     unknown = [n for n in pass_labels if n not in order]
     if unknown:
         raise InvalidInputError(
-            f"--pass-label names evaluator(s) not in {source}: {', '.join(unknown)}; "
+            f"--pass-label names {kind}(s) not in {source}: {', '.join(unknown)}; "
             f"available: {', '.join(order) or '(none)'}"
         )
     usable = [n for n in order if n in has_score or n in pass_labels]
@@ -177,23 +191,23 @@ def build(
         missing = [m for m in wanted if m not in order]
         if missing:
             raise InvalidInputError(
-                f"evaluator(s) {', '.join(missing)} not in {source}; "
+                f"{kind}(s) {', '.join(missing)} not in {source}; "
                 f"available: {', '.join(order) or '(none)'}"
             )
         unscored = [m for m in wanted if m not in usable]
         if unscored:
             raise InvalidInputError(
-                f"evaluator {unscored[0]!r} has labels but no numeric scores in {source}; "
+                f"{kind} {unscored[0]!r} has labels but no numeric scores in {source}; "
                 f"map its labels to pass/fail with --pass-label {unscored[0]}=LABEL"
             )
     else:
         wanted = usable
     if not wanted:
         hint = (
-            f"; evaluator(s) {', '.join(label_only)} have labels only: map one to pass/fail with "
+            f"; {kind}(s) {', '.join(label_only)} have labels only: map one to pass/fail with "
             f"--pass-label {label_only[0]}=LABEL" if label_only else ""
         )
-        raise InvalidInputError(f"{source}: no evaluator with numeric scores{hint}")
+        raise InvalidInputError(f"{source}: no {kind} with numeric scores{hint}")
     lower = names(lower_is_better)
     stray = [m for m in lower if m not in wanted]
     if stray:
@@ -205,7 +219,7 @@ def build(
     skipped = [n for n in label_only if n not in wanted]
     if skipped and not names(metrics):
         warnings.append(
-            f"evaluator(s) {', '.join(skipped)} have labels but no numeric scores and were not "
+            f"{kind}(s) {', '.join(skipped)} have labels but no numeric scores and were not "
             f"imported; to import one, map its labels with --pass-label {skipped[0]}=LABEL"
         )
 
@@ -224,6 +238,7 @@ def build(
     examples: list[dict[str, Any]] = []
     predictions: dict[str, Any] = {}
     counts: dict[str, int] = {}
+    partial: dict[str, int] = {}
     for item_id, group in groups.items():
         contents = {r.content for r in group}
         if len(contents) > 1:
@@ -235,17 +250,22 @@ def build(
         errors: dict[str, str] = {}
         for m in wanted:
             values: list[float] = []
-            first_error: str | None = None
+            failed: list[str] = []
             for r in group:
-                value, err = _value(r, m, pass_labels.get(m))
+                value, err = _value(r, m, pass_labels.get(m), kind)
                 if value is None:
-                    first_error = first_error or err
+                    failed.append(err)
                 else:
                     values.append(value)
-            if values:
+            if not failed:
                 scores[m] = sum(values) / len(values)
+            elif len(group) == 1:
+                errors[m] = failed[0]
             else:
-                errors[m] = first_error or f"no score for evaluator {m!r}"
+                # Failures are rarely random: averaging the remaining runs would bias the mean.
+                errors[m] = f"{len(failed)} of {len(group)} runs have no score: {failed[0]}"
+                if values:
+                    partial[m] = partial.get(m, 0) + 1
         counts[item_id] = len(group)
         examples.append(
             {"id": item_id, "input": {id_field: item_id, "content_sha256": group[0].content}}
@@ -263,7 +283,13 @@ def build(
         warnings.append(
             f"averaged {span} runs per {id_field} (--aggregate mean): each example's score is "
             "its mean over runs, so the comparison treats items, not runs, as the independent "
-            "units; 0/1 evaluators become fractions and get the bootstrap, not McNemar"
+            f"units; 0/1 {kind}s become fractions and get the bootstrap, not McNemar"
+        )
+
+    for m, k in partial.items():
+        warnings.append(
+            f"metric {m!r}: {k} {id_field}(s) have some runs without a score; those items are "
+            "recorded as errors, not averaged over the remaining runs"
         )
 
     specs: list[str | dict[str, Any]] = [
@@ -273,18 +299,20 @@ def build(
     return Built(examples, predictions, specs, wanted, warnings, counts)
 
 
-def _value(row: Row, name: str, positive: set[str] | None) -> tuple[float | None, str]:
+def _value(
+    row: Row, name: str, positive: set[str] | None, kind: str = "evaluator"
+) -> tuple[float | None, str]:
     o = row.obs.get(name)
     if o is None:
         if row.task_error:
             return None, f"task error, no {name!r} evaluation: {row.task_error}"
         return None, f"no {name!r} evaluation for {row.where}"
     if o.error:
-        return None, f"evaluator {name!r} failed: {o.error}"
+        return None, f"{kind} {name!r} failed: {o.error}"
     if positive is not None:
         if o.label is None:
-            return None, f"no label from evaluator {name!r} for {row.where}"
+            return None, f"no label from {kind} {name!r} for {row.where}"
         return (1.0 if o.label in positive else 0.0), ""
     if o.score is None:
-        return None, f"no score from evaluator {name!r} for {row.where}"
+        return None, f"no score from {kind} {name!r} for {row.where}"
     return o.score, ""

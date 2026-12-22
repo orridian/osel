@@ -169,6 +169,55 @@ def test_repeated_items_are_refused_or_averaged(tmp_path: Path):
     assert any("averaged 1 to 2 runs per experiment_item_id" in w for w in rec.warnings)
 
 
+def test_aggregate_mean_records_items_with_failed_runs_as_errors(tmp_path: Path):
+    items = _base_items()
+    again = json.loads(json.dumps(items[:3]))
+    again[0]["scores"][1]["value"] = None  # item 0: helpfulness has no value
+    again[1]["scores"] = again[1]["scores"][1:]  # item 1: exact_match missing
+    again[2]["scores"] = []  # item 2: trace failed
+    again[2]["level"] = "ERROR"
+    rec = osel.import_langfuse(_write(tmp_path, items + again), aggregate="mean")
+    by_id = {e["id"]: e for e in rec.examples}
+    assert "1 of 2 runs have no score" in str(by_id["cm4item0000"]["errors"])
+    assert "no 'exact_match' evaluation" in str(by_id["cm4item0001"]["errors"])
+    assert "trace level ERROR" in str(by_id["cm4item0002"]["errors"])
+    assert rec.aggregates["exact_match"]["n_errors"] == 2
+    assert rec.aggregates["helpfulness"]["n_errors"] == 2
+    assert any("metric 'exact_match': 2 experiment_item_id(s)" in w for w in rec.warnings)
+    assert not any("evaluator" in w for w in rec.warnings)
+
+
+def test_jsonl_keeps_unicode_line_separators_inside_strings(tmp_path: Path):
+    items = _base_items()
+    items[0]["input"] = {"question": "a\u2028b\u2029c\u0085d"}
+    text = "".join(json.dumps(it, ensure_ascii=False) + "\n" for it in items)
+    assert "\u2028" in text
+    rec = osel.import_langfuse(_write(tmp_path, text, "u.jsonl"))
+    assert rec.aggregates["exact_match"]["n"] == 20
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[" * 100000 + "]" * 100000,
+        '[{"experimentItemId": "a", "scores": [], "input": ' + "1" * 5000 + "}]",
+        '[{"experimentItemId": "a", "input": "\\ud800", '
+        '"scores": [{"name": "s", "value": 1}]}]',
+        '{"experimentItemId": "a"}\n' + "[" * 100000 + "]" * 100000 + "\n",
+    ],
+    ids=["deep", "huge-int", "lone-surrogate", "deep-jsonl"],
+)
+def test_hostile_json_exits_2(tmp_path: Path, text):
+    path = _write(tmp_path, text)
+    assert main(["--store", str(tmp_path / "runs"), "import", "langfuse", str(path)]) == 2
+
+
+def test_messages_say_score_not_evaluator():
+    with pytest.raises(InvalidInputError) as info:
+        osel.import_langfuse(CUR, metrics=["nope"])
+    assert "score(s) nope" in str(info.value) and "evaluator" not in str(info.value)
+
+
 def test_duplicate_score_name_on_one_item_is_invalid(tmp_path: Path):
     items = _base_items()
     items[0]["scores"].append(dict(items[0]["scores"][1]))

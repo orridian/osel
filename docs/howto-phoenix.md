@@ -112,8 +112,11 @@ and offers two ways forward:
 - `--aggregate mean` averages each example's repetitions, per evaluator, and compares the
   per-example means. Items, not runs, are the independent units, as the Phoenix issue proposes.
   0/1 evaluators become fractions (2 of 3 repetitions correct is 0.667), so they get the paired
-  bootstrap rather than McNemar. osel adds a warning saying how many runs were averaged. A
-  repetition whose evaluator failed is left out of its example's mean.
+  bootstrap rather than McNemar. osel adds a warning saying how many runs were averaged. If any
+  repetition of an example has no score for an evaluator (the evaluator failed, did not run, or the
+  task failed), that example is recorded as an error for that metric rather than averaged over the
+  remaining repetitions, because failures are rarely random; a warning gives the number of
+  examples affected per metric.
 - `--repetition N` imports only repetition N. Import each repetition of each experiment and use
   `osel compare-repeated --baseline a1.json a2.json a3.json --current b1.json b2.json b3.json`,
   which also splits the uncertainty into run-to-run and example-to-example parts.

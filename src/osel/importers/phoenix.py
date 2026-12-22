@@ -47,6 +47,7 @@ from osel.importers._scores import (
     Row,
     build,
     content_hash,
+    load_json,
     number,
     parse_pass_labels,
 )
@@ -73,7 +74,7 @@ def _read_text(path: Path, encoding: str) -> str:
 
 def _json_or_text(value: str) -> Any:
     try:
-        return json.loads(value)
+        return load_json(value, "CSV cell")
     except json.JSONDecodeError:
         return value
 
@@ -195,7 +196,7 @@ def _read(path: Path, encoding: str) -> tuple[list[Row], str]:
     if path.suffix.lower() == ".csv" or not text.lstrip().startswith(("[", "{")):
         return _rows_from_csv(text, path), "csv"
     try:
-        data = json.loads(text)
+        data = load_json(text, str(path))
     except json.JSONDecodeError as exc:
         raise InvalidInputError(f"{path}: not valid JSON ({exc.msg})") from None
     return _rows_from_json(data, path), "json"
