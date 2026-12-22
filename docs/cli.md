@@ -1,3 +1,8 @@
+---
+title: "Command line reference"
+description: "Every osel command, its main options and its exit codes."
+---
+
 # CLI reference
 
 Global options: `--store DIR` (run store, default `.osel/runs`) · `--version` · `--help`.

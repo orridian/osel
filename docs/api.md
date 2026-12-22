@@ -1,3 +1,8 @@
+---
+title: "Python API"
+description: "Use osel from Python: evaluate in memory, import results, compare two runs and find regressions."
+---
+
 # Python API
 
 Everything the CLI does is available from Python:

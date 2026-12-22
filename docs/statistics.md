@@ -1,3 +1,8 @@
+---
+title: "Which test compares two eval runs? Paired bootstrap and McNemar"
+description: "How osel compares two evaluation runs: paired bootstrap for graded scores, exact McNemar and Newcombe intervals for pass/fail, and their assumptions."
+---
+
 # Comparing runs and statistics
 
 ## What osel computes
@@ -17,7 +22,7 @@ Quantiles use linear interpolation, the same definition as `statistics.quantiles
 - **Sample size.** Percentile bootstrap intervals are unreliable for small samples. osel warns below 30 scored examples.
 - **Skewed or bounded scores.** For binary metrics with means near 0 or 1, intervals can be too narrow.
 - **One comparison at a time.** No correction is made for comparing many metrics or many runs. If you test 20 metrics, about one may look "different" by chance.
-- **No p-values, no "significant" label.** osel reports whether the paired CI excludes zero, at the stated confidence. It does not decide what matters for your use case.
+- **No "significant" label.** osel reports whether the paired CI excludes zero, at the stated confidence. For pass/fail metrics with `--paired-method auto` it also prints the exact McNemar p-value. It does not decide what matters for your use case.
 - **Seeds.** Intervals are reproducible for a given seed, but a different seed gives slightly different bounds. Treat the bounds as approximate.
 
 ## Compatibility rules

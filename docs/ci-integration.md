@@ -1,3 +1,8 @@
+---
+title: "Fail CI only when an LLM eval drop is larger than the noise"
+description: "Block a pull request when an evaluation gets worse by more than the noise. Setup for GitHub Actions, GitLab CI and other systems."
+---
+
 # CI integration
 
 ## GitHub Actions (composite action)
