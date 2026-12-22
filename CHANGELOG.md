@@ -6,6 +6,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- Importer kit for contributors: `scripts/new_importer.py NAME` scaffolds an importer module, tests, fixture folder, docs page and CHANGELOG line; `osel.importers._kit` holds the shared helpers (pairing IDs, duplicate refusal, finite scores, capped file reading); `tests/test_importer_conformance.py` runs the same checks on every importer. New docs page **Contributing an importer**.
 - `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
 
 ## [0.1.0a6] — 2026-12-22
