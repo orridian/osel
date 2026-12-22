@@ -120,6 +120,44 @@ def cmd_import_lm_eval(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_import_mlflow(args: argparse.Namespace) -> int:
+    from osel.importers import import_mlflow
+
+    record = import_mlflow(
+        args.table,
+        metrics=args.metric,
+        key=args.key,
+        id_column=args.id_column,
+        name=args.name,
+        lower_is_better=args.lower_is_better or (),
+        pass_at=_parse_pass_at(args.pass_at or ()),
+    )
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json(run_summary(record)))
+    else:
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
+def _parse_pass_at(items: Sequence[str]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for item in items:
+        name, sep, value = item.rpartition("=")
+        try:
+            if not sep or not name:
+                raise ValueError
+            out[name] = float(value)
+        except ValueError:
+            raise InvalidInputError(f"--pass-at expects METRIC=NUMBER, got {item!r}") from None
+    return out
+
+
 def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     from osel.importers import import_promptfoo
 
@@ -481,6 +519,41 @@ def build_parser() -> argparse.ArgumentParser:
     lv.add_argument("-o", "--output", help="also write the run record to this path")
     lv.add_argument("--json", action="store_true", help="print a JSON summary")
     lv.set_defaults(func=cmd_import_lighteval)
+
+    ml = im.add_parser(
+        "mlflow",
+        help="import an MLflow eval_results_table.json (mlflow.evaluate per-row results)",
+    )
+    ml.add_argument(
+        "table",
+        help="eval_results_table.json, or an MLflow run directory (mlruns/<exp>/<run>)",
+    )
+    ml.add_argument(
+        "--metric", action="append",
+        help="metric to import, e.g. answer_correctness/v1 (repeatable; default: every "
+        "<metric>/score and <scorer>/value column)",
+    )
+    ml.add_argument(
+        "--key", action="append", metavar="COLUMN",
+        help="column that identifies a row (repeatable; default: the input and expected-answer "
+        "columns)",
+    )
+    ml.add_argument(
+        "--id-column", metavar="COLUMN", help="use this column's value as the example ID"
+    )
+    ml.add_argument(
+        "--lower-is-better", action="append", metavar="METRIC",
+        help="imported metric where lower is better (repeatable)",
+    )
+    ml.add_argument(
+        "--pass-at", action="append", metavar="METRIC=T",
+        help="import METRIC as 0/1: 1 if its score is at least T, e.g. answer_correctness/v1=4 "
+        "(repeatable)",
+    )
+    ml.add_argument("--name", help="run name (default: the MLflow run name or ID)")
+    ml.add_argument("-o", "--output", help="also write the run record to this path")
+    ml.add_argument("--json", action="store_true", help="print a JSON summary")
+    ml.set_defaults(func=cmd_import_mlflow)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"
