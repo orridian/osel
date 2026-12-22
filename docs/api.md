@@ -46,6 +46,7 @@ The callable is recorded as `module:qualname` for provenance only. osel does not
 | `load_config(path) -> EvalConfig` | Parse and validate a config |
 | `import_lm_eval(path, *, metrics=None, filter=None, name=None, lower_is_better=())` | lm-evaluation-harness `--log_samples` file → `RunRecord` (does not save); see [the guide](howto-lm-eval.md) |
 | `import_promptfoo(path, *, prompt=None, provider=None, column=None, name=None)` | One column of a promptfoo `eval -o results.json` file → `RunRecord` with `pass`, `score` and named metrics (does not save); see [the guide](howto-promptfoo.md) |
+| `import_mlflow(path, *, metrics=None, key=None, id_column=None, name=None, lower_is_better=(), pass_at=None)` | MLflow `eval_results_table.json` (or a run directory) → `RunRecord` with one metric per per-row score column (does not save); see [the guide](howto-mlflow.md) |
 | `evaluate(examples, *, metrics, predict=None, predictions=None, name='run', seed=0, confidence=0.95, bootstrap_samples=1000)` | In-memory evaluation → `RunRecord` (does not save) |
 | `dataset_from_records(rows) -> Dataset` | Validate in-memory example dicts |
 | `run_evaluation(config) -> RunRecord` | Execute (does not save) |

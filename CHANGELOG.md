@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- `osel import mlflow TABLE` and `osel.import_mlflow(...)`: turn an MLflow `eval_results_table.json` (the per-row table `mlflow.evaluate()` logs to `mlruns/<exp>/<run>/artifacts/`, or `mlflow.genai.evaluate()`'s `result_df` logged with `mlflow.log_table`) into an osel run, one metric per `<metric>/score` or `<scorer>/value` column, so two MLflow evaluations can be compared row by row and gated with `osel check --p-adjust holm` across metrics. Accepts the file or a run directory. Rows are paired by a hash of their input and expected-answer columns (`--key`, or `--id-column` for an ID column); duplicate rows are refused. `true`/`false`, `yes`/`no` and `pass`/`fail` judge outputs become 1/0, and `--pass-at METRIC=T` turns a 1-5 judge score into pass/fail so it gets the exact McNemar test. New guide **MLflow: gate a prompt change**.
+
 ## [0.1.0a6] — 2026-12-22
 
 ### Added
