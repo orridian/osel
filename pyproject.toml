@@ -73,6 +73,9 @@ ignore = ["S101"]  # assert is fine in tests
 "tests/*" = ["S"]
 # Maintainer scripts: run fixed commands (no user input reaches subprocess); long report strings.
 "scripts/*" = ["S603", "E501"]
+# Workshop notebooks: seeded simulations (not crypto), `python -m osel` via subprocess with fixed
+# arguments, imports placed in the cell where they are first taught, and long Markdown lines.
+"workshop/*" = ["S311", "S603", "E402", "E501"]
 
 [tool.mypy]
 python_version = "3.10"
