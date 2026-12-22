@@ -5,6 +5,8 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+## [0.1.0a6] — 2026-12-22
+
 ### Added
 - `vendor/osel_paired.py`: a single-file, standard-library-only (Python 3.9+) MIT reference implementation of osel's paired statistics (exact McNemar, Newcombe paired interval, Wilson, Holm, seeded paired bootstrap, McNemar power) for projects that prefer copying one file to adding a dependency. Tests check it gives exactly the same numbers as osel. New docs page **Copy one file instead of adding a dependency**.
 - `osel power` and `osel.stats.mcnemar_power` / `min_detectable_difference` / `questions_needed`: exact power of the McNemar test, so you can see how big a pass/fail gap a benchmark can resolve (e.g. HumanEval at 15% disagreement: 8.7 points). New docs page **Power**.
