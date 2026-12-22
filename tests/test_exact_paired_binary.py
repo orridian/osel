@@ -214,3 +214,22 @@ def test_unknown_method_is_invalid_input() -> None:
     b, c = _pair()
     with pytest.raises(InvalidInputError):
         compare_runs(b, c, paired_method="magic")
+
+
+def test_text_output_shows_flips_under_binary_metric_with_auto() -> None:
+    from osel.report import render_comparison
+
+    b, c = _pair()
+    lines = render_comparison(compare_runs(b, c, paired_method="auto")).splitlines()
+    row = next(i for i, ln in enumerate(lines) if ln.strip().startswith("exact_match "))
+    assert lines[row + 1].strip() == "flips: 0 better, 2 worse"
+
+
+def test_text_output_has_no_flips_line_for_bootstrap_or_graded() -> None:
+    from osel.report import render_comparison
+
+    b, c = _pair()
+    assert "flips:" not in render_comparison(compare_runs(b, c))
+    gb = _record("b", [0.1, 0.5, 0.9, 0.4, 0.7], metric="abs_error")
+    gc = _record("c", [0.2, 0.4, 0.8, 0.5, 0.6], metric="abs_error")
+    assert "flips:" not in render_comparison(compare_runs(gb, gc, paired_method="auto"))

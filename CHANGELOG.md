@@ -17,6 +17,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [0.1.0a4] — 2026-12-20
 
 ### Added
+- `osel compare --paired-method auto` text output prints `flips: N better, M worse` under each 0/1 metric (#83).
 - `osel compare-repeated --baseline RUN... --current RUN...` and `osel.compare_repeated(...)`: compare several runs per side on the same dataset. Reports the paired interval of per-example averaged scores and splits the standard error into run-to-run (prediction) and data noise (Wang, arXiv 2512.21326).
 - `osel run list --json` prints a machine-readable array of stored runs (`run_id`, `created_at`, `name`, `path`), oldest first; an empty store prints `[]` (#26).
 - `osel eval run --quiet` prints only the saved-run line; the run record and exit code are unchanged (#2).

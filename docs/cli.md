@@ -14,6 +14,9 @@ Global options: `--store DIR` (run store, default `.osel/runs`) · `--version` �
 | `osel report RUN` | Export a report | `--format json\|text\|markdown`, `--full`, `--output/-o` |
 | `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--p-adjust none\|holm`, `--paired-method bootstrap\|auto`, `--missing-baseline fail\|warn`, `--json` |
 
+
+With `--paired-method auto`, each 0/1 metric is followed by a line `flips: N better, M worse` with the number of questions that changed from fail to pass and from pass to fail.
+
 `RUN`, `BASELINE` and `CURRENT` accept a file path, a full run ID, a unique run-ID prefix, or `latest`.
 
 `osel eval run CONFIG --quiet` prints only `Saved run <id> -> <path>` — no results table and no "Also written to" line — while still saving the run and returning the same exit code. `--quiet` takes precedence over `--json` for this command.

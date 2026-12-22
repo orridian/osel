@@ -126,6 +126,11 @@ def render_comparison(cmp: Comparison) -> str:
             f"  {mc.metric:<16}{_fmt(mc.baseline_mean):>10}{_fmt(mc.current_mean):>10}"
             f"{delta:>10}{mc.paired_n:>7}{ci:>26}  {mc.direction.upper()}{note}"
         )
+        if mc.discordant_b is not None and mc.discordant_c is not None:
+            # 0/1 metric with --paired-method auto: show how many questions flipped each way.
+            lines.append(
+                f"  {'':<16}flips: {mc.discordant_c} better, {mc.discordant_b} worse"
+            )
     for mc in cmp.metrics:
         if mc.current_n_errors != mc.baseline_n_errors:
             lines.append(
