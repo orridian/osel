@@ -218,6 +218,61 @@ def test_repeated_runs_are_refused(tmp_path: Path):
         osel.import_promptfoo(_write(tmp_path, data))
 
 
+def _pre_0125_repeated() -> dict[str, Any]:
+    """A promptfoo < 0.125 --repeat 2 file: no repeatGroupId, each repetition its own testIdx."""
+    data = _load()
+    rows = data["results"]["results"][:5]
+    again = json.loads(json.dumps(rows))
+    for r in again:
+        r["testIdx"] += 5
+    data["results"]["results"] = rows + again
+    return data
+
+
+def test_repeat_count_in_config_is_refused_for_pre_0125_files(tmp_path: Path):
+    data = _pre_0125_repeated()
+    data["config"]["evaluateOptions"] = {"repeat": 3}
+    with pytest.raises(InvalidInputError, match="--repeat"):
+        osel.import_promptfoo(_write(tmp_path, data))
+    assert main(["--store", str(tmp_path / "runs"), "import", "promptfoo",
+                 str(_write(tmp_path, data))]) == 2
+
+
+def test_repeat_of_one_in_config_is_not_refused(tmp_path: Path):
+    data = _load()
+    data["config"]["evaluateOptions"] = {"repeat": 1}
+    assert osel.import_promptfoo(_write(tmp_path, data)).aggregates["pass"]["n"] == 20
+
+
+def test_pre_0125_repeats_without_config_import_with_a_warning(tmp_path: Path):
+    rec = osel.import_promptfoo(_write(tmp_path, _pre_0125_repeated()))
+    assert rec.aggregates["pass"]["n"] == 10
+    assert any("10 tests in column 0 share their vars" in w for w in rec.warnings)
+
+
+def test_duplicate_vars_only_warn(tmp_path: Path):
+    """Red-team or multi-assertion suites can legitimately repeat vars."""
+    data = _load()
+    data["results"]["results"][1]["vars"] = {"country": "France"}
+    rec = osel.import_promptfoo(_write(tmp_path, data))
+    assert rec.aggregates["pass"]["n"] == 20
+    assert any("2 tests in column 0 share their vars" in w for w in rec.warnings)
+    assert not any("share their vars" in w for w in osel.import_promptfoo(BASE).warnings)
+
+
+def test_long_unlabeled_prompts_are_truncated_in_the_column_list(tmp_path: Path):
+    data = _load(MULTI)
+    for p in data["results"]["prompts"]:
+        del p["label"]
+        p["raw"] = "x" * 200
+    for r in data["results"]["results"]:
+        del r["prompt"]["label"]
+    with pytest.raises(InvalidInputError) as info:
+        osel.import_promptfoo(_write(tmp_path, data))
+    assert "'" + "x" * 80 + "\u2026'" in str(info.value)
+    assert "x" * 81 not in str(info.value)
+
+
 @pytest.mark.parametrize("field", ["testIdx", "promptIdx"])
 @pytest.mark.parametrize("bad", [None, -1, 1.5, True, "0"])
 def test_bad_indices_are_invalid(tmp_path: Path, field, bad):

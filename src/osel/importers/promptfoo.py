@@ -145,8 +145,11 @@ class _Column:
         self.rows: list[dict[str, Any]] = []
 
     def describe(self) -> str:
+        prompt = self.prompt or "?"
+        if len(prompt) > 80:
+            prompt = prompt[:80] + "\u2026"
         return (
-            f"[{self.idx}] prompt {self.prompt or '?'!r} x provider {self.provider or '?'!r} "
+            f"[{self.idx}] prompt {prompt!r} x provider {self.provider or '?'!r} "
             f"({len(self.rows)} tests)"
         )
 
@@ -242,7 +245,13 @@ def import_promptfoo(
         raise InvalidInputError(f"{src}: no results found")
     col = _choose(columns, prompt, provider, column, src)
 
-    if any(r.get("repeatGroupId") is not None for r in col.rows):
+    # promptfoo >= 0.125.0 marks repetitions with repeatGroupId; older files only record the
+    # requested count in config.evaluateOptions.repeat (each repetition gets its own testIdx).
+    config = data.get("config")
+    options = config.get("evaluateOptions") if isinstance(config, dict) else None
+    repeat = options.get("repeat") if isinstance(options, dict) else None
+    repeated = isinstance(repeat, (int, float)) and not isinstance(repeat, bool) and repeat > 1
+    if repeated or any(r.get("repeatGroupId") is not None for r in col.rows):
         raise InvalidInputError(
             f"{src.name} was run with --repeat: each test has several results per column, "
             "which are not independent examples. Re-run without --repeat (to compare several "
@@ -269,12 +278,14 @@ def import_promptfoo(
     examples: list[dict[str, Any]] = []
     predictions: dict[str, Any] = {}
     seen: set[str] = set()
+    hashes: dict[str, int] = {}
     for r in col.rows:
         test_idx: int = r["testIdx"]
         vars_ = r.get("vars")
         if vars_ is None and isinstance(r.get("testCase"), dict):
             vars_ = r["testCase"].get("vars")
         h = vars_hash(vars_)
+        hashes[h] = hashes.get(h, 0) + 1
         ex_id = f"{test_idx}-{h[:12]}"
         where = f"testIdx {test_idx}"
         if ex_id in seen:
@@ -321,4 +332,11 @@ def import_promptfoo(
     record.config["promptfoo_eval_id"] = eval_id if isinstance(eval_id, str) else None
     record.config["column"] = {"index": col.idx, "prompt": col.prompt, "provider": col.provider}
     record.dataset["path"] = src.name
+    n_dup = sum(n for n in hashes.values() if n > 1)
+    if n_dup:
+        record.warnings.append(
+            f"{n_dup} tests in column {col.idx} share their vars with another test; if this file "
+            "comes from promptfoo < 0.125 run with --repeat, those are repetitions, not "
+            "independent examples (red-team and multi-assertion suites can repeat vars legitimately)"
+        )
     return record

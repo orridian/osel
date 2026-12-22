@@ -102,8 +102,18 @@ and provider are **not** part of the identity: they are usually what you are com
 
 - Results format versions 2 and 3 are supported (promptfoo's `EvaluateSummaryV2`/`V3`; current
   promptfoo writes version 3). JSONL, CSV, YAML and HTML outputs are not.
-- Runs made with `--repeat N` are refused: the repetitions of a test are not independent examples.
-  Run without `--repeat`, or see `osel compare-repeated` for several runs per side.
+- Runs made with `--repeat N` are refused, because the repetitions of a test are not independent
+  examples. promptfoo 0.125.0 and later mark each repetition (`repeatGroupId`), so osel always
+  detects them. Older versions give each repetition its own `testIdx` and only record the count in
+  `config.evaluateOptions.repeat`. osel refuses such files when that setting is above 1. If the
+  setting is missing, osel can't tell repetitions apart and imports them, with a warning that
+  several tests share the same vars. (Red-team suites and tests that differ only in their
+  assertions can share vars legitimately, which is why this is a warning and not an error.) Run
+  without `--repeat`, or use `osel compare-repeated` for several runs per side.
+- Red-team evals generate their attack vars (`promptfoo redteam run` / `redteam generate`), and a
+  new generation gives new vars, so two such runs can't be paired. osel stops with a "dataset
+  changed" error rather than pairing different attacks. Runs evaluated from the same generated test
+  file can be compared.
 - Runs where promptfoo stripped the test vars (`PROMPTFOO_STRIP_TEST_VARS`) are still matched by
   `testIdx`, but osel can no longer detect a changed test list.
 - A named metric called `pass` or `score` clashes with osel's own metrics and is rejected; rename the
