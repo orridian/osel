@@ -46,11 +46,13 @@ expectations, because trace IDs are new on every run.
 
 ## 2. Import each run
 
-Pass the table, or the run directory:
+Pass the table, or the run directory. Unless your answers are in MLflow's default `outputs` column,
+name the columns that identify a row (the question and the expected answer) with `--key`; see
+[How rows are matched](#how-rows-are-matched):
 
 ```bash
-osel import mlflow mlruns/1/0355ae052b10481c803ff53c834a7318 -o baseline.json
-osel import mlflow mlruns/1/c06ed5210ae44ae9a840b429385fc967 -o new-prompt.json
+osel import mlflow mlruns/1/0355ae052b10481c803ff53c834a7318 --key question --key expected -o baseline.json
+osel import mlflow mlruns/1/c06ed5210ae44ae9a840b429385fc967 --key question --key expected -o new-prompt.json
 ```
 
 Each row becomes one osel example. Every `/score` and `/value` column becomes a metric; choose some
@@ -63,8 +65,11 @@ when named with `--metric`.
 | `true` / `false`, `yes` / `no`, `pass` / `fail` (any case) | 1 / 0 |
 | `null` (e.g. a judge call that failed) | an error for that row and metric, not a score |
 
-Higher is better, except for MLflow's own `latency`, `toxicity`, `flesch_kincaid_grade_level` and
-`ari_grade_level`; mark others with `--lower-is-better METRIC`.
+The table doesn't record which direction is better, so osel assumes **higher is better** for every
+metric and says so in a warning on the run. Mark the others with `--lower-is-better METRIC`. The
+warning is louder for names that usually mean lower is better (`token_count`, `latency`, `cost`,
+`toxicity`, `hallucination`, `error`, `perplexity`, the grade-level metrics). osel never guesses
+direction from the values.
 
 ### Graded judges: `--pass-at`
 
@@ -72,7 +77,7 @@ MLflow's LLM judges score 1 to 5. osel compares such scores with a paired bootst
 has no p-value, so a Holm correction can't include them. If you treat "4 or more" as a pass, say so:
 
 ```bash
-osel import mlflow mlruns/1/<run> --pass-at answer_correctness/v1=4 -o baseline.json
+osel import mlflow mlruns/1/<run> --key question --pass-at answer_correctness/v1=4 -o baseline.json
 ```
 
 The metric is then imported as `answer_correctness/v1>=4`, 1 if the judge gave at least 4, and gets
@@ -87,8 +92,8 @@ expected answer) and `brevity` (1 to 5). The new prompt fixes four "I am not sur
 twelve answers chatty.
 
 ```bash
-osel import mlflow support_bot_baseline.json --pass-at brevity=4 -o a.json
-osel import mlflow support_bot_new_prompt.json --pass-at brevity=4 -o b.json
+osel import mlflow support_bot_baseline.json --key question --key expected --pass-at brevity=4 -o a.json
+osel import mlflow support_bot_new_prompt.json --key question --key expected --pass-at brevity=4 -o b.json
 osel check --baseline a.json --current b.json --require-ci --paired-method auto --p-adjust holm
 ```
 
@@ -126,23 +131,34 @@ verdict.
 ## How rows are matched
 
 MLflow's table has no row ID. osel gives each row the first 16 hex digits of a SHA-256 of its *key
-columns* (as JSON with sorted keys):
+columns* (as JSON with sorted keys): the columns that hold the question and the expected answer,
+never the model's answer. Row order does not matter. If a question or expected answer changes, its
+ID changes and osel refuses the comparison ("dataset changed") instead of pairing different
+questions.
 
-- for `mlflow.evaluate()` tables: every column before the model's answers, that is, your inputs and
-  the expected answer. The answers column (`outputs`, or the last column before the metrics when you
-  named it with `predictions=`) and anything after it are not part of the key;
-- for `mlflow.genai.evaluate()` tables: `request` and the expectation columns.
+osel chooses the key columns itself only for two layouts it can recognise with certainty:
 
-What the model said is never part of the key, so the runs being compared can answer differently.
-Row order does not matter. If a question or expected answer changes, its ID changes and osel refuses
-the comparison ("dataset changed") instead of pairing different questions.
+- an `mlflow.evaluate()` table whose answers are in MLflow's default `outputs` column, with no other
+  data column after it: the key is every column before `outputs`;
+- an `mlflow.genai.evaluate()` table (`trace_id`, `request`, `assessments`): the key is `request`
+  plus the expectation columns.
+
+**Everything else needs `--key COLUMN` (repeatable).** That includes the common
+`predictions="answer"` style, where the answers column has your own name, and tables with extra model
+outputs (such as `source_documents`) after `outputs`. osel stops, lists the columns and asks rather
+than guessing from position or names, because a wrong guess would pair changed questions silently.
+The run record shows the columns used (`config.key`).
 
 - **Duplicate rows are refused.** Two rows with the same key can't be paired unambiguously. This
   happens when the dataset repeats a question, or when the table was logged twice in one run
-  (`mlflow.log_table` appends to an existing table). Add an ID column to your evaluation data and
-  pass `--id-column id`, or name more key columns.
-- `--key COLUMN` (repeatable) names the key columns yourself, e.g. when an extra model output
-  column lands among the inputs. The run record shows the columns used (`config.key`).
+  (`mlflow.log_table` appends to an existing table).
+- **`--id-column id`** pairs rows by an ID column instead. The key columns are still hashed into each
+  example, so if the content behind an ID changes, osel still reports "dataset changed". It needs
+  `--key` too, unless the layout is one of the two above.
+- In genai tables, scores and expectations both appear as `<name>/value`, and only the `assessments`
+  column says which is which. If `assessments` is missing, null or a string (for example after
+  converting the frame to strings), osel refuses the table instead of treating an expected answer
+  as a score.
 
 ## Limitations
 
@@ -160,8 +176,8 @@ the comparison ("dataset changed") instead of pairing different questions.
 ```python
 import osel
 
-a = osel.import_mlflow("mlruns/1/0355ae052b10481c803ff53c834a7318", pass_at={"brevity": 4})
-b = osel.import_mlflow("mlruns/1/c06ed5210ae44ae9a840b429385fc967", pass_at={"brevity": 4})
+a = osel.import_mlflow("mlruns/1/0355ae052b10481c803ff53c834a7318", key=["question", "expected"], pass_at={"brevity": 4})
+b = osel.import_mlflow("mlruns/1/c06ed5210ae44ae9a840b429385fc967", key=["question", "expected"], pass_at={"brevity": 4})
 comparison = osel.compare_runs(a, b, paired_method="auto")
 regressions = osel.find_regressions(comparison, require_ci=True, p_adjust="holm")
 ```

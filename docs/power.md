@@ -66,3 +66,6 @@ Python API: `osel.stats.mcnemar_power(n, p_discordant, delta, alpha=0.05)`,
 !!! note
     Power assumes questions are independent and the disagreement rate is known. A rate
     estimated from two runs is itself noisy, especially on small benchmarks.
+
+For the minimum detectable gap of about 70 widely used AI benchmarks, see the
+[benchmark power table](benchmark-power.md).

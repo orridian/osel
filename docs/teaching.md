@@ -42,5 +42,7 @@ By the end, students can:
 - Prerequisites: binomial distribution and the idea of a confidence interval.
 - Section 5 is the most discussion-worthy: on a HumanEval-sized benchmark (164 problems) a
   true 5-point improvement is detected only about a quarter of the time.
+- For a longer hands-on session (meetups, bootcamps, company workshops), see the 90-minute
+  [Workshop](workshop.md) kit: slides, three exercise notebooks with solutions, and a facilitator guide.
 - To go further with real runs, see [Compare two lm-evaluation-harness runs](howto-lm-eval.md)
   and [Comparing runs & statistics](statistics.md).

@@ -14,14 +14,13 @@ without a suffix. The same shape is produced by logging ``mlflow.genai.evaluate(
 ``result_df`` with ``mlflow.log_table`` (judge values in ``<scorer>/value`` columns).
 
 Pairing key. The table has no row ID. Each row's example ID is the first 16 hex digits of the
-SHA-256 of its *key columns* as canonical JSON. By default these are the columns before the model's
-answers (``outputs``/``predictions``/``response``, or else the last non-metric column): the inputs
-and the expected answer. For a trace table (``mlflow.genai.evaluate``'s ``result_df``) they are
-``request`` and the expectation columns, since trace IDs change on every run. What the model said is
-never part of the key, and row order does not matter. Two rows with the same key are refused (a run
-that logged the table twice, or a dataset with duplicate questions), because they could not be
-paired unambiguously. ``id_column`` uses a column's value as the ID instead, and ``key`` names the
-key columns explicitly.
+SHA-256 of its *key columns* as canonical JSON. osel picks them only for layouts MLflow is known to
+write: for an ``mlflow.evaluate()`` table whose last non-metric column is MLflow's default
+``outputs``, every column before it (inputs and target); for a genai trace table, ``request`` plus
+the expectation columns. Any other layout needs ``key``: osel never guesses which column is the
+question and which is the answer. Two rows with the same key are refused. ``id_column`` pairs rows
+by a column's value instead, but the key's hash stays in each example, so a changed question or
+expected answer still shows up as a changed dataset.
 
 osel does not re-score anything: the per-row scores are MLflow's. ``true``/``false``,
 ``yes``/``no`` and ``pass``/``fail`` judge outputs become 1/0.
@@ -44,17 +43,11 @@ _METRIC_REF = "osel.importers.mlflow:MlflowScore"
 TABLE_NAME = "eval_results_table.json"
 _SCORE_SUFFIXES = ("/score", "/value")
 _UNSUFFIXED = ("token_count", "latency")
-# Builtin per-row metrics where a lower value is better (MLflow's greater_is_better=False).
-_LOWER_IS_BETTER = ("latency", "toxicity", "flesch_kincaid_grade_level", "ari_grade_level")
-# Model outputs, never part of the key.
-_OUTPUT_COLUMNS = frozenset({"outputs", "predictions", "response"})
-# Columns of a trace table (mlflow.search_traces / genai result_df) that change on every run.
-_TRACE_COLUMNS = frozenset({
-    "trace_id", "trace", "client_request_id", "state", "request_time", "execution_duration",
-    "trace_metadata", "tags", "spans", "assessments", "response", "outputs", "trace_location",
-    "request_preview", "response_preview", "run_id", "request_id", "timestamp_ms",
-    "execution_time_ms", "status", "request_metadata",
-})
+# Names that usually mean lower is better; osel never infers direction, but warns loudly.
+_USUALLY_LOWER = (
+    "token_count", "latency", "cost", "toxicity", "hallucination", "error", "perplexity",
+    "ari_grade_level", "flesch_kincaid_grade_level",
+)
 _TRUE = frozenset({"yes", "true", "pass", "passed", "correct", "y"})
 _FALSE = frozenset({"no", "false", "fail", "failed", "incorrect", "n"})
 
@@ -127,6 +120,11 @@ def _read(path: Path, encoding: str) -> tuple[list[str], list[list[Any]]]:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
         raise InvalidInputError(f"{path}: not valid JSON ({exc.msg})") from None
+    except (RecursionError, ValueError) as exc:  # deep nesting, integers past the digit limit
+        raise InvalidInputError(f"{path}: not usable JSON ({type(exc).__name__}: {exc})") from None
+    problem = _check_value(data)
+    if problem:
+        raise InvalidInputError(f"{path}: {problem}")
     if not isinstance(data, dict) or not isinstance(data.get("columns"), list) or not isinstance(
         data.get("data"), list
     ):
@@ -151,6 +149,29 @@ def _read(path: Path, encoding: str) -> tuple[list[str], list[list[Any]]]:
     return columns, rows
 
 
+_MAX_DEPTH = 64
+
+
+def _check_value(value: Any) -> str | None:
+    """Why a parsed JSON value can't be used (too deep, or a string that isn't valid UTF-8)."""
+    stack: list[tuple[Any, int]] = [(value, 0)]
+    while stack:
+        v, depth = stack.pop()
+        if depth > _MAX_DEPTH:
+            return f"values are nested more than {_MAX_DEPTH} levels deep"
+        if isinstance(v, str):
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                return f"text {v[:40]!r} contains a lone surrogate (not valid Unicode)"
+        elif isinstance(v, dict):
+            stack.extend((k, depth + 1) for k in v)
+            stack.extend((x, depth + 1) for x in v.values())
+        elif isinstance(v, list):
+            stack.extend((x, depth + 1) for x in v)
+    return None
+
+
 def _metric_name(column: str, prefix: str, expectations: frozenset[str]) -> str | None:
     if column in expectations:
         return None
@@ -168,46 +189,60 @@ def _is_metric_column(column: str, prefix: str, expectations: frozenset[str]) ->
     )
 
 
-def _expectation_columns(columns: list[str], rows: list[list[Any]]) -> frozenset[str]:
+def _expectation_columns(columns: list[str], rows: list[list[Any]]) -> frozenset[str] | None:
     """``<name>/value`` columns that hold a genai expectation (expected answer), not a score.
 
     ``mlflow.genai.evaluate``'s ``result_df`` puts feedback (scores) and expectations in
-    ``<name>/value`` columns alike; the ``assessments`` column says which is which.
+    ``<name>/value`` columns alike; the ``assessments`` column says which is which. Returns None
+    when ``/value`` columns exist but some row's ``assessments`` is not a list (null, or a
+    string), so scores and expectations cannot be told apart.
     """
-    if "assessments" not in columns:
+    if not any(c.endswith("/value") for c in columns):
         return frozenset()
+    if "assessments" not in columns:
+        return None
     pos = columns.index("assessments")
     feedback: set[str] = set()
     expected: set[str] = set()
     for row in rows:
         items = row[pos]
         if not isinstance(items, list):
-            continue
+            return None
         for a in items:
             if isinstance(a, dict) and isinstance(a.get("assessment_name"), str):
                 if a.get("feedback") is not None:
                     feedback.add(a["assessment_name"])
                 elif a.get("expectation") is not None:
                     expected.add(a["assessment_name"])
+    value_cols = {c for c in columns if c.endswith("/value")}
+    known = {f"{n}/value" for n in feedback | expected}
+    if value_cols - known:
+        return None
     return frozenset(f"{n}/value" for n in expected - feedback if f"{n}/value" in columns)
 
 
-def _default_key(columns: list[str], prefix: str, expectations: frozenset[str]) -> list[str]:
+def _default_key(columns: list[str], prefix: str, expectations: frozenset[str]) -> list[str] | None:
+    """The key columns for a layout MLflow is known to write, else None (the caller asks for --key).
+
+    - A genai trace table (``trace_id``, ``request``, ``assessments``): ``request`` plus the
+      expectation columns.
+    - An ``mlflow.evaluate()`` table whose answers are in MLflow's default ``outputs`` column, as
+      the last non-metric column: every column before it (features and target).
+
+    Anything else (a ``predictions=`` column with another name, extra model outputs after
+    ``outputs``, no answers column) can't be read safely from position or names.
+    """
     data_cols = [c for c in columns if not _is_metric_column(c, prefix, expectations)]
-    if "trace_id" in data_cols and "request" in data_cols:
-        # A trace table (mlflow.genai.evaluate's result_df, or mlflow.search_traces): the
-        # request and the expectations identify the example; trace IDs change on every run.
-        return [c for c in data_cols if c not in _TRACE_COLUMNS]
-    # mlflow.evaluate writes features, then the target, then the predictions column (``outputs``,
-    # or the ``predictions=`` name), then any extra model outputs a metric used.
-    first_output = next((i for i, c in enumerate(data_cols) if c in _OUTPUT_COLUMNS), None)
-    if first_output is not None:
-        return data_cols[:first_output]
-    return data_cols[:-1] if len(data_cols) > 1 else data_cols
+    if {"trace_id", "request", "assessments"} <= set(data_cols):
+        return ["request", *sorted(expectations)]
+    if data_cols.count("outputs") == 1 and data_cols[-1] == "outputs" and len(data_cols) > 1:
+        return data_cols[:-1]
+    return None
 
 
-def _builtin_lower(metric: str, prefix: str) -> bool:
-    return metric.removeprefix(prefix).split("/")[0] in _LOWER_IS_BETTER
+def _number_text(value: float) -> str:
+    text = repr(float(value))
+    return text[:-2] if text.endswith(".0") else text
 
 
 def _score(value: Any, metric: str, where: str) -> float | None:
@@ -254,13 +289,14 @@ def _run_info(table: Path) -> tuple[str | None, str | None]:
             import yaml
 
             info = yaml.safe_load(meta.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, ValueError, yaml.YAMLError):
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError, yaml.YAMLError):
             info = None
         if isinstance(info, dict):
-            if isinstance(info.get("run_id"), str):
+            if isinstance(info.get("run_id"), str) and _check_value(info["run_id"]) is None:
                 run_id = info["run_id"]
-            if isinstance(info.get("run_name"), str) and info["run_name"]:
-                run_name = info["run_name"]
+            name_ = info.get("run_name")
+            if isinstance(name_, str) and name_ and _check_value(name_) is None:
+                run_name = name_
     return run_id, run_name
 
 
@@ -282,10 +318,12 @@ def import_mlflow(
     ``metrics``: metric names to import, as the column name without ``/score`` or ``/value``
     (e.g. ``answer_correctness/v1``), or ``latency`` / ``token_count``. Default: every
     ``/score`` and ``/value`` column.
-    ``key``: columns that identify a row (default: every input and expected-answer column).
-    ``id_column``: use this column's value as the example ID instead of a hash of the key.
-    ``lower_is_better``: imported metrics where lower is better (in addition to MLflow's builtin
-    ``latency``, ``toxicity``, ``flesch_kincaid_grade_level`` and ``ari_grade_level``).
+    ``key``: columns that identify a row (the inputs and expected answer); required unless the
+    layout is one MLflow is known to write (see the module docstring).
+    ``id_column``: pair rows by this column's value instead of the key hash (the key is still
+    hashed into each example, so content changes are detected).
+    ``lower_is_better``: imported metrics where lower is better. Every other metric is assumed
+    higher-is-better, and the run carries a warning naming them.
     ``pass_at``: metric -> threshold; the metric is imported as 0/1 (1 if the score is at least
     the threshold) under the name ``<metric>>=<threshold>``, e.g. a 1-5 judge score as "scored 4
     or more". 0/1 metrics get osel's exact McNemar test, which ``osel check --p-adjust holm`` needs.
@@ -295,7 +333,15 @@ def import_mlflow(
     src = find_table(Path(path))
     columns, rows = _read(src, encoding)
     prefix = src.name[: -len(TABLE_NAME)] if src.name.endswith(TABLE_NAME) else ""
-    expectations = _expectation_columns(columns, rows)
+    found_expectations = _expectation_columns(columns, rows)
+    if found_expectations is None:
+        raise InvalidInputError(
+            f"{src.name} has <name>/value columns but its 'assessments' column is missing, null or "
+            "a string in some rows, so osel can't tell scorer feedback (a score) from an "
+            "expectation (an expected answer). Log mlflow.genai.evaluate's result_df with "
+            "mlflow.log_table so 'assessments' stays a list"
+        )
+    expectations = found_expectations
 
     score_cols: dict[str, str] = {}
     for c in columns:
@@ -334,33 +380,33 @@ def import_mlflow(
     for m, t in thresholds.items():
         if m not in wanted:
             raise InvalidInputError(f"--pass-at names metric {m!r}, which is not being imported")
-        if m in lower or _builtin_lower(m, prefix):
+        if m in lower:
             raise InvalidInputError(
                 f"--pass-at needs a metric where higher is better; {m!r} is lower-is-better"
             )
         if isinstance(t, bool) or not isinstance(t, (int, float)) or not math.isfinite(t):
             raise InvalidInputError(f"--pass-at threshold for {m!r} must be a finite number")
-    out_name = {m: (f"{m}>={thresholds[m]:g}" if m in thresholds else m) for m in wanted}
+    out_name = {m: (f"{m}>={_number_text(thresholds[m])}" if m in thresholds else m) for m in wanted}
 
-    if id_column is not None and _names(key):
-        raise InvalidInputError("give either an ID column or key columns, not both")
-    if id_column is not None:
-        if id_column not in columns:
-            raise InvalidInputError(
-                f"ID column {id_column!r} not in this table; columns: {', '.join(columns)}"
-            )
-        key_cols = [id_column]
-    else:
-        key_cols = list(dict.fromkeys(_names(key))) or _default_key(columns, prefix, expectations)
-        bad = [c for c in key_cols if c not in columns]
-        if bad:
-            raise InvalidInputError(
-                f"key column(s) {', '.join(bad)} not in this table; columns: {', '.join(columns)}"
-            )
-        if not key_cols:
-            raise InvalidInputError(
-                f"{src.name}: no input columns to identify rows by; name them with --key"
-            )
+    explicit = list(dict.fromkeys(_names(key)))
+    found = explicit or _default_key(columns, prefix, expectations)
+    if not found:
+        listing = "\n  ".join(columns)
+        raise InvalidInputError(
+            f"{src.name}: osel can't tell which columns identify a row (the question and expected "
+            "answer) and which hold the model's answer, so it won't guess. Name the identifying "
+            f"columns with --key COLUMN (repeatable); columns:\n  {listing}"
+        )
+    key_cols: list[str] = found
+    bad = [c for c in key_cols if c not in columns]
+    if bad:
+        raise InvalidInputError(
+            f"key column(s) {', '.join(bad)} not in this table; columns: {', '.join(columns)}"
+        )
+    if id_column is not None and id_column not in columns:
+        raise InvalidInputError(
+            f"ID column {id_column!r} not in this table; columns: {', '.join(columns)}"
+        )
     clash = [c for c in key_cols if c in score_cols.values()]
     if clash:
         raise InvalidInputError(f"key column {clash[0]!r} is a metric column")
@@ -369,7 +415,7 @@ def import_mlflow(
     examples: list[dict[str, Any]] = []
     predictions: dict[str, Any] = {}
     seen: dict[str, int] = {}
-    output_col = next((c for c in ("outputs", "predictions", "response") if c in pos_of), None)
+    output_col = next((c for c in ("outputs", "response") if c in pos_of), None)
     for n, row in enumerate(rows):
         if id_column is not None:
             raw_id = row[pos_of[id_column]]
@@ -378,12 +424,13 @@ def import_mlflow(
                     f"row {n} has {id_column} {raw_id!r}; expected a string or a number"
                 )
             ex_id = str(raw_id)
-            ex_input: dict[str, Any] = {"id_column": id_column}
-        else:
-            values = {c: row[pos_of[c]] for c in key_cols}
-            h = key_hash(values)
+        values = {c: row[pos_of[c]] for c in key_cols}
+        h = key_hash(values)
+        if id_column is None:
             ex_id = h[:16]
-            ex_input = {"key_columns": key_cols, "key_sha256": h}
+        # The content hash is part of the example, so a changed question or expected answer
+        # changes the dataset identity even when rows are paired by an ID column.
+        ex_input: dict[str, Any] = {"key_columns": key_cols, "key_sha256": h}
         if ex_id in seen:
             what = f"{id_column} {ex_id!r}" if id_column else f"the same {', '.join(key_cols)}"
             raise InvalidInputError(
@@ -411,7 +458,7 @@ def import_mlflow(
             "use": _METRIC_REF,
             "params": {
                 "name": out_name[m],
-                "higher_is_better": m not in lower and not _builtin_lower(m, prefix),
+                "higher_is_better": m not in lower,
             },
         }
         for m in wanted
@@ -422,7 +469,22 @@ def import_mlflow(
     record.config["importer"] = "mlflow"
     record.config["source"] = src.name
     record.config["mlflow_run_id"] = run_id
-    record.config["key"] = {"id_column": id_column} if id_column else {"columns": key_cols}
+    record.config["key"] = {"columns": key_cols, "id_column": id_column}
+    assumed = [out_name[m] for m in wanted if m not in lower and m not in thresholds]
+    if assumed:
+        record.warnings.append(
+            "direction assumed higher-is-better (MLflow's table does not say) for: "
+            + ", ".join(assumed) + "; mark others with --lower-is-better METRIC"
+        )
+    suspicious = [
+        out_name[m] for m in wanted
+        if m not in lower and any(w in m.lower() for w in _USUALLY_LOWER)
+    ]
+    if suspicious:
+        record.warnings.append(
+            "CHECK DIRECTION: " + ", ".join(suspicious) + " usually means lower is better, but "
+            "was imported as higher-is-better; if so, re-import with --lower-is-better"
+        )
     if thresholds:
         record.config["pass_at"] = thresholds
     record.dataset["path"] = src.name
