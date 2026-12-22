@@ -200,7 +200,11 @@ def test_unpaired_surrogate_is_refused(
 ) -> None:
     _known(request, case, "surrogate")
     src = tmp_path / ("sur" + case.fixture.suffix)
-    case.set_text(case.fixture, src, "x\ud800y")
+    # write a placeholder, then put the escape in the file: the file itself is valid UTF-8 JSON
+    case.set_text(case.fixture, src, "xSURROGATEy")
+    text = src.read_text(encoding="utf-8")
+    assert "xSURROGATEy" in text
+    src.write_text(text.replace("SURROGATE", "\\ud800"), encoding="utf-8", newline="")
     with pytest.raises(InvalidInputError):
         case.importer(src, **case.kwargs)
     code = main(["--store", str(tmp_path / "runs"), "import", case.name, str(src), *case.cli_args])
