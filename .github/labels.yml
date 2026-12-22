@@ -19,3 +19,4 @@
 - {name: wontfix, color: "ffffff", description: "Deliberately outside the project's scope"}
 - {name: integration, color: "5319e7", description: "Importers and integrations with other evaluation tools"}
 - {name: research, color: "0e8a16", description: "Research questions, reproductions and statistical studies"}
+- {name: used-osel, color: "0e8a16", description: "Opt-in check-in: someone ran osel successfully"}
