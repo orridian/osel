@@ -362,3 +362,21 @@ def test_run_record_duplicate_or_missing_ids_rejected(tmp_path: Path, capsys) ->
     ok = _write_run(tmp_path / "ok.json", [{"id": "x", "scores": {"m": 1}}, {"id": "y", "scores": {}}])
     ls = load_labels(ok)
     assert ls.labels == {"x": 1} and ls.unlabelled == ["y"]
+
+
+def test_two_level_numeric_labels_get_rare_label_warning() -> None:
+    a = {f"{i:03d}": (2 if i < 5 else 1) for i in range(100)}
+    r = agreement(a, dict(a))
+    assert r.kind == "ordinal"
+    assert any(w.startswith("rare label") for w in r.warnings)
+
+
+def test_identical_names_are_disambiguated(tmp_path: Path, capsys) -> None:
+    d1, d2 = tmp_path / "x", tmp_path / "y"
+    d1.mkdir()
+    d2.mkdir()
+    for d in (d1, d2):
+        (d / "r4.json").write_text(json.dumps({"a": 1, "b": 0}), encoding="utf-8")
+    code, out, _ = run_cli(["agreement", str(d1 / "r4.json"), str(d2 / "r4.json")], capsys)
+    assert code == 0
+    assert "Agreement: r4 #1 (A) vs r4 #2 (B)" in out and "(A) (A)" not in out

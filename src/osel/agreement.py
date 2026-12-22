@@ -513,7 +513,8 @@ def _categorical(
             negative_agreement=t.negative_agreement(),
         )
     _prevalence_warnings(report, xs, ys, cats)
-    if report.kind == "categorical" and len(cats) >= 2:
+    # Two numeric levels (e.g. 1/2) are binary labels too, even when treated as ordinal.
+    if (report.kind == "categorical" and len(cats) >= 2) or len(cats) == 2:
         _minority_warning(report, xs, ys, cats)
     if report.kind == "ordinal":
         _spacing_warning(report, cats)

@@ -282,7 +282,7 @@ def cmd_agreement(args: argparse.Namespace) -> int:
     a, b = sets
     a_name, b_name = args.names or (a.name, b.name)
     if a_name == b_name:
-        a_name, b_name = f"{a_name} (A)", f"{b_name} (B)"
+        a_name, b_name = f"{a_name} #1", f"{b_name} #2"
     report = agreement(
         a.labels, b.labels,
         a_name=a_name, b_name=b_name,
