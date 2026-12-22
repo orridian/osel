@@ -26,12 +26,15 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from statistics import NormalDist
+from typing import TypeVar
 
 SMALL_SAMPLE = 30
+
+T = TypeVar("T")
 
 
 def mean(values: Sequence[float]) -> float | None:
@@ -385,3 +388,247 @@ def questions_needed(
         else:
             lo = mid
     return hi
+
+
+# --- agreement between two raters (e.g. human labels vs an LLM judge) -------------------------
+#
+# Sources (see docs/judge-agreement.md):
+# - Cohen's kappa: Cohen (1960), Educational and Psychological Measurement 20(1):37-46.
+# - Weighted kappa: Cohen (1968), Psychological Bulletin 70(4):213-220; with quadratic weights it
+#   equals an intraclass correlation (Fleiss & Cohen 1973, Educ. Psychol. Meas. 33(3):613-619).
+# - Prevalence and bias indices, PABAK: Byrt, Bishop & Carlin (1993), J Clin Epidemiol
+#   46(5):423-429. Positive/negative specific agreement: Cicchetti & Feinstein (1990),
+#   J Clin Epidemiol 43(6):551-558.
+# - Percentile bootstrap over items: Efron & Tibshirani (1993), An Introduction to the Bootstrap.
+#   Resampling uses the same seeded draw as ``paired_difference`` (``random.Random(seed)``,
+#   ``choices`` of n item indices), so a mean-difference interval matches it exactly.
+
+
+def confusion_matrix(
+    a: Sequence[object], b: Sequence[object], categories: Sequence[object]
+) -> list[list[int]]:
+    """Counts with rows = rater A's category and columns = rater B's, in ``categories`` order."""
+    if len(a) != len(b):
+        raise ValueError("paired sequences must have equal length")
+    index = {c: i for i, c in enumerate(categories)}
+    if len(index) != len(categories):
+        raise ValueError("categories must be distinct")
+    k = len(categories)
+    m = [[0] * k for _ in range(k)]
+    for x, y in zip(a, b, strict=True):
+        try:
+            m[index[x]][index[y]] += 1
+        except KeyError as exc:
+            raise ValueError(f"label {exc.args[0]!r} is not in categories") from None
+    return m
+
+
+def _kappa_from_matrix(m: Sequence[Sequence[int]], weights: Sequence[Sequence[float]]) -> float | None:
+    """1 - sum(w * observed) / sum(w * expected-by-chance); None when the denominator is 0."""
+    k = len(m)
+    n = sum(sum(row) for row in m)
+    if n == 0:
+        return None
+    rows = [sum(row) for row in m]
+    cols = [sum(m[i][j] for i in range(k)) for j in range(k)]
+    observed = math.fsum(weights[i][j] * m[i][j] for i in range(k) for j in range(k)) / n
+    expected = math.fsum(
+        weights[i][j] * rows[i] * cols[j] for i in range(k) for j in range(k)
+    ) / (n * n)
+    if expected <= 0.0:
+        return None
+    return 1.0 - observed / expected
+
+
+def kappa_weights(categories: Sequence[object], weights: str | None = None) -> list[list[float]]:
+    """Disagreement weights: ``None`` = 0 on the diagonal, 1 elsewhere (Cohen's kappa);
+    ``"quadratic"`` = (v_i - v_j)**2 using the numeric category values (Cohen 1968).
+
+    Using the values rather than positions means a scale point nobody used (say 3 on a 1-5
+    scale) still counts as lying between its neighbours.
+    """
+    k = len(categories)
+    if weights is None:
+        return [[0.0 if i == j else 1.0 for j in range(k)] for i in range(k)]
+    if weights != "quadratic":
+        raise ValueError("weights must be None or 'quadratic'")
+    values: list[float] = []
+    for c in categories:
+        if isinstance(c, bool) or not isinstance(c, (int, float)):
+            raise ValueError("quadratic weights need numeric categories")
+        values.append(float(c))
+    return [[(values[i] - values[j]) ** 2 for j in range(k)] for i in range(k)]
+
+
+def cohen_kappa(
+    a: Sequence[object],
+    b: Sequence[object],
+    *,
+    categories: Sequence[object] | None = None,
+    weights: str | None = None,
+) -> float | None:
+    """Cohen's kappa (or quadratic-weighted kappa) for two raters labelling the same items.
+
+    ``(p_o - p_e) / (1 - p_e)``, where ``p_o`` is the observed agreement and ``p_e`` the
+    agreement expected if the raters labelled independently with their own marginal rates.
+    Returns None when kappa is undefined (no items, or ``p_e == 1``: both raters used a single,
+    identical category throughout).
+    """
+    cats = list(categories) if categories is not None else sorted_categories(list(a) + list(b))
+    return _kappa_from_matrix(confusion_matrix(a, b, cats), kappa_weights(cats, weights))
+
+
+def sorted_categories(labels: Sequence[T]) -> list[T]:
+    """Distinct labels, sorted (by ``repr`` if they are not mutually comparable)."""
+    unique = list(dict.fromkeys(labels))
+    try:
+        return sorted(unique)  # type: ignore[type-var]
+    except TypeError:
+        return sorted(unique, key=repr)
+
+
+def pearson(x: Sequence[float], y: Sequence[float]) -> float | None:
+    """Pearson correlation; None if n < 2 or either side is constant."""
+    if len(x) != len(y):
+        raise ValueError("paired sequences must have equal length")
+    n = len(x)
+    if n < 2:
+        return None
+    mx, my = math.fsum(x) / n, math.fsum(y) / n
+    dx = [v - mx for v in x]
+    dy = [v - my for v in y]
+    sxx = math.fsum(d * d for d in dx)
+    syy = math.fsum(d * d for d in dy)
+    if sxx <= 0.0 or syy <= 0.0:
+        return None
+    r = math.fsum(p * q for p, q in zip(dx, dy, strict=True)) / math.sqrt(sxx * syy)
+    return max(-1.0, min(1.0, r))
+
+
+def average_ranks(values: Sequence[float]) -> list[float]:
+    """Ranks 1..n, ties given the average of the ranks they span."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        avg = (i + j) / 2 + 1
+        for t in range(i, j + 1):
+            ranks[order[t]] = avg
+        i = j + 1
+    return ranks
+
+
+def spearman(x: Sequence[float], y: Sequence[float]) -> float | None:
+    """Spearman rank correlation (Pearson correlation of average ranks); None if undefined."""
+    if len(x) != len(y):
+        raise ValueError("paired sequences must have equal length")
+    return pearson(average_ranks(x), average_ranks(y))
+
+
+@dataclass(frozen=True)
+class BootstrapCI:
+    interval: Interval | None
+    n_resamples: int
+    n_undefined: int  # resamples on which the statistic was undefined (excluded)
+
+
+def paired_bootstrap_ci(
+    a: Sequence[T],
+    b: Sequence[T],
+    statistic: Callable[[list[T], list[T]], float | None],
+    *,
+    confidence: float = 0.95,
+    n_resamples: int = 1000,
+    seed: int = 0,
+) -> BootstrapCI:
+    """Percentile bootstrap CI of ``statistic(a_sample, b_sample)``, resampling items (pairs).
+
+    ``statistic`` returns a float or None (undefined on that resample, e.g. kappa when a
+    resample contains a single category). Undefined resamples are excluded and counted;
+    the interval is None if every resample is undefined or there are no items.
+    """
+    if len(a) != len(b):
+        raise ValueError("paired sequences must have equal length")
+    if not 0 < confidence < 1:
+        raise ValueError("confidence must be in (0, 1)")
+    if n_resamples < 1:
+        raise ValueError("n_resamples must be >= 1")
+    n = len(a)
+    if n == 0:
+        return BootstrapCI(None, n_resamples, n_resamples)
+    rng = random.Random(seed)  # noqa: S311 - statistical resampling, not cryptography
+    idx = range(n)
+    values: list[float] = []
+    for _ in range(n_resamples):
+        pick = rng.choices(idx, k=n)
+        v = statistic([a[i] for i in pick], [b[i] for i in pick])
+        if v is not None and math.isfinite(v):
+            values.append(float(v))
+    undefined = n_resamples - len(values)
+    if not values:
+        return BootstrapCI(None, n_resamples, undefined)
+    values.sort()
+    alpha = (1 - confidence) / 2
+    iv = Interval(quantile(values, alpha), quantile(values, 1 - alpha), confidence)
+    return BootstrapCI(iv, n_resamples, undefined)
+
+
+@dataclass(frozen=True)
+class TwoByTwo:
+    """Binary agreement summaries for a 2x2 table (``pos`` = the positive category).
+
+    ``both_pos`` (a), ``a_only`` (b: A positive, B negative), ``b_only`` (c), ``both_neg`` (d).
+    """
+
+    both_pos: int
+    a_only: int
+    b_only: int
+    both_neg: int
+
+    @property
+    def n(self) -> int:
+        return self.both_pos + self.a_only + self.b_only + self.both_neg
+
+    def prevalence_index(self) -> float:
+        """(a - d) / n (Byrt et al. 1993): far from 0 when one category dominates."""
+        return (self.both_pos - self.both_neg) / self.n
+
+    def bias_index(self) -> float:
+        """(b - c) / n (Byrt et al. 1993): far from 0 when the raters' positive rates differ."""
+        return (self.a_only - self.b_only) / self.n
+
+    def pabak(self) -> float:
+        """Prevalence- and bias-adjusted kappa, 2 * p_o - 1 (Byrt et al. 1993)."""
+        return 2 * (self.both_pos + self.both_neg) / self.n - 1
+
+    def positive_agreement(self) -> float | None:
+        """2a / (2a + b + c) (Cicchetti & Feinstein 1990); None if no positives at all."""
+        den = 2 * self.both_pos + self.a_only + self.b_only
+        return 2 * self.both_pos / den if den else None
+
+    def negative_agreement(self) -> float | None:
+        """2d / (2d + b + c) (Cicchetti & Feinstein 1990); None if no negatives at all."""
+        den = 2 * self.both_neg + self.a_only + self.b_only
+        return 2 * self.both_neg / den if den else None
+
+
+def two_by_two(a: Sequence[object], b: Sequence[object], positive: object) -> TwoByTwo:
+    """Collapse paired labels into a 2x2 table: ``positive`` vs everything else."""
+    if len(a) != len(b):
+        raise ValueError("paired sequences must have equal length")
+    if not a:
+        raise ValueError("need at least one pair")
+    pp = pn = np_ = nn = 0
+    for x, y in zip(a, b, strict=True):
+        if x == positive and y == positive:
+            pp += 1
+        elif x == positive:
+            pn += 1
+        elif y == positive:
+            np_ += 1
+        else:
+            nn += 1
+    return TwoByTwo(pp, pn, np_, nn)
