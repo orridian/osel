@@ -218,6 +218,12 @@ def _expectation_columns(columns: list[str], rows: list[list[Any]]) -> frozenset
     known = {f"{n}/value" for n in feedback | expected}
     if value_cols - known:
         return None
+    both = sorted(expected & feedback)
+    if both:
+        raise InvalidInputError(
+            "assessment name(s) " + ", ".join(both) + " are both a scorer's feedback and an "
+            "expectation, so the expectation would be dropped from the row key; rename the scorer"
+        )
     return frozenset(f"{n}/value" for n in expected - feedback if f"{n}/value" in columns)
 
 
@@ -276,28 +282,38 @@ def _score(value: Any, metric: str, where: str) -> float | None:
     )
 
 
-def _run_info(table: Path) -> tuple[str | None, str | None]:
-    """(run_id, run_name) when the table sits in an MLflow file store run's artifacts dir."""
+def _run_info(table: Path) -> tuple[str | None, str | None, str | None]:
+    """(run_id, run_name, warning) when the table sits in an MLflow run's artifacts dir.
+
+    ``meta.yaml`` (file store only) supplies just the run name, so an unreadable one is ignored
+    with a warning rather than refused.
+    """
     if table.parent.name != "artifacts":
-        return None, None
+        return None, None, None
     run_dir = table.parent.parent
     meta = run_dir / "meta.yaml"
     run_id: str | None = run_dir.name
     run_name: str | None = None
+    warning: str | None = None
     if meta.is_file():
         try:
             import yaml
 
             info = yaml.safe_load(meta.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, ValueError, RecursionError, yaml.YAMLError):
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError, yaml.YAMLError) as exc:
             info = None
+            warning = f"ignored unreadable {meta.name} ({type(exc).__name__}); run name not read"
         if isinstance(info, dict):
             if isinstance(info.get("run_id"), str) and _check_value(info["run_id"]) is None:
                 run_id = info["run_id"]
             name_ = info.get("run_name")
             if isinstance(name_, str) and name_ and _check_value(name_) is None:
                 run_name = name_
-    return run_id, run_name
+            elif name_ is not None:
+                warning = f"ignored unusable run_name in {meta.name}"
+        elif info is not None:
+            warning = f"ignored {meta.name}: not a mapping"
+    return run_id, run_name, warning
 
 
 def import_mlflow(
@@ -407,6 +423,29 @@ def import_mlflow(
         raise InvalidInputError(
             f"ID column {id_column!r} not in this table; columns: {', '.join(columns)}"
         )
+    data_cols = [c for c in columns if not _is_metric_column(c, prefix, expectations)]
+    left_out = [c for c in data_cols if c not in key_cols]
+    answer_cols = {"outputs", "response", "predictions"}
+    key_warnings: list[str] = []
+    if explicit:
+        if left_out:
+            key_warnings.append(
+                "--key leaves out data column(s) " + ", ".join(left_out) + ": changes in them "
+                "between runs will NOT be detected (only the model's answer column should be "
+                "left out)"
+            )
+        if id_column is not None and key_cols == [id_column]:
+            key_warnings.append(
+                f"the ID column {id_column!r} is the only key column, so changes to the questions "
+                "or expected answers behind an ID can't be detected; add them with --key"
+            )
+        answers = [c for c in key_cols if c in answer_cols]
+        if answers:
+            key_warnings.append(
+                "key column(s) " + ", ".join(answers) + " usually hold the model's answer; rows "
+                "would be paired by what the model said, and changed answers look like a changed "
+                "dataset"
+            )
     clash = [c for c in key_cols if c in score_cols.values()]
     if clash:
         raise InvalidInputError(f"key column {clash[0]!r} is a metric column")
@@ -463,13 +502,16 @@ def import_mlflow(
         }
         for m in wanted
     ]
-    run_id, run_name = _run_info(src)
+    run_id, run_name, meta_warning = _run_info(src)
     default_name = run_name or run_id or src.stem
     record = evaluate(examples, metrics=specs, predictions=predictions, name=name or default_name)
     record.config["importer"] = "mlflow"
     record.config["source"] = src.name
     record.config["mlflow_run_id"] = run_id
-    record.config["key"] = {"columns": key_cols, "id_column": id_column}
+    record.config["key"] = {"columns": key_cols, "id_column": id_column, "left_out": left_out}
+    if meta_warning:
+        record.warnings.append(meta_warning)
+    record.warnings.extend(key_warnings)
     assumed = [out_name[m] for m in wanted if m not in lower and m not in thresholds]
     if assumed:
         record.warnings.append(

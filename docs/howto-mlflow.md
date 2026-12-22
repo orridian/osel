@@ -77,7 +77,7 @@ MLflow's LLM judges score 1 to 5. osel compares such scores with a paired bootst
 has no p-value, so a Holm correction can't include them. If you treat "4 or more" as a pass, say so:
 
 ```bash
-osel import mlflow mlruns/1/<run> --key question --pass-at answer_correctness/v1=4 -o baseline.json
+osel import mlflow mlruns/1/<run> --key question --key ground_truth --pass-at answer_correctness/v1=4 -o baseline.json
 ```
 
 The metric is then imported as `answer_correctness/v1>=4`, 1 if the judge gave at least 4, and gets
@@ -147,7 +147,7 @@ osel chooses the key columns itself only for two layouts it can recognise with c
 `predictions="answer"` style, where the answers column has your own name, and tables with extra model
 outputs (such as `source_documents`) after `outputs`. osel stops, lists the columns and asks rather
 than guessing from position or names, because a wrong guess would pair changed questions silently.
-The run record shows the columns used (`config.key`).
+The run record stores the key columns and the data columns left out (`config.key`). When you pass `--key`, osel warns which data columns are left out, since changes in them between runs can't be detected; only the model's answer column should be in that list. It also warns when the ID column is the only key column, or when a key column looks like the model's answer (`outputs`, `response`, `predictions`). Runs imported with different key columns never pair: osel reports a dataset change.
 
 - **Duplicate rows are refused.** Two rows with the same key can't be paired unambiguously. This
   happens when the dataset repeats a question, or when the table was logged twice in one run
@@ -167,6 +167,8 @@ The run record shows the columns used (`config.key`).
 - Tables logged with a `metric_prefix` are named `<prefix>eval_results_table.json`; osel finds them
   in a run directory and keeps the prefix in the metric names. A run with several such tables needs
   the file path.
+- `meta.yaml` (file store) only supplies the run name; an unreadable one is ignored with a warning.
+- A genai scorer with the same name as an expectation is refused, because the expectation would drop out of the key.
 - `mlflow.genai.evaluate()` results must be logged as a table (step 1); osel does not read the
   tracking database.
 - Tables in Parquet (`mlflow.log_table(..., "x.parquet")`) are not supported.

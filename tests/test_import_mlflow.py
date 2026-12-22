@@ -68,7 +68,7 @@ def test_import_builds_a_run_with_every_score_column():
     assert rec.examples[0]["id"] == h[:16]
     assert rec.name == "support_bot_baseline"
     assert rec.config["importer"] == "mlflow"
-    assert rec.config["key"] == {"columns": KEY, "id_column": None}
+    assert rec.config["key"] == {"columns": KEY, "id_column": None, "left_out": ["answer"]}
     assert rec.config["mlflow_run_id"] is None
 
 
@@ -211,9 +211,11 @@ def test_run_directory_and_meta_yaml(tmp_path: Path):
                                    encoding="utf-8")
     assert osel.import_mlflow(run / "artifacts").name == "baseline"
     for bad in (": not yaml : [", "run_name: " + "[" * 5000 + "]" * 5000,
-                'run_name: "\\ud800"\n'):
+                'run_name: "\\ud800"\n', "- a list\n"):
         (run / "meta.yaml").write_text(bad, encoding="utf-8")
-        assert osel.import_mlflow(run).name == "0355ae052b10481c803ff53c834a7318"
+        rec = osel.import_mlflow(run)
+        assert rec.name == "0355ae052b10481c803ff53c834a7318"
+        assert any("meta.yaml" in w and "ignored" in w for w in rec.warnings), bad
 
 
 def test_run_directory_without_or_with_several_tables(tmp_path: Path):
@@ -259,7 +261,7 @@ def test_id_column_pairs_by_id_but_detects_changed_content(tmp_path: Path):
         osel.import_mlflow(path, id_column="id")
     rec = osel.import_mlflow(path, id_column="id", key=["q"])
     assert [e["id"] for e in rec.examples] == ["1", "2"]
-    assert rec.config["key"] == {"columns": ["q"], "id_column": "id"}
+    assert rec.config["key"] == {"columns": ["q"], "id_column": "id", "left_out": ["id", "answer"]}
     changed = _write(tmp_path, _table(cols, [[1, "other", "x", 1], [2, "same", "y", 0]]), "c.json")
     other = osel.import_mlflow(changed, id_column="id", key=["q"])
     with pytest.raises(osel.IncompatibleRunsError):
@@ -389,3 +391,39 @@ def test_imported_run_matches_published_schema():
     schema = json.loads((root / "schemas" / "run-record-v1.schema.json").read_text(encoding="utf-8"))
     for rec in (_ml(NEW), osel.import_mlflow(GENAI_NEW)):
         jsonschema.Draft202012Validator(schema).validate(json.loads(json.dumps(rec.to_dict())))
+
+
+def _warns(rec: osel.RunRecord, *parts: str) -> bool:
+    return any(all(x in w for x in parts) for w in rec.warnings)
+
+
+def test_incomplete_key_warns_and_is_recorded():
+    rec = _ml(key=["question"])
+    assert rec.config["key"]["left_out"] == ["expected", "answer"]
+    assert _warns(rec, "leaves out", "expected", "answer", "NOT be detected")
+    full = _ml()
+    assert _warns(full, "leaves out", "answer") and not _warns(full, "leaves out", "expected")
+
+
+def test_id_column_as_only_key_and_answer_key_warn(tmp_path: Path):
+    cols = ["id", "q", "outputs", "m/score"]
+    path = _write(tmp_path, _table(cols, [[1, "a", "x", 1], [2, "b", "y", 0]]))
+    rec = osel.import_mlflow(path, id_column="id", key=["id"])
+    assert _warns(rec, "only key column", "can't be detected")
+    assert _warns(osel.import_mlflow(path, key=["outputs"]), "outputs", "model's answer")
+    assert not any("key" in w for w in osel.import_mlflow(path).warnings)  # automatic layout
+
+
+def test_runs_imported_with_different_keys_do_not_pair():
+    with pytest.raises(osel.IncompatibleRunsError):
+        osel.compare_runs(_ml(key=["question"]), _ml(NEW))
+
+
+def test_scorer_named_like_an_expectation_is_refused(tmp_path: Path):
+    data = _load(GENAI_BASE)
+    pos = data["columns"].index("assessments")
+    for row in data["data"]:
+        trace = row[data["columns"].index("trace_id")]
+        row[pos].append({"assessment_name": "answer", "trace_id": trace, "feedback": {"value": 1}})
+    with pytest.raises(InvalidInputError, match="answer are both a scorer's feedback"):
+        osel.import_mlflow(_write(tmp_path, data))
