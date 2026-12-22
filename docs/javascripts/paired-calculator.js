@@ -264,8 +264,8 @@
     const hi = Math.min(n, Number(hiNum / scale));
     if (lo > hi) {
       throw new InputError(
-        label + ": no whole number of passes out of " + n + " gives " + t +
-          "%. Check the rate and the number of items.",
+        label + ": no whole number of passes out of " + n + " rounds to " + t + "%. Check the number " +
+          "of items, and that the rate was rounded rather than cut short (2 of 3 is 66.7%, not 66.6%).",
         field
       );
     }
@@ -299,11 +299,29 @@
 
   // ---- Wording ---------------------------------------------------------------------------------
 
-  const pct = (x) => (100 * x).toFixed(2) + "%";
+  // |100 x| with two decimals, or more when needed: a value close to 0 or 100 keeps two significant
+  // digits of its distance, so rounding never turns it into exactly 0 or 100.
+  function hundredths(x) {
+    const v = 100 * Math.abs(x);
+    const distance = Math.min(v, Math.abs(100 - v));
+    if (distance < 1e-10) return v.toFixed(2); // 0 or 100 up to floating-point error
+    return v.toFixed(Math.max(2, 1 - Math.floor(Math.log10(distance))));
+  }
+
+  const pct = (x) => hundredths(x) + "%";
+
+  // Two pass rates, with enough decimals that different rates never print as the same number.
+  function ratePair(a, b) {
+    let s = [hundredths(a), hundredths(b)];
+    for (let d = 3; a !== b && Number(s[0]) === Number(s[1]) && d <= 12; d++) {
+      s = [(100 * a).toFixed(d), (100 * b).toFixed(d)];
+    }
+    return s.map((t) => t + "%");
+  }
   const count = (k, one, many) => k.toLocaleString("en-US") + " " + (k === 1 ? one : many);
 
   function points(x, signed) {
-    const s = (100 * Math.abs(x)).toFixed(2);
+    const s = hundredths(x);
     return (signed && Number(s) !== 0 ? (x < 0 ? "−" : "+") : "") + s + " points";
   }
 
@@ -331,13 +349,13 @@
       const notes = [
         "If A and B were equally good, a split at least this lopsided would be unusual (p " +
           (r.p < 0.0001 ? "" : "= ") + formatP(r.p) + "). " + range,
-        "This says a difference is likely, not that it is large enough to matter. Judge that from " +
-          "the interval.",
+        "This is not a statement about size: the difference may be too small to matter. Judge that " +
+          "from the interval.",
       ];
       if (!excludesZero) {
         notes.push("The interval still includes zero, so treat this as a borderline result.");
       }
-      return { title: "Likely a real difference: " + better + " did better on these items", notes: notes };
+      return { title: "Evidence of a difference: " + better + " did better on these items", notes: notes };
     }
     const notes = [];
     if (flips === 0) {
@@ -355,8 +373,9 @@
     notes.push("This does not show that A and B are equally good. " + range);
     if (excludesZero) {
       notes.push(
-        "The interval excludes zero but the exact test does not reach 0.05. The two methods differ " +
-          "slightly near the borderline, so treat this as unsettled."
+        "The interval excludes zero, but the exact test does not reach p < 0.05. The interval is " +
+          "approximate and can exclude zero when the exact test does not, especially with few " +
+          "flips, so treat this as unsettled."
       );
     }
     return { title: "Not settled: these results do not show which one is better", notes: notes };
@@ -380,13 +399,14 @@
     const r = compare(counts[0], counts[1], counts[2], counts[3]);
     const v = verdict(r);
     const note = detectableNote(r);
+    const rates = ratePair(r.rateA, r.rateB);
     return {
       title: v.title,
       notes: note ? v.notes.concat(note) : v.notes,
       rows: [
         ["Items", r.n.toLocaleString("en-US")],
-        ["Pass rate of A", pct(r.rateA)],
-        ["Pass rate of B", pct(r.rateB)],
+        ["Pass rate of A", rates[0]],
+        ["Pass rate of B", rates[1]],
         ["Difference (B − A)", points(r.diff, true)],
         ["95% interval (Newcombe, paired)", points(r.low, true) + " to " + points(r.high, true)],
         ["Exact McNemar p-value (two-sided)", formatP(r.p)],
