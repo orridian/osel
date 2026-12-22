@@ -214,3 +214,41 @@ def test_unknown_method_is_invalid_input() -> None:
     b, c = _pair()
     with pytest.raises(InvalidInputError):
         compare_runs(b, c, paired_method="magic")
+
+
+def _flips(n_worse: int, n_better: int) -> tuple[RunRecord, RunRecord]:
+    """40 paired examples; n_worse go 1 -> 0 and n_better go 0 -> 1."""
+    base = [1.0] * 20 + [0.0] * 20
+    cur = [0.0] * n_worse + [1.0] * (20 - n_worse) + [1.0] * n_better + [0.0] * (20 - n_better)
+    return _record("base", base), _record("cur", cur)
+
+
+def _few_changed(warnings: list[str]) -> list[str]:
+    return [w for w in warnings if "questions changed between runs" in w]
+
+
+def test_warns_when_five_or_fewer_questions_changed() -> None:
+    b, c = _flips(5, 0)
+    cmp = compare_runs(b, c, paired_method="auto")
+    mc = cmp.metrics[0]
+    assert (mc.discordant_b, mc.discordant_c) == (5, 0)
+    assert _few_changed(cmp.warnings) == [
+        "metric 'exact_match': only 5 questions changed between runs; at least 6 are needed for p < 0.05"
+    ]
+    b, c = _flips(2, 3)
+    assert _few_changed(compare_runs(b, c, paired_method="auto").warnings)
+
+
+def test_no_few_changed_warning_with_six_changes() -> None:
+    b, c = _flips(0, 6)
+    cmp = compare_runs(b, c, paired_method="auto")
+    mc = cmp.metrics[0]
+    assert (mc.discordant_b, mc.discordant_c) == (0, 6)
+    assert not _few_changed(cmp.warnings)
+
+
+def test_no_few_changed_warning_without_exact_method_or_changes() -> None:
+    b, c = _flips(3, 0)
+    assert not _few_changed(compare_runs(b, c).warnings)  # bootstrap default
+    b, c = _flips(0, 0)
+    assert not _few_changed(compare_runs(b, c, paired_method="auto").warnings)

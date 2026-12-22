@@ -117,12 +117,23 @@ def _uninformative_ci_reason(paired: stats.PairedDifference, confidence: float) 
     return None
 
 
+# With 5 or fewer discordant pairs, the exact two-sided McNemar test cannot reach
+# p < 0.05 whatever the split (2 * 0.5**5 = 0.0625).
+MIN_DISCORDANT_FOR_SIGNIFICANCE = 6
+
+
 def _comparison_warnings(results: list[MetricComparison], confidence: float) -> list[str]:
     out: list[str] = []
     for mc in results:
         if mc.ci_note is not None:
             out.append(f"metric {mc.metric!r}: {mc.ci_note}; treat its interval as not informative")
         elif mc.paired_method == "exact-binary":
+            changed = (mc.discordant_b or 0) + (mc.discordant_c or 0)
+            if 0 < changed < MIN_DISCORDANT_FOR_SIGNIFICANCE:
+                out.append(
+                    f"metric {mc.metric!r}: only {changed} questions changed between runs; "
+                    f"at least {MIN_DISCORDANT_FOR_SIGNIFICANCE} are needed for p < 0.05"
+                )
             if 0 < mc.paired_n < stats.SMALL_SAMPLE:
                 out.append(
                     f"metric {mc.metric!r}: only {mc.paired_n} paired examples; the exact interval "
