@@ -10,6 +10,9 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel export hf-eval-results RUN` and `osel.hf_export.export_hf_eval_results(...)`: write one metric of a run as a Hugging Face `.eval_results` YAML file, with the interval and sample size in the documented `notes` field, plus a Markdown uncertainty block for the model card. Local files only: no upload, token or new dependency. New guide **Publish a result to Hugging Face**.
 - `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
 
+### Fixed
+- Docs, class notebook and docstrings described the exact McNemar null as `min(b, c) ~ Binomial(b + c, 1/2)`; it is `b` that is binomial, and the p-value doubles the smaller tail. The computed p-values were always correct.
+
 ## [0.1.0a6] — 2026-12-22
 
 ### Added
