@@ -44,6 +44,7 @@ nav:
       - Copy one file instead of adding a dependency: vendor.md
       - CI integration: ci-integration.md
       - "Teaching: class notebook": teaching.md
+      - "Workshop: 90-minute hands-on kit": workshop.md
   - Reference:
       - CLI: cli.md
       - Run record format: run-record.md
