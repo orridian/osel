@@ -90,7 +90,7 @@ def test_errored_metric_is_a_per_example_error_but_the_case_still_fails():
 
 
 def test_wrapper_file_with_conversational_cases_and_lower_is_better_metric():
-    rec = osel.import_deepeval(MIXED)
+    rec = osel.import_deepeval(MIXED, lower_is_better=["Toxicity"])
     assert rec.name == "latest_test_run_mixed"
     assert [e["id"].rsplit("-", 1)[0] for e in rec.examples] == [
         "test_refund[en]", "test_refund[de]", "test_refund[fr]",
@@ -109,7 +109,9 @@ def test_wrapper_file_with_conversational_cases_and_lower_is_better_metric():
 
 def test_wrapper_and_bare_test_run_give_the_same_run(tmp_path: Path):
     bare = _write(tmp_path, _load(MIXED)["testRunData"])
-    assert osel.import_deepeval(bare).dataset["identity"] == osel.import_deepeval(MIXED).dataset["identity"]
+    a = osel.import_deepeval(bare, lower_is_better=["Toxicity"])
+    b = osel.import_deepeval(MIXED, lower_is_better=["Toxicity"])
+    assert a.dataset["identity"] == b.dataset["identity"]
 
 
 def test_link_only_latest_test_run_is_explained(tmp_path: Path):
@@ -191,23 +193,91 @@ def test_missing_metric_verdict_is_an_error_for_its_pass_metric(tmp_path: Path):
     assert rec.aggregates["Answer Relevancy"]["n_errors"] == 0
 
 
-def test_lower_is_better_option(tmp_path: Path):
-    data = _load(MIXED)["testRunData"]
-    for c in data["testCases"]:  # no score on either side of the threshold: undecidable
-        for m in c["metricsData"]:
-            if m["name"] == "Toxicity":
-                m["score"] = m["threshold"]
-    p = _write(tmp_path, data)
-    rec = osel.import_deepeval(p)
-    assert rec.metrics["Toxicity"]["higher_is_better"] is True
-    assert any("'Toxicity' is better high or low" in w for w in rec.warnings)
-    rec = osel.import_deepeval(p, lower_is_better=["Toxicity"])
+def test_direction_defaults_to_higher_and_contradictions_are_refused(tmp_path: Path):
+    with pytest.raises(InvalidInputError, match="metric 'Toxicity'.*--lower-is-better 'Toxicity'"):
+        osel.import_deepeval(MIXED)
+    rec = osel.import_deepeval(MIXED, lower_is_better=["Toxicity"])
     assert rec.metrics["Toxicity"]["higher_is_better"] is False
-    assert not any("better high or low" in w for w in rec.warnings)
-    with pytest.raises(InvalidInputError, match="contradicts"):
+    with pytest.raises(InvalidInputError, match="contradicts lower-is-better"):
         osel.import_deepeval(BASE, lower_is_better=["Answer Relevancy"])
     with pytest.raises(InvalidInputError, match="not a metric"):
         osel.import_deepeval(BASE, lower_is_better="Faithfulness")
+
+
+def test_direction_does_not_depend_on_the_run_outcome(tmp_path: Path):
+    """A zero-tolerance metric gets the same direction in a clean run and a failing one."""
+    data = _load(MIXED)["testRunData"]
+    for c in data["testCases"]:
+        for m in c["metricsData"]:
+            if m["name"] == "Toxicity":
+                m.update(score=0.0, threshold=0.0, success=True)
+    clean = osel.import_deepeval(_write(tmp_path, data))
+    assert clean.metrics["Toxicity"]["higher_is_better"] is True  # default, no contradiction
+    clean_low = osel.import_deepeval(_write(tmp_path, data), lower_is_better=["Toxicity"])
+    data["testCases"][0]["metricsData"][1].update(score=0.4, success=False)
+    failing_low = osel.import_deepeval(_write(tmp_path, data), lower_is_better=["Toxicity"])
+    assert clean_low.metrics["Toxicity"] == failing_low.metrics["Toxicity"]
+    with pytest.raises(InvalidInputError, match="contradicts higher-is-better"):
+        osel.import_deepeval(_write(tmp_path, data))
+
+
+def _conversations(order: list[int]) -> dict[str, Any]:
+    convs = [
+        ("Book a table for two.", "Done, 7pm."),
+        ("Cancel my order 42.", "Order 42 cancelled."),
+        ("What are your hours?", "9 to 5."),
+    ]
+    cases = []
+    for pos, i in enumerate(order):
+        user, bot = convs[i]
+        cases.append({
+            "name": f"conversational_test_case_{pos}", "success": i != 1, "order": pos,
+            "metricsData": [{"name": "Conversation Completeness", "score": 0.2 if i == 1 else 0.9,
+                             "threshold": 0.5, "success": i != 1}],
+            "turns": [{"role": "user", "content": user, "order": 0},
+                      {"role": "assistant", "content": bot, "order": 1}],
+        })
+    return {"testCases": [], "conversationalTestCases": cases}
+
+
+def test_reordered_default_named_conversations_are_refused_not_mispaired(tmp_path: Path):
+    a = osel.import_deepeval(_write(tmp_path, _conversations([0, 1, 2]), "a.json"))
+    b = osel.import_deepeval(_write(tmp_path, _conversations([2, 1, 0]), "b.json"))
+    with pytest.raises(osel.IncompatibleRunsError, match="dataset changed"):
+        osel.compare_runs(a, b)
+    same = osel.import_deepeval(_write(tmp_path, _conversations([0, 1, 2]), "c.json"))
+    assert osel.compare_runs(a, same).compatible
+
+
+def test_assistant_turns_are_not_part_of_the_key(tmp_path: Path):
+    data = _conversations([0, 1, 2])
+    a = osel.import_deepeval(_write(tmp_path, data, "a.json"))
+    for c in data["conversationalTestCases"]:
+        c["turns"][1]["content"] = "a different answer"
+    assert osel.import_deepeval(_write(tmp_path, data, "b.json")).dataset["identity"] == a.dataset["identity"]
+
+
+@pytest.mark.parametrize("kind", ["llm", "conversational"])
+def test_cases_without_fixed_inputs_are_refused(tmp_path: Path, kind):
+    if kind == "llm":
+        data = _load()
+        c = data["testCases"][4]
+        c["input"] = ""
+        del c["expectedOutput"]
+    else:
+        data = _conversations([0, 1, 2])
+        data["conversationalTestCases"][1]["turns"] = [
+            {"role": "assistant", "content": "Hello!", "order": 0}
+        ]
+    p = _write(tmp_path, data)
+    with pytest.raises(InvalidInputError, match="no fixed inputs"):
+        osel.import_deepeval(p)
+    assert main(["--store", str(tmp_path / "runs"), "import", "deepeval", str(p)]) == 2
+
+
+def test_directory_is_explained(tmp_path: Path):
+    with pytest.raises(InvalidInputError, match="is a directory"):
+        osel.import_deepeval(tmp_path)
 
 
 def test_missing_bad_and_wrong_files(tmp_path: Path):
@@ -274,6 +344,14 @@ class _TestResult:
     expected_output: str | None = None
     context: list[str] | None = None
     retrieval_context: list[str] | None = None
+    turns: list[Any] | None = None
+
+
+@dataclass
+class _Turn:
+    role: str
+    content: str
+    order: int
 
 
 @dataclass
@@ -317,6 +395,25 @@ def test_list_of_test_results_and_parsed_json_are_accepted():
     assert osel.import_deepeval(_load(BASE)).dataset["identity"] == ident
     with pytest.raises(InvalidInputError, match="not a DeepEval TestResult"):
         osel.import_deepeval([object()])
+
+
+def _conv_results(order: list[int]) -> _EvaluationResult:
+    results = []
+    for c in _conversations(order)["conversationalTestCases"]:
+        results.append(_TestResult(
+            name=c["name"], success=c["success"], conversational=True, index=c["order"],
+            metrics_data=[_MetricData(**m) for m in c["metricsData"]],
+            turns=[_Turn(**t) for t in c["turns"]],
+        ))
+    return _EvaluationResult(results)
+
+
+def test_in_memory_conversations_match_the_file_and_refuse_reordering(tmp_path: Path):
+    from_file = osel.import_deepeval(_write(tmp_path, _conversations([0, 1, 2])))
+    in_memory = osel.import_deepeval(_conv_results([0, 1, 2]))
+    assert in_memory.dataset["identity"] == from_file.dataset["identity"]
+    with pytest.raises(osel.IncompatibleRunsError, match="dataset changed"):
+        osel.compare_runs(in_memory, osel.import_deepeval(_conv_results([1, 0, 2])))
 
 
 def test_deepeval_is_not_imported():
@@ -373,5 +470,5 @@ def test_imported_run_matches_published_schema():
     root = Path(__file__).resolve().parents[1]
     schema = json.loads((root / "schemas" / "run-record-v1.schema.json").read_text(encoding="utf-8"))
     for path in (CUR, MIXED):
-        rec = osel.import_deepeval(path)
+        rec = osel.import_deepeval(path, lower_is_better=["Toxicity"] if path == MIXED else ())
         jsonschema.Draft202012Validator(schema).validate(json.loads(json.dumps(rec.to_dict())))

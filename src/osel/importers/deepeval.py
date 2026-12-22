@@ -25,9 +25,10 @@ Pairing key. Each test case becomes one example whose ID is ``"<name>-<h>"``: ``
 DeepEval's test-case name (``LLMTestCase(name=...)``, the golden's name, the pytest test name under
 ``deepeval test run``, or ``test_case_<position>`` by default) and ``h`` is the first 12 hex digits
 of the SHA-256 of the case's fixed inputs as canonical JSON: for single-turn cases ``input``,
-``expected_output`` and ``context``; for conversational cases ``scenario``, ``expected_outcome``,
-``user_description`` and ``context``. Outputs of the system under test (``actual_output``,
-``retrieval_context``, ``tools_called``, turns) are *not* part of the key: they are what changes
+``expected_output`` and ``context``; for conversational cases the contents of the user turns, in order.
+A case whose fixed inputs are all empty is refused: it could only be paired by its position-based
+name. Outputs of the system under test (``actual_output``, ``retrieval_context``,
+``tools_called``, assistant turns) are *not* part of the key: they are what changes
 between the two runs being compared. ``order`` is not used: under ``deepeval test run`` it follows
 execution order. The name alone is not enough (the default name is a position, and one pytest test
 can call ``assert_test`` on many inputs); the hash alone cannot tell apart two cases with the same
@@ -56,9 +57,6 @@ from osel.schema import Example
 _METRIC_REF = "osel.importers.deepeval:DeepEvalScore"
 _PASS = "pass"  # noqa: S105 - a metric name, not a password
 _PASS_SUFFIX = " [pass]"  # noqa: S105
-# Older deepeval versions scored these as "lower is better" (success = score <= threshold);
-# current ones score them so that higher is better. Used only to warn when the file can't tell.
-_LEGACY_LOWER = ("Bias", "Toxicity", "Hallucination")
 
 
 class DeepEvalScore:
@@ -99,14 +97,14 @@ def case_hash(fields: Mapping[str, Any]) -> str:
 
 
 def _read(path: Path, encoding: str) -> dict[str, Any]:
+    if path.is_dir():
+        raise InvalidInputError(
+            f"{path} is a directory; give one test_run_<timestamp>.json file from it"
+        )
     try:
         text = path.read_text(encoding=encoding)
     except FileNotFoundError:
         raise InvalidInputError(f"file not found: {path}") from None
-    except IsADirectoryError:
-        raise InvalidInputError(
-            f"{path} is a directory; give one test_run_<timestamp>.json file from it"
-        ) from None
     except (OSError, UnicodeDecodeError) as exc:
         raise InvalidInputError(f"cannot read {path}: {exc}") from exc
     try:
@@ -206,13 +204,7 @@ def _case(obj: Any, kind: str, pos: int) -> _Case:
         raise InvalidInputError(f"{where} has no name")
     where = f"test case {name!r}"
     if kind == "conversational":
-        key = {
-            "kind": kind,
-            "scenario": _get(obj, "scenario"),
-            "expected_outcome": _get(obj, "expectedOutcome", "expected_outcome"),
-            "user_description": _get(obj, "userDescription", "user_description"),
-            "context": _get(obj, "context"),
-        }
+        key = {"kind": kind, "user_turns": _user_turns(_get(obj, "turns"), where)}
         output = None
     else:
         key = {
@@ -222,6 +214,13 @@ def _case(obj: Any, kind: str, pos: int) -> _Case:
             "context": _get(obj, "context"),
         }
         output = _get(obj, "actualOutput", "actual_output")
+    if not any(v not in (None, "", []) for k, v in key.items() if k != "kind"):
+        raise InvalidInputError(
+            f"{where} has no fixed inputs ("
+            + ("no user turns" if kind == "conversational" else "no input, expected output or context")
+            + "), so osel could only pair it by its position-based name; refusing rather than "
+            "risk mis-pairing"
+        )
     raw_metrics = _get(obj, "metricsData", "metrics_data")
     if raw_metrics is None:
         raw_metrics = []
@@ -246,6 +245,25 @@ def _case(obj: Any, kind: str, pos: int) -> _Case:
         output=output if isinstance(output, str) else None,
         has_spans=isinstance(trace, Mapping) and bool(trace),
     )
+
+
+def _user_turns(turns: Any, where: str) -> list[str]:
+    """The user turns' contents, in order: the conversation's fixed inputs (assistant turns are
+    outputs of the system under test)."""
+    if turns is None:
+        return []
+    if not isinstance(turns, (list, tuple)):
+        raise InvalidInputError(f"'turns' of {where} is not a list")
+    indexed = []
+    for pos, turn in enumerate(turns):
+        role = _get(turn, "role")
+        if role != "user":
+            continue
+        order = _get(turn, "order")
+        content = _get(turn, "content")
+        indexed.append((order if isinstance(order, int) and not isinstance(order, bool) else pos,
+                        pos, content if isinstance(content, str) else str(content)))
+    return [c for _, _, c in sorted(indexed)]
 
 
 def _cases_from_run(run: dict[str, Any], where: str) -> list[_Case]:
@@ -278,9 +296,8 @@ def _cases_from_results(results: Iterable[Any]) -> list[_Case]:
 # --- metric direction --------------------------------------------------------------------------
 
 
-def _direction(cases: list[_Case], name: str) -> bool | None:
-    """True if the data show higher is better, False if lower is better, None if undecided."""
-    higher = lower = False
+def _check_direction(cases: list[_Case], name: str, higher: bool) -> None:
+    """Refuse if DeepEval's own verdicts contradict the assumed direction for this metric."""
     for c in cases:
         for m in c.metrics:
             if m["name"] != name:
@@ -288,15 +305,19 @@ def _direction(cases: list[_Case], name: str) -> bool | None:
             s, t, ok = m["score"], m["threshold"], m["success"]
             if s is None or t is None or ok is None or s == t or m["error"]:
                 continue
-            if ok == (s > t):
-                higher = True
-            else:
-                lower = True
-    if higher and not lower:
-        return True
-    if lower and not higher:
-        return False
-    return None
+            if ok != ((s > t) if higher else (s < t)):
+                verdict = "passed" if ok else "failed"
+                side = "above" if s > t else "below"
+                hint = (
+                    f"if a lower {name!r} score is better (older DeepEval scored Bias, Toxicity "
+                    f"and Hallucination this way), pass --lower-is-better '{name}'"
+                    if higher else f"remove --lower-is-better '{name}'"
+                )
+                raise InvalidInputError(
+                    f"metric {name!r}: DeepEval {verdict} test case {c.name!r} with score {s} "
+                    f"{side} its threshold {t}, which contradicts "
+                    f"{'higher' if higher else 'lower'}-is-better; {hint}"
+                )
 
 
 # --- public API ----------------------------------------------------------------------------------
@@ -315,8 +336,9 @@ def import_deepeval(
     ``DEEPEVAL_RESULTS_FOLDER``, ``.deepeval/.latest_run_full.json`` or
     ``.deepeval/.latest_test_run.json``); the parsed JSON object; an ``EvaluationResult`` returned
     by ``deepeval.evaluate(...)``; or a list of its ``TestResult`` objects.
-    ``lower_is_better``: metric names whose score is better when lower. Usually not needed: the
-    direction is inferred from each metric's ``score``, ``threshold`` and ``success``.
+    ``lower_is_better``: metric names whose score is better when lower (default: higher is
+    better). Each metric's ``score``, ``threshold`` and ``success`` are only used to refuse a
+    direction that DeepEval's own verdicts contradict.
     """
     from osel.runner import evaluate
 
@@ -374,24 +396,8 @@ def import_deepeval(
     warnings: list[str] = []
     higher: dict[str, bool] = {}
     for mn in metric_names:
-        inferred = _direction(cases, mn)
-        if mn in lower:
-            if inferred is True:
-                raise InvalidInputError(
-                    f"--lower-is-better {mn!r} contradicts the file: DeepEval passed cases whose "
-                    "score was above the threshold"
-                )
-            higher[mn] = False
-        elif inferred is None:
-            higher[mn] = True
-            if mn in _LEGACY_LOWER:
-                warnings.append(
-                    f"could not tell from the scores whether {mn!r} is better high or low (older "
-                    "DeepEval versions scored it lower-is-better); assumed higher is better. If "
-                    f"DeepEval passed cases scoring at or below the threshold, use --lower-is-better '{mn}'"
-                )
-        else:
-            higher[mn] = inferred
+        higher[mn] = mn not in lower
+        _check_direction(cases, mn, higher[mn])
 
     examples: list[dict[str, Any]] = []
     predictions: dict[str, Any] = {}

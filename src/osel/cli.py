@@ -467,7 +467,7 @@ def build_parser() -> argparse.ArgumentParser:
     de.add_argument("results", help="DeepEval test-run JSON file")
     de.add_argument(
         "--lower-is-better", action="append", metavar="METRIC",
-        help="DeepEval metric whose score is better when lower (repeatable; normally inferred)",
+        help="DeepEval metric whose score is better when lower (repeatable; default: higher is better)",
     )
     de.add_argument("--name", help="run name (default: the file name)")
     de.add_argument("-o", "--output", help="also write the run record to this path")
