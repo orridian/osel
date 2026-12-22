@@ -361,11 +361,11 @@ def questions_needed(
     delta: float, p_discordant: float, power: float = 0.8, alpha: float = 0.05,
     *, max_n: int = 10_000_000,
 ) -> int:
-    """Smallest number of paired questions n at which the test reaches ``power`` for ``delta``.
+    """Number of paired questions n at which the test reaches ``power`` for ``delta``.
 
-    Exact power is a slightly saw-toothed function of n (the test is discrete); this returns
-    the smallest n found by doubling then bisection, so power(n) >= target and
-    power(n - 1) < target.
+    Exact power is a slightly saw-toothed function of n (the test is discrete), so this
+    returns a crossing point found by doubling then bisection: power(n) >= target and
+    power(n - 1) < target. A smaller n may occasionally also reach the target.
     """
     if not 0.0 < power < 1.0:
         raise ValueError("power must be in (0, 1)")
