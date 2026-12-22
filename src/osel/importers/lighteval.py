@@ -15,7 +15,8 @@ layouts exist in the wild:
 * **lighteval 0.4 to 0.7** (and 0.3 when typed columns failed): the same flat columns, but every
   cell is ``str(value)``, e.g. ``metrics = "{'acc_norm': 0}"``. osel parses the cells it needs
   (``metrics``, ``choices``, ``gold``, ``gold_index``) with :func:`ast.literal_eval`, never ``eval``,
-  and accepts only dicts, lists, strings, numbers, booleans and ``None``.
+  after checking the cell is at most ``MAX_CELL_CHARS`` long, and accepts at every level only
+  dicts with string keys, lists (tuples become lists), strings, finite numbers, booleans and ``None``.
 
 The file is Parquet. lighteval has no JSON details output, so Parquet support needs ``pyarrow``
 (``pip install 'osel[lighteval]'``). A JSON Lines (or JSON array) export of the same rows, for
@@ -56,7 +57,12 @@ _PARQUET_MAGIC = b"PAR1"
 _NEW_COLUMNS = ("doc", "metric")
 _LEGACY_COLUMNS = ("example", "instruction", "choices", "gold", "gold_index", "metrics")
 _STRING_CELL_COLUMNS = ("choices", "gold", "gold_index", "metrics")
-_LITERAL_TYPES = (dict, list, str, int, float, bool, type(None))
+# Longest string cell osel will parse. The largest metrics/choices/gold/gold_index cells in real
+# string-cell files are tens of characters (OALL v2, 6,000+ rows: 20), and 100,000 characters still
+# fits a ~15,000-word reference answer. ast.literal_eval needs about 500 bytes of memory per input
+# character on a worst-case cell (a 30 MB cell took ~6 GB), so longer cells are refused unparsed;
+# at this limit the worst case is ~0.1 s and ~50 MB.
+MAX_CELL_CHARS = 100_000
 _LAYOUT_NAMES = {
     "doc": "lighteval>=0.11",
     "flat": "lighteval 0.8-0.10",
@@ -176,19 +182,42 @@ def _literal(value: Any, column: str, row: int, path: Path) -> Any:
     """Parse one ``str(value)`` cell written by lighteval 0.3-0.7, safely (no ``eval``)."""
     if not isinstance(value, str):
         return value
+    where = f"{path.name}: row {row} column {column!r}"
+    if len(value) > MAX_CELL_CHARS:
+        raise InvalidInputError(
+            f"{where} is a {len(value):,}-character string, over osel's limit of "
+            f"{MAX_CELL_CHARS:,} characters per cell; real lighteval details cells are far smaller, "
+            "so this file is probably not a lighteval details file"
+        )
     try:
         parsed = ast.literal_eval(value)
     except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
         raise InvalidInputError(
-            f"{path.name}: row {row} column {column!r} is the string {value[:80]!r}, which is not a "
+            f"{where} is the string {value[:80]!r}, which is not a "
             "Python literal osel can read (lighteval 0.3-0.7 store every cell as str(value))"
         ) from None
-    if not isinstance(parsed, _LITERAL_TYPES):
-        raise InvalidInputError(
-            f"{path.name}: row {row} column {column!r} holds a {type(parsed).__name__}; "
-            "expected a dict, list, string, number or boolean"
-        )
-    return parsed
+    return _plain(parsed, where)
+
+
+def _plain(value: Any, where: str) -> Any:
+    """Check a parsed literal at every level; tuples become lists."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        if math.isfinite(value):
+            return value
+        raise InvalidInputError(f"{where} holds the non-finite number {value!r}")
+    if isinstance(value, (list, tuple)):
+        return [_plain(v, where) for v in value]
+    if isinstance(value, dict):
+        bad = [k for k in value if not isinstance(k, str)]
+        if bad:
+            raise InvalidInputError(f"{where} holds a dict with a non-string key {bad[0]!r}")
+        return {k: _plain(v, where) for k, v in value.items()}
+    raise InvalidInputError(
+        f"{where} holds a {type(value).__name__}; expected only dicts with string keys, lists, "
+        "strings, finite numbers, booleans and None"
+    )
 
 
 def _layout(row: dict[str, Any], path: Path) -> str:

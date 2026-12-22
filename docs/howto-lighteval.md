@@ -82,8 +82,12 @@ details files in three layouts, and osel reads all of them:
 | 0.4 to 0.7 (and 0.3 when typed columns failed) | The same flat columns, but every cell is a string holding `str(value)`, e.g. `metrics` = `"{'acc_norm': 0}"`. Many public leaderboard details (e.g. Open Arabic LLM Leaderboard v2) use it | First 16 hex digits of the content hash |
 
 osel reads the string cells it needs (`metrics`, `choices`, `gold`, `gold_index`) with Python's
-`ast.literal_eval`, which only parses literals and never runs code. It accepts dicts, lists,
-strings, numbers, booleans and `None`. Any other cell is an error (exit 2). A string-cell file and a
+`ast.literal_eval`, which only parses literals and never runs code. At every level of nesting it
+accepts only dicts with string keys, lists (tuples become lists), strings, finite numbers, booleans
+and `None`. A cell longer than 100,000 characters is refused before it is parsed, because parsing
+a huge cell can use gigabytes of memory. Real cells are tens of characters; the largest in the Open
+Arabic LLM Leaderboard v2 files is 20. Any of these problems is an error (exit 2) that names the
+row and column. A string-cell file and a
 typed flat file of the same documents get the same dataset identity, so they can be compared.
 
 If a task evaluates more than one split, `doc.id` restarts at 0 in each split and repeats. When
@@ -105,7 +109,7 @@ by 0.11 or later. Re-run the older one, or compare runs made with versions on th
 |---|---|
 | The same `doc.id` appears twice, for different documents (a task evaluated on several splits) | Imported with a warning, keyed by the content hash instead of `doc.id` |
 | The same document appears twice (or `doc.id` repeats and the content hashes do too) | Error (exit 2): the rows cannot be paired one-to-one, e.g. because several runs were concatenated |
-| A string cell (lighteval 0.3 to 0.7) that is not a plain Python literal | Error naming the row and column |
+| A string cell (lighteval 0.3 to 0.7) that is not a plain Python literal, holds another type at any level, or is longer than 100,000 characters | Error naming the row and column (and the length and limit) |
 | Rows from several tasks in one file | Error: import one task's details file at a time |
 | A metric value that is not a number (e.g. `bleu`, which lighteval aggregates over the whole corpus) or is missing | Error naming the metric and the example; nothing is silently dropped |
 | Several generations per document (`num_samples` > 1, e.g. `pass@1:4_samples` or `maj@k`) | Imported, with a warning: each score is lighteval's per-document aggregate, so pairing is per document and both runs should use the same number of samples |

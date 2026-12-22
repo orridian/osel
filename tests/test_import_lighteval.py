@@ -312,6 +312,9 @@ def test_string_cell_layout_from_parquet(tmp_path: Path):
         ("__import__('os').getcwd()", "not a Python literal"),
         ("{'acc': nan}", "not a Python literal"),
         ("{1, 2}", "holds a set"),
+        ("[{1, 2, 3}]", "holds a set"),
+        ("{'acc': [1, {2: 3}]}", "non-string key 2"),
+        ("{'acc': 1e999}", "non-finite"),
         ("b'acc'", "holds a bytes"),
         ("[1, 2]", "no per-sample metric mapping"),
     ],
@@ -343,3 +346,29 @@ def test_doc_ids_repeating_across_splits_fall_back_to_content_keys(tmp_path: Pat
     assert any("doc.id repeats" in w for w in rec.warnings)
     again = osel.import_lighteval(_write(tmp_path, list(reversed(rows)), "other.jsonl"), metrics=["acc"])
     assert again.dataset["identity"] == rec.dataset["identity"]
+
+
+def test_oversized_string_cell_fails_fast_before_parsing(tmp_path: Path, monkeypatch):
+    import time
+
+    rows = _rows(STRCELLS)
+    rows[2]["gold_index"] = "[" + "0," * (lv.MAX_CELL_CHARS // 2) + "0]"
+    p = _write(tmp_path, rows)
+    parsed: list[str] = []
+    real = lv.ast.literal_eval
+    monkeypatch.setattr(lv.ast, "literal_eval", lambda text: parsed.append(text) or real(text))
+    start = time.perf_counter()
+    message = r"row 3 column 'gold_index' is a 100,00\d-character string.*limit of 100,000"
+    with pytest.raises(InvalidInputError, match=message):
+        osel.import_lighteval(p, metrics=["acc"])
+    assert time.perf_counter() - start < 2
+    assert all(len(text) <= lv.MAX_CELL_CHARS for text in parsed)
+    assert main(["import", "lighteval", str(p), "--metric", "acc"]) == 2
+
+
+def test_nested_tuples_become_lists(tmp_path: Path):
+    rows = _rows(STRCELLS)
+    for r in rows:
+        r["choices"] = r["choices"].replace("[", "(").replace("]", ")")
+    rec = osel.import_lighteval(_write(tmp_path, rows), metrics=["acc"])
+    assert rec.dataset["identity"] == osel.import_lighteval(STRCELLS, metrics=["acc"]).dataset["identity"]
