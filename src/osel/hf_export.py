@@ -168,7 +168,7 @@ def export_hf_eval_results(
     name = _pick_metric(record, metric)
     agg = record.aggregates[name]
     n, n_errors, mean = int(agg.get("n") or 0), int(agg.get("n_errors") or 0), agg.get("mean")
-    if n == 0 or mean is None or not math.isfinite(mean):
+    if n == 0 or mean is None:
         raise InvalidInputError(f"metric {name!r} has no scored examples, so there is no value")
     if n_errors and not allow_errors:
         raise InvalidInputError(

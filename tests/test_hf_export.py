@@ -336,7 +336,7 @@ def test_value_is_not_rounded_visibly(mean: float):
 def test_non_finite_numbers_are_refused(field: str, value: float):
     rec = _run()
     rec.aggregates["exact_match"][field] = value
-    with pytest.raises(InvalidInputError, match="non-finite|no scored"):
+    with pytest.raises(InvalidInputError, match="non-finite"):
         export_hf_eval_results(rec, **{**IDS, "scale": "as-is"})
 
 
