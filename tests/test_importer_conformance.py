@@ -12,7 +12,16 @@ Checks, for every registered importer:
 3. a file with a duplicated test case is refused with InvalidInputError;
 4. garbage input (empty, binary, wrong JSON shape, truncated) is refused with InvalidInputError,
    and ``osel import <name> FILE`` exits with code 2 instead of a traceback;
-5. a missing file is InvalidInputError.
+5. a missing file is InvalidInputError;
+6. raw U+2028 / U+2029 / U+0085 inside a JSON string (legal JSON, written by tools that use
+   ``ensure_ascii=False``) and CRLF line endings do not break a valid file;
+7. integers over 4300 digits and very deep nesting are InvalidInputError (they raise plain
+   ValueError / RecursionError from ``json.loads``, not JSONDecodeError);
+8. an unpaired surrogate escape (``"\\ud800"``) in a hashed field is InvalidInputError.
+
+Cases marked ``needs_fix_144`` are known failures of the existing importers that are fixed by
+PR #144 (fix/jsonl-unicode-lines). They are strict xfails: once #144 is merged into this
+branch they start passing and the marks must be removed.
 """
 
 from __future__ import annotations
@@ -38,6 +47,21 @@ def _dup_jsonl_line(src: Path, dst: Path) -> None:
     dst.write_text("\n".join([*lines, lines[0]]) + "\n", encoding="utf-8")
 
 
+def _lm_eval_set_text(src: Path, dst: Path, text: str) -> None:
+    lines = [ln for ln in src.read_text(encoding="utf-8").split("\n") if ln.strip()]
+    obj = json.loads(lines[0])
+    obj["doc"]["question"] = text
+    obj.pop("doc_hash", None)  # so the importer hashes the doc itself
+    lines[0] = json.dumps(obj, ensure_ascii=False)
+    dst.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8", newline="")
+
+
+def _promptfoo_set_text(src: Path, dst: Path, text: str) -> None:
+    data = json.loads(src.read_text(encoding="utf-8"))
+    data["results"]["results"][0]["vars"] = {"text": text}
+    dst.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
 def _dup_promptfoo_result(src: Path, dst: Path) -> None:
     data = json.loads(src.read_text(encoding="utf-8"))
     data["results"]["results"].append(data["results"]["results"][0])
@@ -50,15 +74,22 @@ class Case:
     importer: Callable[..., Any]
     fixture: Path
     duplicate: Callable[[Path, Path], None]
+    # writes a copy of the fixture with one hashed text field (part of the pairing key or dataset
+    # identity) set to the given string
+    set_text: Callable[[Path, Path, str], None]
     kwargs: dict[str, Any] = field(default_factory=dict)
     cli_args: list[str] = field(default_factory=list)
+    # checks this importer is known to fail until PR #144 lands (strict xfail; remove after)
+    needs_fix_144: set[str] = field(default_factory=set)
 
 
 CASES: list[Case] = [
     Case("lm-eval", import_lm_eval, FIX / "lm_eval" / "samples_toy_baseline.jsonl",
-         _dup_jsonl_line, {"metrics": ["acc"]}, ["--metric", "acc"]),
+         _dup_jsonl_line, _lm_eval_set_text, {"metrics": ["acc"]}, ["--metric", "acc"],
+         needs_fix_144={"separators", "huge-int", "deep", "surrogate"}),
     Case("promptfoo", import_promptfoo, FIX / "promptfoo" / "results_baseline.json",
-         _dup_promptfoo_result),
+         _dup_promptfoo_result, _promptfoo_set_text,
+         needs_fix_144={"huge-int", "deep", "surrogate"}),
     # new-importer-cases (scripts/new_importer.py inserts new cases above this line)
 ]
 
@@ -73,9 +104,18 @@ GARBAGE: dict[str, bytes] = {
     "json-number": b"42",
     "truncated": b'{"results": [{"id": 1, ',
     "wrong-shape": b'{"results": "nope", "doc_id": []}\n',
+    "huge-int": b'{"doc_id": 0, "results": ' + b"1" * 5000 + b"}\n",
+    "deep": b"[" * 100_000 + b"]" * 100_000,
 }
 
 ids = [c.name for c in CASES]
+
+
+def _known(request: pytest.FixtureRequest, case: Case, check: str) -> None:
+    if check in case.needs_fix_144:
+        request.applymarker(pytest.mark.xfail(
+            strict=True, reason=f"{case.name}: {check} is fixed by PR #144 (fix/jsonl-unicode-lines)"
+        ))
 
 
 def _snapshot(record: Any) -> Any:
@@ -116,7 +156,10 @@ def test_duplicate_test_case_is_refused(case: Case, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("kind", sorted(GARBAGE))
 @pytest.mark.parametrize("case", CASES, ids=ids)
-def test_garbage_is_refused(case: Case, kind: str, tmp_path: Path) -> None:
+def test_garbage_is_refused(
+    case: Case, kind: str, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    _known(request, case, kind)
     bad = tmp_path / ("bad" + case.fixture.suffix)
     bad.write_bytes(GARBAGE[kind])
     with pytest.raises(InvalidInputError):
@@ -135,3 +178,30 @@ def test_cli_exits_2_on_garbage(case: Case, tmp_path: Path) -> None:
 def test_missing_file_is_refused(case: Case, tmp_path: Path) -> None:
     with pytest.raises(InvalidInputError):
         case.importer(tmp_path / ("missing" + case.fixture.suffix), **case.kwargs)
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u2029", "\u0085"], ids=["u2028", "u2029", "u0085"])
+@pytest.mark.parametrize("case", CASES, ids=ids)
+def test_unicode_line_separators_inside_strings_are_valid(
+    case: Case, sep: str, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    _known(request, case, "separators")
+    src = tmp_path / ("sep" + case.fixture.suffix)
+    case.set_text(case.fixture, src, f"one{sep}two")
+    assert sep in src.read_text(encoding="utf-8")
+    base = case.importer(case.fixture, **case.kwargs)
+    rec = case.importer(src, **case.kwargs)
+    assert len(rec.examples) == len(base.examples)
+
+
+@pytest.mark.parametrize("case", CASES, ids=ids)
+def test_unpaired_surrogate_is_refused(
+    case: Case, tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    _known(request, case, "surrogate")
+    src = tmp_path / ("sur" + case.fixture.suffix)
+    case.set_text(case.fixture, src, "x\ud800y")
+    with pytest.raises(InvalidInputError):
+        case.importer(src, **case.kwargs)
+    code = main(["--store", str(tmp_path / "runs"), "import", case.name, str(src), *case.cli_args])
+    assert code == 2

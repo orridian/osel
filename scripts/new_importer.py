@@ -53,6 +53,7 @@ def import_{module}(
     path: str | Path,
     *,
     name: str | None = None,
+    lower_is_better: tuple[str, ...] = (),
     encoding: str = "utf-8",
 ) -> RunRecord:
     """Build a run record from a {title} results file (not saved)."""
@@ -70,7 +71,11 @@ def import_{module}(
     examples: list[dict[str, Any]] = []
     predictions: dict[str, Any] = {{}}
     for pos, row in enumerate(rows):
-        ex_id = _kit.pair_id(pos, row.get("input"))  # TODO: use the tool's stable test ID if any
+        content = row.get("input")  # TODO: every content field that goes into the pairing key
+        if content in (None, "", {{}}, []):
+            # with no content the ID would be only a position, which mis-pairs silently
+            raise InvalidInputError(f"{{src}}: test {{pos}} has no input to pair it by")
+        ex_id = _kit.pair_id(pos, content)  # TODO: use the tool's stable test ID if any
         where = f"test {{ex_id}}"
         scores = {{"score": _kit.finite_number(row.get("score"), "score", where)}}  # TODO
         examples.append({{"id": ex_id, "input": {{"input_sha256": _kit.content_hash(row.get("input"))}}}})
@@ -78,8 +83,14 @@ def import_{module}(
     _kit.refuse_duplicates(e["id"] for e in examples)
 
     metric_names = ["score"]  # TODO
+    # Never infer direction from the data: higher is better unless the user says otherwise (or
+    # the tool's file declares it; then refuse a user override that contradicts it).
+    stray = [m for m in lower_is_better if m not in metric_names]
+    if stray:
+        raise InvalidInputError(f"--lower-is-better names metric(s) not imported: {{stray}}")
     specs: list[str | dict[str, Any]] = [
-        {{"use": _METRIC_REF, "params": {{"name": m}}}} for m in metric_names
+        {{"use": _METRIC_REF, "params": {{"name": m, "higher_is_better": m not in lower_is_better}}}}
+        for m in metric_names
     ]
     record = evaluate(examples, metrics=specs, predictions=predictions, name=name or src.stem)
     record.config["importer"] = "{name}"
@@ -226,7 +237,8 @@ def _conformance(root: Path, name: str) -> tuple[Path, str] | None:
     case = (
         f"    # TODO enable once implemented (import import_{module} at the top):\n"
         f'    # Case("{_slug(name)}", import_{module}, FIX / "{module}" / "baseline.json",\n'
-        f"    #      <function that writes a copy with one test duplicated>),\n"
+        f"    #      <writes a copy with one test duplicated>,\n"
+        f"    #      <writes a copy with one hashed text field set to a given string>),\n"
     )
     return path, text.replace(MARKER, case + MARKER)
 

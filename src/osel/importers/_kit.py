@@ -54,23 +54,30 @@ def read_json(path: str | Path, encoding: str = "utf-8", *, max_bytes: int = MAX
     text = read_text(path, encoding, max_bytes=max_bytes)
     try:
         return json.loads(text)
-    except (json.JSONDecodeError, RecursionError) as exc:
-        msg = exc.msg if isinstance(exc, json.JSONDecodeError) else "nested too deeply"
-        raise InvalidInputError(f"{path}: not valid JSON ({msg})") from None
+    except (ValueError, RecursionError) as exc:
+        raise InvalidInputError(f"{path}: not valid JSON ({_json_error(exc)})") from None
 
 
 def read_jsonl(
     path: str | Path, encoding: str = "utf-8", *, max_bytes: int = MAX_BYTES
 ) -> list[dict[str, Any]]:
-    """Parse a JSON Lines file of objects (blank lines skipped); anything else is refused."""
+    """Parse a JSON Lines file of objects (blank lines skipped); anything else is refused.
+
+    Lines are split on ``\\n`` only (``\\r\\n`` handled), never with ``str.splitlines``, which
+    also splits on U+2028, U+2029 and U+0085: those are legal raw inside JSON strings.
+    """
     rows: list[dict[str, Any]] = []
-    for lineno, line in enumerate(read_text(path, encoding, max_bytes=max_bytes).splitlines(), 1):
+    text = read_text(path, encoding, max_bytes=max_bytes)
+    for lineno, line in enumerate(text.split("\n"), 1):
+        line = line.removesuffix("\r")
         if not line.strip():
             continue
         try:
             obj = json.loads(line)
-        except (json.JSONDecodeError, RecursionError):
-            raise InvalidInputError(f"{path}: line {lineno} is not valid JSON") from None
+        except (ValueError, RecursionError) as exc:
+            raise InvalidInputError(
+                f"{path}: line {lineno} is not valid JSON ({_json_error(exc)})"
+            ) from None
         if not isinstance(obj, dict):
             raise InvalidInputError(f"{path}: line {lineno} is not a JSON object")
         rows.append(obj)
@@ -79,12 +86,32 @@ def read_jsonl(
     return rows
 
 
+def _json_error(exc: ValueError | RecursionError) -> str:
+    # json.loads raises JSONDecodeError for syntax errors, a plain ValueError for integers over
+    # the int-string conversion limit (4300 digits) and RecursionError for very deep nesting.
+    if isinstance(exc, json.JSONDecodeError):
+        return exc.msg
+    if isinstance(exc, RecursionError):
+        return "nested too deeply"
+    return str(exc)
+
+
 def content_hash(value: Any) -> str:
-    """SHA-256 of ``value`` as canonical JSON (sorted keys, no whitespace)."""
+    """SHA-256 of ``value`` as canonical JSON (sorted keys, no whitespace).
+
+    Unpaired surrogates (``"\\ud800"`` escaped in JSON) are not valid Unicode and are refused
+    with InvalidInputError rather than hashed some other way.
+    """
     text = json.dumps(
         value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
     )
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    try:
+        data = text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise InvalidInputError(
+            "input contains an unpaired surrogate escape, which is not valid Unicode"
+        ) from None
+    return hashlib.sha256(data).hexdigest()
 
 
 def pair_id(position: int | str, content: Any, *, digits: int = 12) -> str:

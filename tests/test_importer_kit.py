@@ -92,3 +92,33 @@ def test_scaffold_generates_working_skeleton(tmp_path):
         mod.import_open_ai_evals(empty)
     # refuses to overwrite
     assert gen.main(["Open-AI evals", "--root", str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u2029", "\u0085"])
+def test_read_jsonl_splits_on_newlines_only(tmp_path, sep):
+    src = tmp_path / "x.jsonl"
+    src.write_text(f'{{"a": "1{sep}2"}}\r\n\r\n{{"a": "3"}}\r\n', encoding="utf-8", newline="")
+    assert _kit.read_jsonl(src) == [{"a": f"1{sep}2"}, {"a": "3"}]
+    src.write_text(f'{{"a": "1{sep}2"}}\n\n{{bad\n', encoding="utf-8")
+    with pytest.raises(InvalidInputError, match="line 3"):
+        _kit.read_jsonl(src)
+
+
+@pytest.mark.parametrize("payload", ["1" * 5000, "[" * 100_000 + "]" * 100_000])
+def test_readers_refuse_huge_ints_and_deep_nesting(tmp_path, payload):
+    src = tmp_path / "x.json"
+    src.write_text(payload, encoding="utf-8")
+    with pytest.raises(InvalidInputError):
+        _kit.read_json(src)
+    src.write_text('{"a": ' + payload + "}\n", encoding="utf-8")
+    with pytest.raises(InvalidInputError, match="line 1"):
+        _kit.read_jsonl(src)
+
+
+def test_content_hash_refuses_lone_surrogate_and_keeps_valid_hashes():
+    with pytest.raises(InvalidInputError, match="surrogate"):
+        _kit.content_hash({"q": "\ud800"})
+    # pinned: same canonical JSON + SHA-256 as promptfoo.vars_hash in v0.1.0a6
+    assert _kit.content_hash({"q": "caf\u00e9 \u2028 \U0001F600"}) == (
+        "5b41cccf0e4618ee5c7c7d211c154c168052b248f98ee2b962de176901aba19d"
+    )
