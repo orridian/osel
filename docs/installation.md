@@ -2,7 +2,9 @@
 
 ## Requirements
 
-Python 3.10–3.13 on Linux, macOS or Windows. The only runtime dependency is PyYAML.
+Python 3.10–3.13 on Linux, macOS or Windows. The only runtime dependency is PyYAML. Reading lighteval Parquet
+details files needs the optional `pyarrow` extra: `pip install "osel[lighteval]"` (unreleased: until
+the next release, install from source as below).
 
 ## Install (alpha, from PyPI)
 

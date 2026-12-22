@@ -143,6 +143,28 @@ def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_import_lighteval(args: argparse.Namespace) -> int:
+    from osel.importers import import_lighteval
+
+    record = import_lighteval(
+        args.details,
+        metrics=args.metric,
+        name=args.name,
+        lower_is_better=args.lower_is_better or (),
+    )
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json(run_summary(record)))
+    else:
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     _out(to_json(run_summary(record)) if args.json else render_run(record))
@@ -463,6 +485,27 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("-o", "--output", help="also write the run record to this path")
     pf.add_argument("--json", action="store_true", help="print a JSON summary")
     pf.set_defaults(func=cmd_import_promptfoo)
+    lv = im.add_parser(
+        "lighteval",
+        help="import a Hugging Face lighteval details file (details_<task>_<time>.parquet)",
+    )
+    lv.add_argument(
+        "details",
+        help="per-sample details file written by lighteval --save-details (Parquet; needs "
+        "osel[lighteval]) or a JSON Lines export of its rows",
+    )
+    lv.add_argument(
+        "--metric", action="append",
+        help="lighteval metric to import (repeatable); optional if the file has exactly one",
+    )
+    lv.add_argument(
+        "--lower-is-better", action="append", metavar="METRIC",
+        help="imported metric where lower is better (repeatable)",
+    )
+    lv.add_argument("--name", help="run name (default: the file name)")
+    lv.add_argument("-o", "--output", help="also write the run record to this path")
+    lv.add_argument("--json", action="store_true", help="print a JSON summary")
+    lv.set_defaults(func=cmd_import_lighteval)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"
