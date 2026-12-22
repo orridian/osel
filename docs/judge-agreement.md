@@ -53,6 +53,7 @@ judge_pass_fail judged against reference human_pass_fail (positive = 'pass')
 Warnings:
   - 3 labelled ID(s) only in human_pass_fail and 0 only in judge_pass_fail were left out; statistics use the 197 IDs labelled on both sides. If the missing items are not a random subset (e.g. the judge failed on hard items), agreement is overstated
   - label 'pass' makes up 89% of all labels (raw agreement 0.898, kappa 0.471). When one category dominates, kappa can be low even when agreement is high (the kappa paradox, Feinstein & Cicchetti 1990); read kappa together with raw agreement, the confusion matrix and, for two categories, PABAK and positive/negative agreement
+  - rare label: judge_pass_fail uses 'fail' for 16 of 197 items (fewer than 10 or under 10%). Kappa and its interval depend heavily on these few items, and bootstrap coverage falls below the nominal level
 ```
 
 How to read it:
@@ -128,16 +129,27 @@ and the mean absolute difference.
 - **Bootstrap:** items are resampled with replacement, keeping each item's two labels
   together (Efron & Tibshirani 1993). Draws use `random.Random(seed)` exactly like osel's
   paired comparison, so results are reproducible (`--seed`, default 0; `--resamples`,
-  default 1000; `--confidence`, default 0.95). If a statistic is undefined on a resample
-  (kappa when the resample holds a single label, a correlation when one side is constant),
-  that resample is left out and a warning gives the count.
+  default 1000; `--confidence`, default 0.95). A statistic can be undefined on a resample
+  (kappa when the resample holds a single label, a correlation when one side is constant).
+  Such resamples are left out, which biases the interval: in simulations coverage of a nominal
+  95% interval fell to 0.70-0.88 with rare labels, and to 0.25 when more than 5% of resamples
+  were dropped. So:
+    - up to 5% dropped: the interval is shown but marked **unreliable**, with the percentage
+      (text output and `ci_note` in JSON);
+    - more than 5% dropped: **no interval** is reported (`ci_low`/`ci_high` are `null`, `ci_note`
+      says why).
+  In both cases a warning gives the count. Label more items of the rare category.
 - **Weighted kappa uses label values**, not positions: on a 1-5 scale where nobody used 3,
-  a 2-vs-4 disagreement still counts as two steps. With every scale point used, this is the
-  usual quadratic-weighted kappa (scikit-learn's `cohen_kappa_score(..., weights="quadratic")`).
+  a 2-vs-4 disagreement still counts as two steps. This equals scikit-learn's
+  `cohen_kappa_score(..., weights="quadratic")` only when the labels are consecutive integers
+  covering the whole range (or when you pass that full range as `labels=`). With unevenly
+  spaced levels the two differ, sometimes a lot (levels {1, 2, 5}: +0.128 by value, −0.056 by
+  position on one test set), and osel warns.
 - **Alignment** follows `osel compare`: statistics use only IDs labelled on both sides; IDs on
   one side only are listed in the JSON output (`only_in_a`, `only_in_b`) and warned about. No
-  shared IDs, mixed label types (text on one side, numbers on the other), duplicate IDs and
-  non-finite numbers are invalid input (exit code 2).
+  shared IDs, mixed label types (text on one side, numbers on the other), duplicate IDs
+  (repeated rows, repeated keys in a JSON object, repeated example IDs in a run record),
+  missing or `null` IDs and non-finite numbers are invalid input (exit code 2).
 
 ### Warnings
 
@@ -146,6 +158,12 @@ and the mean absolute difference.
 - **Kappa paradox:** one label makes up 80% or more of all labels. Kappa then depends heavily
   on prevalence and can be low despite high agreement (Feinstein & Cicchetti 1990); read it
   with raw agreement, the confusion matrix, PABAK and positive/negative agreement.
+- **Rare label:** a rater uses some label fewer than 10 times or on under 10% of items
+  (categorical labels). Kappa then rests on a handful of items and its bootstrap interval
+  undercovers.
+- **Unevenly spaced levels** (ordinal): weighted kappa by value differs from position-based
+  tools; see above.
+- **Undefined resamples:** see Bootstrap above.
 - **Rater bias:** for two labels, the raters' positive rates differ by 10 points or more
   (|bias index| ≥ 0.1).
 - **Missing items:** IDs on one side only. If the judge failed on the hardest items, agreement

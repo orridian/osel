@@ -37,6 +37,12 @@ KINDS = ("auto", "categorical", "ordinal", "numeric")
 ORDINAL_MAX_LEVELS = 10
 # A dominant category at or above this share of all labels makes kappa hard to interpret.
 PREVALENCE_WARN = 0.8
+# If a statistic is undefined on more than this share of bootstrap resamples, no interval is
+# reported: dropping those resamples biases the interval (simulated coverage fell to 0.25).
+MAX_UNDEFINED_SHARE = 0.05
+# A label used fewer than this many times (or on under 10% of items) by either rater.
+MINORITY_MIN_COUNT = 10
+MINORITY_MIN_SHARE = 0.10
 
 Label = int | float | str
 
@@ -60,6 +66,8 @@ class Estimate:
     method: str = ""
     note: str | None = None
     n_undefined_resamples: int | None = None
+    # Set when the interval is unreliable or withheld (resamples where the statistic was undefined).
+    ci_note: str | None = None
 
 
 @dataclass
@@ -130,6 +138,35 @@ class AgreementReport:
 # --- loading --------------------------------------------------------------------------------
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _DuplicateKeyError(key)
+        out[key] = value
+    return out
+
+
+class _DuplicateKeyError(ValueError):
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self.key = key
+
+
+def _loads(path: Path, text: str, where: str = "") -> Any:
+    """json.loads that rejects duplicate object keys (the last one would silently win)."""
+    try:
+        return json.loads(text, object_pairs_hook=_reject_duplicate_keys)
+    except _DuplicateKeyError as exc:
+        raise InvalidInputError(f"{path}{where}: duplicate key {exc.key!r} in a JSON object") from None
+
+
+def _item_id(path: str, raw: Any, where: str) -> str:
+    if raw is None or isinstance(raw, (bool, dict, list)) or (isinstance(raw, str) and not raw):
+        raise InvalidInputError(f"{path}: {where} has a missing or invalid 'id' ({raw!r})")
+    return str(raw)
+
+
 def _check_label(path: str, item_id: str, value: Any) -> Label | None:
     if value is None:
         return None
@@ -153,7 +190,7 @@ def _labels_from_rows(path: str, rows: Sequence[Any], field_name: str) -> tuple[
     for i, row in enumerate(rows, 1):
         if not isinstance(row, dict) or "id" not in row:
             raise InvalidInputError(f"{path}: row {i} must be an object with an 'id' field")
-        item_id = str(row["id"])
+        item_id = _item_id(path, row["id"], f"row {i}")
         if item_id in seen:
             raise InvalidInputError(f"{path}: duplicate id {item_id!r} (row {i})")
         seen.add(item_id)
@@ -187,18 +224,20 @@ def load_labels(path: str | Path, *, metric: str | None = None, field_name: str 
     text = p.read_text(encoding="utf-8")
     name = p.stem
     data: Any = None
-    is_json = True
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        is_json = False
+    # A .jsonl file is always JSON Lines (a one-line file would also parse as one JSON object).
+    is_json = p.suffix.lower() != ".jsonl"
+    if is_json:
+        try:
+            data = _loads(p, text)
+        except json.JSONDecodeError:
+            is_json = False
     if not is_json:
         rows = []
         for lineno, line in enumerate(text.splitlines(), 1):
             if not line.strip():
                 continue
             try:
-                rows.append(json.loads(line))
+                rows.append(_loads(p, line, f" line {lineno}"))
             except json.JSONDecodeError as exc:
                 raise InvalidInputError(f"{p}: line {lineno} is not valid JSON: {exc}") from exc
         if not rows:
@@ -217,8 +256,12 @@ def load_labels(path: str | Path, *, metric: str | None = None, field_name: str 
             raise InvalidInputError(f"{p}: metric {metric!r} is not in this run", names)
         labels = {}
         unlabelled = []
-        for ex in run.examples:
-            item_id = str(ex.get("id"))
+        seen: set[str] = set()
+        for i, ex in enumerate(run.examples, 1):
+            item_id = _item_id(str(p), ex.get("id") if isinstance(ex, dict) else None, f"example {i}")
+            if item_id in seen:
+                raise InvalidInputError(f"{p}: duplicate example id {item_id!r} (example {i})")
+            seen.add(item_id)
             value = (ex.get("scores") or {}).get(metric)
             checked = _check_label(str(p), item_id, value)
             if checked is None:
@@ -309,7 +352,18 @@ def _estimate(
     if point is None:
         return Estimate(None, method="bootstrap", note=undefined_note)
     low, high, undefined = _boot(a, b, fn, conf, n_resamples, seed)
-    return Estimate(point, low, high, "bootstrap", None, undefined)
+    est = Estimate(point, low, high, "bootstrap", None, undefined)
+    if undefined:
+        share = undefined / n_resamples
+        if share > MAX_UNDEFINED_SHARE:
+            est.ci_low = est.ci_high = None
+            est.ci_note = (
+                f"no interval: undefined on {share:.1%} of resamples (more than "
+                f"{MAX_UNDEFINED_SHARE:.0%}); a bootstrap interval without them is not trustworthy"
+            )
+        else:
+            est.ci_note = f"unreliable: undefined on {share:.1%} of resamples, which were left out"
+    return est
 
 
 def _proportion(k: int, n: int, conf: float) -> Proportion:
@@ -400,9 +454,15 @@ def agreement(
     ):
         if est is not None and est.n_undefined_resamples:
             share = est.n_undefined_resamples / n_resamples
+            verdict = (
+                "no interval is reported"
+                if share > MAX_UNDEFINED_SHARE
+                else "the interval is unreliable (too narrow or shifted)"
+            )
             warnings.append(
                 f"{label}: undefined on {est.n_undefined_resamples} of {n_resamples} resamples "
-                f"({share:.1%}), which were left out; the interval is approximate"
+                f"({share:.1%}), usually because a rare label vanished from the resample; {verdict}. "
+                "Label more items of the rare category"
             )
     return report
 
@@ -453,6 +513,10 @@ def _categorical(
             negative_agreement=t.negative_agreement(),
         )
     _prevalence_warnings(report, xs, ys, cats)
+    if report.kind == "categorical" and len(cats) >= 2:
+        _minority_warning(report, xs, ys, cats)
+    if report.kind == "ordinal":
+        _spacing_warning(report, cats)
 
     if reference is not None:
         if pos is None:
@@ -516,6 +580,38 @@ def _prevalence_warnings(
         )
 
 
+def _minority_warning(
+    report: AgreementReport, xs: list[Label], ys: list[Label], cats: list[Label]
+) -> None:
+    """Warn up front when a label is rare for either rater: kappa's interval is then fragile."""
+    n = report.n
+    limit = max(MINORITY_MIN_COUNT, MINORITY_MIN_SHARE * n)
+    rare = []
+    for name, labels in ((report.a_name, xs), (report.b_name, ys)):
+        for c in cats:
+            k = sum(1 for v in labels if v == c)
+            if k < limit:
+                rare.append(f"{name} uses {c!r} for {k} of {n} items")
+    if rare:
+        report.warnings.append(
+            "rare label: " + "; ".join(rare) + f" (fewer than {MINORITY_MIN_COUNT} or under "
+            f"{MINORITY_MIN_SHARE:.0%}). Kappa and its interval depend heavily on these few items, "
+            "and bootstrap coverage falls below the nominal level"
+        )
+
+
+def _spacing_warning(report: AgreementReport, cats: list[Label]) -> None:
+    values = [float(c) for c in cats]
+    steps = {round(b - a, 12) for a, b in zip(values, values[1:], strict=False)}
+    if len(steps) > 1:
+        report.warnings.append(
+            f"label levels {', '.join(str(c) for c in cats)} are not evenly spaced. Weighted kappa "
+            "weights disagreements by label values, so it differs from tools that weight by "
+            "position (e.g. scikit-learn's cohen_kappa_score without labels=); say which one you "
+            "report"
+        )
+
+
 def _numeric(report: AgreementReport, xs: list[float], ys: list[float]) -> None:
     conf, b_res, seed = report.confidence, report.n_resamples, report.seed
     note = "undefined: at least one rater gave every item the same score"
@@ -549,7 +645,8 @@ def _row(label: str, est: Estimate | None, conf: float) -> str | None:
         return None
     if est.estimate is None:
         return f"  {label:<24} n/a ({est.note})"
-    return f"  {label:<24} {est.estimate:+.3f}{_ci(est.ci_low, est.ci_high, conf)}"
+    note = f"  ({est.ci_note})" if est.ci_note else ""
+    return f"  {label:<24} {est.estimate:+.3f}{_ci(est.ci_low, est.ci_high, conf)}{note}"
 
 
 def render_agreement(r: AgreementReport) -> str:

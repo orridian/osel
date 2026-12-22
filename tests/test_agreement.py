@@ -8,6 +8,7 @@ draws, so osel's 20000-resample interval must lie within 0.03 of SciPy's at each
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from pathlib import Path
@@ -72,12 +73,18 @@ def test_point_estimates_match_reference(case: dict[str, Any]) -> None:
             assert close(getattr(r, key).estimate, ref[key])
 
 
+@functools.cache
+def big_report(name: str) -> Any:
+    """The 20000-resample report for a case, computed once per test session."""
+    return report_for(next(c for c in CASES if c["name"] == name), n_resamples=20000)
+
+
 BOOT_CASES = [(c, k) for c in CASES for k in REF[c["name"]] if k.endswith("_boot")]
 
 
 @pytest.mark.parametrize("case,key", BOOT_CASES, ids=[f"{c['name']}-{k}" for c, k in BOOT_CASES])
 def test_bootstrap_intervals_agree_with_scipy(case: dict[str, Any], key: str) -> None:
-    r = report_for(case, n_resamples=20000)
+    r = big_report(case["name"])
     est = getattr(r, {"kappa_boot": "kappa"}.get(key, key.removesuffix("_boot")))
     low, high = REF[case["name"]][key]
     assert abs(est.ci_low - low) < BOOT_TOL
@@ -265,3 +272,93 @@ def test_cli_json_and_exit_codes(tmp_path: Path, capsys) -> None:
 def test_render_handles_undefined() -> None:
     text = render_agreement(agreement({"x": 1, "y": 1}, {"x": 1, "y": 1}))
     assert "n/a (undefined" in text
+
+
+# --- review fixes: undefined resamples, rare labels, duplicates, uneven spacing --------------
+
+
+def test_many_undefined_resamples_withhold_interval() -> None:
+    # 30 items, a single 'fail' on each side: most resamples lose it and kappa is undefined.
+    a = {f"{i:02d}": ("fail" if i == 0 else "pass") for i in range(30)}
+    b = {f"{i:02d}": ("fail" if i == 0 else "pass") for i in range(30)}
+    r = agreement(a, b)
+    assert r.kappa.estimate == pytest.approx(1.0)
+    assert r.kappa.n_undefined_resamples / r.n_resamples > 0.05
+    assert r.kappa.ci_low is None and r.kappa.ci_high is None
+    assert r.kappa.ci_note.startswith("no interval")
+    assert any("no interval is reported" in w and "%" in w for w in r.warnings)
+    assert any(w.startswith("rare label") for w in r.warnings)
+    assert r.to_dict()["kappa"]["ci_note"] is not None
+    assert "no interval" in render_agreement(r)
+
+
+def test_few_undefined_resamples_marked_unreliable() -> None:
+    # 5 'fail' among 100 items: P(no fail in a resample) = 0.95**100 ~ 0.6%.
+    a = {f"{i:03d}": (0 if i < 5 else 1) for i in range(100)}
+    b = {f"{i:03d}": (0 if i < 5 else 1) for i in range(100)}
+    r = agreement(a, b)
+    share = r.kappa.n_undefined_resamples / r.n_resamples
+    assert 0 < share <= 0.05
+    assert r.kappa.ci_low is not None and r.kappa.ci_note.startswith("unreliable")
+    assert any("the interval is unreliable" in w for w in r.warnings)
+    assert "unreliable" in render_agreement(r)
+
+
+def test_rare_label_warning_threshold() -> None:
+    a = {f"{i:03d}": (0 if i < 30 else 1) for i in range(100)}
+    b = {f"{i:03d}": (0 if i < 30 else 1) for i in range(100)}
+    assert not any(w.startswith("rare label") for w in agreement(a, b).warnings)
+    b = {f"{i:03d}": (0 if i < 9 else 1) for i in range(100)}
+    assert any(w.startswith("rare label") for w in agreement(a, b).warnings)
+
+
+def test_uneven_levels_warn() -> None:
+    a = {str(i): v for i, v in enumerate([1, 2, 5, 1, 2, 5, 2, 1])}
+    b = {str(i): v for i, v in enumerate([1, 5, 2, 2, 1, 5, 2, 1])}
+    r = agreement(a, b)
+    assert r.kind == "ordinal"
+    assert any("not evenly spaced" in w for w in r.warnings)
+    even = agreement({"x": 1, "y": 2, "z": 3}, {"x": 1, "y": 3, "z": 2})
+    assert not any("not evenly spaced" in w for w in even.warnings)
+
+
+def test_duplicate_keys_and_missing_ids_rejected(tmp_path: Path, capsys) -> None:
+    obj = tmp_path / "obj.json"
+    obj.write_text('{"a": 1, "b": 0, "a": 0}', encoding="utf-8")
+    with pytest.raises(InvalidInputError, match="duplicate key 'a'"):
+        load_labels(obj)
+    good = tmp_path / "good.json"
+    good.write_text('{"a": 1, "b": 0}', encoding="utf-8")
+    code, _, err = run_cli(["agreement", str(obj), str(good)], capsys)
+    assert code == 2 and "duplicate key" in err
+    noid = tmp_path / "noid.jsonl"
+    noid.write_text('{"id": null, "label": 1}\n', encoding="utf-8")
+    with pytest.raises(InvalidInputError, match="missing or invalid 'id'"):
+        load_labels(noid)
+
+
+def _write_run(path: Path, examples: list[dict[str, Any]]) -> Path:
+    run = {
+        "schema_version": "1", "run_id": "r", "created_at": "2026-01-01T00:00:00Z", "name": "r",
+        "osel_version": "0", "config": {}, "dataset": {}, "environment": {}, "statistics": {},
+        "metrics": {"m": {"version": "1", "higher_is_better": True}}, "aggregates": {},
+        "examples": examples,
+    }
+    path.write_text(json.dumps(run), encoding="utf-8")
+    return path
+
+
+def test_run_record_duplicate_or_missing_ids_rejected(tmp_path: Path, capsys) -> None:
+    dup = _write_run(
+        tmp_path / "dup.json", [{"id": "x", "scores": {"m": 1}}, {"id": "x", "scores": {"m": 0}}]
+    )
+    with pytest.raises(InvalidInputError, match="duplicate example id 'x'"):
+        load_labels(dup)
+    code, _, err = run_cli(["agreement", str(dup), str(dup)], capsys)
+    assert code == 2 and "duplicate example id" in err
+    noid = _write_run(tmp_path / "noid.json", [{"scores": {"m": 1}}])
+    with pytest.raises(InvalidInputError, match="missing or invalid 'id'"):
+        load_labels(noid)
+    ok = _write_run(tmp_path / "ok.json", [{"id": "x", "scores": {"m": 1}}, {"id": "y", "scores": {}}])
+    ls = load_labels(ok)
+    assert ls.labels == {"x": 1} and ls.unlabelled == ["y"]
