@@ -221,3 +221,9 @@ def test_docs_example_output_is_current(capsys: pytest.CaptureFixture[str]) -> N
     expected = doc.split("```text\n", 1)[1].split("```", 1)[0]
     exec(compile(code, "docs/vendor.md", "exec"), {"__name__": "docs_example"})  # noqa: S102
     assert capsys.readouterr().out == expected
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_bootstrap_rejects_non_finite_scores(bad):
+    with pytest.raises(ValueError, match="non-finite"):
+        vp.paired_bootstrap({"a": 0.5, "b": bad}, {"a": 0.4, "b": 0.3})

@@ -284,6 +284,9 @@ def paired_bootstrap(
         raise ValueError("confidence must be in (0, 1)")
     if n_resamples < 1:
         raise ValueError("n_resamples must be >= 1")
+    bad = [i for i, x, y in zip(ids, xs, ys) if not (math.isfinite(x) and math.isfinite(y))]  # noqa: B905
+    if bad:
+        raise ValueError(f"non-finite score for id(s) {bad[:5]!r}; drop or fix them first")
     diffs = [y - x for x, y in zip(xs, ys)]  # noqa: B905 - align() returns equal lengths
     n = len(diffs)
     m = math.fsum(diffs) / n
