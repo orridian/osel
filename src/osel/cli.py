@@ -120,6 +120,29 @@ def cmd_import_lm_eval(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_import_promptfoo(args: argparse.Namespace) -> int:
+    from osel.importers import import_promptfoo
+
+    record = import_promptfoo(
+        args.results,
+        prompt=args.prompt,
+        provider=args.provider,
+        column=args.column,
+        name=args.name,
+    )
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json(run_summary(record)))
+    else:
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     _out(to_json(run_summary(record)) if args.json else render_run(record))
@@ -403,6 +426,18 @@ def build_parser() -> argparse.ArgumentParser:
     le.add_argument("-o", "--output", help="also write the run record to this path")
     le.add_argument("--json", action="store_true", help="print a JSON summary")
     le.set_defaults(func=cmd_import_lm_eval)
+    pf = im.add_parser(
+        "promptfoo",
+        help="import one (prompt, provider) column of a promptfoo `eval -o results.json` file",
+    )
+    pf.add_argument("results", help="results file written by promptfoo eval -o results.json")
+    pf.add_argument("--prompt", help="prompt label (or ID) of the column to import")
+    pf.add_argument("--provider", help="provider ID or label of the column to import")
+    pf.add_argument("--column", type=int, metavar="N", help="column index (promptfoo promptIdx)")
+    pf.add_argument("--name", help="run name (default: the file name)")
+    pf.add_argument("-o", "--output", help="also write the run record to this path")
+    pf.add_argument("--json", action="store_true", help="print a JSON summary")
+    pf.set_defaults(func=cmd_import_promptfoo)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"
