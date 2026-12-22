@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]" build
-      - run: ruff check . && mypy src && pytest
+      - run: ruff check . && mypy src vendor && pytest
       - name: Check tag matches package version
         if: github.event_name == 'push'
         run: |

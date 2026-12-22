@@ -27,7 +27,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: mypy src
+      - run: mypy src vendor
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})

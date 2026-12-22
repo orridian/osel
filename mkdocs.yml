@@ -40,6 +40,7 @@ nav:
       - Reporting checklist: reporting-checklist.md
       - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
       - "Power: how big a gap can you detect?": power.md
+      - Copy one file instead of adding a dependency: vendor.md
       - CI integration: ci-integration.md
   - Reference:
       - CLI: cli.md
