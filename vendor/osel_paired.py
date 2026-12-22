@@ -104,7 +104,7 @@ def align(
 def mcnemar_exact(b: int, c: int) -> float:
     """Exact two-sided McNemar p-value from the discordant counts ``b`` and ``c``.
 
-    Under "no difference" min(b, c) ~ Binomial(b + c, 1/2); the p-value doubles that tail.
+    Under "no difference" b ~ Binomial(b + c, 1/2); the p-value doubles the smaller tail.
     Returns 1.0 when there are no discordant pairs.
     """
     if b < 0 or c < 0:
