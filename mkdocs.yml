@@ -36,6 +36,7 @@ nav:
       - Add OSEL to an existing project: howto-existing-project.md
       - Compare two lm-evaluation-harness runs: howto-lm-eval.md
       - Compare two promptfoo runs: howto-promptfoo.md
+      - Compare two lighteval runs: howto-lighteval.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
