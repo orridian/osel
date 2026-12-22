@@ -163,7 +163,7 @@ def main() -> None:
                 ]
             )
 
-    OUT_DOC.write_text(render(table, skipped), encoding="utf-8")
+    OUT_DOC.write_text(render(table, skipped), encoding="utf-8", newline="\n")
     print(f"{len(table)} benchmarks verified, {len(skipped)} skipped; wrote {OUT_CSV} and {OUT_DOC}")
 
 
