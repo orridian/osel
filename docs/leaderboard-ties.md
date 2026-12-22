@@ -6,7 +6,7 @@ On **14 of 27** benchmarks, #1 is statistically tied with at least one other mod
 
 Tied does not mean equally good. It means this data cannot tell which is better. Each model is tested separately against #1 without a multiple-comparison correction, so the tied groups are, if anything, slightly too small.
 
-Data: per-question pass/fail results from the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Wang et al., arXiv 2512.21326), release `data-12-25-25`, filtered as in the [leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit): pass/fail models only, questions every model answered. Reproduce with `research/leaderboard-audit/tied_groups.py`.
+Data: per-question pass/fail results from the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Wang, arXiv 2512.21326), release `data-12-25-25`, filtered as in the [leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit): pass/fail models only, questions every model answered. Reproduce with `research/leaderboard-audit/tied_groups.py`.
 
 | Benchmark | Questions | Models | #1 (accuracy) | Tied with #1 |
 |---|---:|---:|---|---:|
