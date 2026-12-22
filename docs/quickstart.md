@@ -78,3 +78,8 @@ echo $?    # 0
 1. Write a JSONL dataset: `{"id": "...", "input": ..., "reference": ...}` per line ([schema](dataset-schema.md)).
 2. Produce predictions as `{"id": "...", "output": ...}` per line, **or** point `system:` at a Python function ([config](config.md)).
 3. `osel eval run your-config.yaml`.
+
+## It worked?
+
+Tell us in 30 seconds with the [I ran osel](https://github.com/orridian/osel/issues/new?template=i_ran_osel.yml)
+check-in. osel has no telemetry, so this is the only way we learn that it helped someone. It is optional and public.
