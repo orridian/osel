@@ -6,12 +6,14 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `osel import lighteval DETAILS_FILE` and `osel.import_lighteval(...)`: turn a Hugging Face lighteval `--save-details` file (`details_<task>_<timestamp>.parquet`) into an osel run with lighteval's own per-sample scores, so two lighteval runs can be compared document by document with exact McNemar statistics. Reads all three layouts lighteval has written: `doc`/`metric` columns (0.11 and later), flat typed columns (0.8 to 0.10), and flat columns with every cell stored as a string (0.4 to 0.7, and 0.3 as a fallback; parsed with `ast.literal_eval`, never `eval`, after a 100,000-character per-cell limit, with types checked at every level). Examples are paired by `doc.id` (0.11 and later) or a hash of the document content (older files), never by row order. If `doc.id` repeats across splits, osel falls back to the content hash with a warning. Duplicate documents, mixed tasks, unreadable string cells and non-numeric metrics are refused, and several samples per document give a warning. Parquet needs the new optional extra `osel[lighteval]` (pyarrow). A JSON Lines export works without it. New guide **Compare two lighteval runs**.
 - `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
 
 ### Fixed
 - JSON Lines files (lm-eval samples, datasets, predictions) are split on newlines only, so records containing raw U+2028, U+2029 or U+0085 inside strings (as lm-eval writes with `ensure_ascii=False`) are no longer refused as invalid JSON; line numbers in errors are unchanged.
 - Integers over 4300 digits and very deeply nested JSON in any input file are refused with exit code 2 instead of an internal error (exit 3).
 - Unpaired surrogate escapes (e.g. `"\ud800"`) in inputs that osel hashes are refused with exit code 2 instead of an internal error; hashes of valid data are unchanged.
+- Docs, class notebook and docstrings described the exact McNemar null as `min(b, c) ~ Binomial(b + c, 1/2)`; it is `b` that is binomial, and the p-value doubles the smaller tail. The computed p-values were always correct.
 
 ## [0.1.0a6] — 2026-12-22
 

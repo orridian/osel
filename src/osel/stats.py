@@ -126,7 +126,8 @@ def mcnemar_exact(b: int, c: int) -> float:
     """Exact two-sided McNemar p-value from the discordant counts b and c.
 
     Under "no change" each discordant pair is equally likely to go either way, so
-    min(b, c) ~ Binomial(b + c, 0.5). Returns 1.0 when there are no discordant pairs.
+    b ~ Binomial(b + c, 0.5); the p-value doubles the smaller tail. Returns 1.0 when there
+    are no discordant pairs.
     """
     if b < 0 or c < 0:
         raise ValueError("discordant counts must be non-negative")
