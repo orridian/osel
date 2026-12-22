@@ -220,3 +220,168 @@ def paired_binary(
         discordant_c=c,
         mcnemar_p=mcnemar_exact(b, c),
     )
+
+
+# --- power of the exact McNemar test ----------------------------------------------------------
+#
+# Model: each of n paired questions is discordant (the two systems disagree) with probability
+# p_disc. Given D discordant pairs, b (pairs the second system wins) ~ Binomial(D, q) with
+# q = (1 + delta / p_disc) / 2, so the expected accuracy difference (b - c) / n is delta.
+# The exact two-sided McNemar test rejects when min(b, c) <= k_D, the largest k whose
+# p-value min(1, 2 P(Bin(D, 1/2) <= k)) is <= alpha (k_D = -1 if none). Power is
+#   sum_D P(D) * [P(b <= k_D) + P(b >= D - k_D)].
+# Both sums run over windows of +-12 standard deviations around the mode (plus a margin); the
+# omitted mass is negligible (far below 1e-20), so results are exact to floating-point accuracy.
+
+_WINDOW_SD = 12.0
+
+
+_THRESHOLDS: dict[tuple[int, Fraction], int] = {}
+
+
+def _threshold_cached(d: int, alpha: Fraction) -> int:
+    """Largest k with exact two-sided McNemar p-value(k, d - k) <= alpha; -1 if none."""
+    key = (d, alpha)
+    hit = _THRESHOLDS.get(key)
+    if hit is not None:
+        return hit
+    # reject at k iff 2 * sum_{i<=k} C(d, i) <= alpha * 2^d  (integer arithmetic, exact)
+    limit = alpha.numerator * (1 << d)
+    den = alpha.denominator
+    k, term, tail = -1, 1, 0
+    while k + 1 <= d // 2:
+        nxt = tail + term
+        if 2 * nxt * den > limit:
+            break
+        k += 1
+        tail = nxt
+        term = term * (d - k) // (k + 1)
+    _THRESHOLDS[key] = k
+    return k
+
+
+def _binom_window(n: int, p: float) -> tuple[int, list[float]]:
+    """(lo, pmf[lo..hi]) for Binomial(n, p) over a window holding all but ~1e-30 of the mass."""
+    if p <= 0.0:
+        return 0, [1.0]
+    if p >= 1.0:
+        return n, [1.0]
+    mode = min(n, int((n + 1) * p))
+    sd = math.sqrt(n * p * (1 - p))
+    w = int(_WINDOW_SD * sd) + 30
+    lo, hi = max(0, mode - w), min(n, mode + w)
+    log_mode = (
+        math.lgamma(n + 1) - math.lgamma(mode + 1) - math.lgamma(n - mode + 1)
+        + mode * math.log(p) + (n - mode) * math.log1p(-p)
+    )
+    pm = math.exp(log_mode)
+    r = p / (1 - p)
+    vals = [0.0] * (hi - lo + 1)
+    vals[mode - lo] = pm
+    v = pm
+    for k in range(mode, hi):  # pmf(k+1) = pmf(k) * (n-k)/(k+1) * r
+        v = v * (n - k) / (k + 1) * r
+        vals[k + 1 - lo] = v
+    v = pm
+    for k in range(mode, lo, -1):  # pmf(k-1) = pmf(k) * k/(n-k+1) / r
+        v = v * k / (n - k + 1) / r
+        vals[k - 1 - lo] = v
+    return lo, vals
+
+
+def _check_power_args(n: int, p_discordant: float, delta: float, alpha: float) -> None:
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError("n must be a positive integer")
+    if not 0.0 < p_discordant <= 1.0:
+        raise ValueError("p_discordant must be in (0, 1]")
+    if not 0.0 < alpha < 1.0:
+        raise ValueError("alpha must be in (0, 1)")
+    if not math.isfinite(delta) or abs(delta) > p_discordant + 1e-12:
+        raise ValueError(
+            "|delta| cannot exceed p_discordant: a gap needs at least that many disagreements"
+        )
+
+
+def mcnemar_power(n: int, p_discordant: float, delta: float, alpha: float = 0.05) -> float:
+    """Exact power of the two-sided exact McNemar test at level ``alpha``.
+
+    ``n`` paired questions; each is discordant with probability ``p_discordant``; the true
+    accuracy difference is ``delta`` = E[(b - c) / n]. The sign of ``delta`` does not matter.
+    With ``delta = 0`` the result is the test's actual size, which is at most ``alpha``.
+    """
+    _check_power_args(n, p_discordant, delta, alpha)
+    q = min(1.0, max(0.0, (1.0 + abs(delta) / p_discordant) / 2.0))
+    a = Fraction(alpha)
+    d_lo, d_pmf = _binom_window(n, p_discordant)
+    total = 0.0
+    for i, pd in enumerate(d_pmf):
+        if pd < 1e-300:
+            continue
+        d = d_lo + i
+        k = _threshold_cached(d, a)
+        if k < 0:
+            continue
+        b_lo, b_pmf = _binom_window(d, q)
+        b_hi = b_lo + len(b_pmf) - 1
+        rej = 0.0
+        # lower region b <= k, upper region b >= d - k
+        for b in range(b_lo, min(k, b_hi) + 1):
+            rej += b_pmf[b - b_lo]
+        for b in range(max(d - k, b_lo, k + 1), b_hi + 1):
+            rej += b_pmf[b - b_lo]
+        total += pd * rej
+    return min(1.0, max(0.0, total))
+
+
+def min_detectable_difference(
+    n: int, p_discordant: float, power: float = 0.8, alpha: float = 0.05, *, tol: float = 1e-5
+) -> float:
+    """Smallest accuracy gap |delta| the exact McNemar test detects with the given power.
+
+    Bisection on delta in (0, p_discordant]; power is increasing in |delta|. Returns
+    ``math.inf`` when even delta = p_discordant (every disagreement goes one way) falls short.
+    """
+    if not 0.0 < power < 1.0:
+        raise ValueError("power must be in (0, 1)")
+    _check_power_args(n, p_discordant, 0.0, alpha)
+    hi = p_discordant
+    if mcnemar_power(n, p_discordant, hi, alpha) < power:
+        return math.inf
+    lo = 0.0
+    while hi - lo > tol:
+        mid = (lo + hi) / 2
+        if mcnemar_power(n, p_discordant, mid, alpha) >= power:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+def questions_needed(
+    delta: float, p_discordant: float, power: float = 0.8, alpha: float = 0.05,
+    *, max_n: int = 10_000_000,
+) -> int:
+    """Smallest number of paired questions n at which the test reaches ``power`` for ``delta``.
+
+    Exact power is a slightly saw-toothed function of n (the test is discrete); this returns
+    the smallest n found by doubling then bisection, so power(n) >= target and
+    power(n - 1) < target.
+    """
+    if not 0.0 < power < 1.0:
+        raise ValueError("power must be in (0, 1)")
+    if delta == 0:
+        raise ValueError("delta must be non-zero")
+    _check_power_args(1, p_discordant, delta, alpha)
+    hi = 8
+    while mcnemar_power(hi, p_discordant, delta, alpha) < power:
+        hi *= 2
+        if hi > max_n:
+            raise ValueError(f"more than {max_n} questions would be needed")
+    lo = hi // 2 if hi > 8 else 0
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if mcnemar_power(mid, p_discordant, delta, alpha) >= power:
+            hi = mid
+        else:
+            lo = mid
+    return hi

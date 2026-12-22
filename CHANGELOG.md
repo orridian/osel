@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- `osel power` and `osel.stats.mcnemar_power` / `min_detectable_difference` / `questions_needed`: exact power of the McNemar test, so you can see how big a pass/fail gap a benchmark can resolve (e.g. HumanEval at 15% disagreement: 8.7 points). New docs page **Power**.
+
 ## [0.1.0a5] — 2026-12-21
 
 ### Added
