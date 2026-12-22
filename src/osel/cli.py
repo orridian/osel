@@ -143,6 +143,27 @@ def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_import_deepeval(args: argparse.Namespace) -> int:
+    from osel.importers import import_deepeval
+
+    record = import_deepeval(
+        args.results,
+        name=args.name,
+        lower_is_better=args.lower_is_better or (),
+    )
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json(run_summary(record)))
+    else:
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     _out(to_json(run_summary(record)) if args.json else render_run(record))
@@ -438,6 +459,20 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("-o", "--output", help="also write the run record to this path")
     pf.add_argument("--json", action="store_true", help="print a JSON summary")
     pf.set_defaults(func=cmd_import_promptfoo)
+    de = im.add_parser(
+        "deepeval",
+        help="import a DeepEval test run (test_run_<time>.json from DEEPEVAL_RESULTS_FOLDER, "
+        "or .deepeval/.latest_run_full.json)",
+    )
+    de.add_argument("results", help="DeepEval test-run JSON file")
+    de.add_argument(
+        "--lower-is-better", action="append", metavar="METRIC",
+        help="DeepEval metric whose score is better when lower (repeatable; normally inferred)",
+    )
+    de.add_argument("--name", help="run name (default: the file name)")
+    de.add_argument("-o", "--output", help="also write the run record to this path")
+    de.add_argument("--json", action="store_true", help="print a JSON summary")
+    de.set_defaults(func=cmd_import_deepeval)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"

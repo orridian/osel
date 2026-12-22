@@ -46,6 +46,7 @@ The callable is recorded as `module:qualname` for provenance only. osel does not
 | `load_config(path) -> EvalConfig` | Parse and validate a config |
 | `import_lm_eval(path, *, metrics=None, filter=None, name=None, lower_is_better=())` | lm-evaluation-harness `--log_samples` file → `RunRecord` (does not save); see [the guide](howto-lm-eval.md) |
 | `import_promptfoo(path, *, prompt=None, provider=None, column=None, name=None)` | One column of a promptfoo `eval -o results.json` file → `RunRecord` with `pass`, `score` and named metrics (does not save); see [the guide](howto-promptfoo.md) |
+| `import_deepeval(source, *, name=None, lower_is_better=())` | A DeepEval test-run JSON file, its parsed JSON, or the `EvaluationResult` returned by `deepeval.evaluate(...)` → `RunRecord` with `pass` and, per metric, its score and `<metric> [pass]` (does not save; does not import deepeval); see [the guide](howto-deepeval.md) |
 | `evaluate(examples, *, metrics, predict=None, predictions=None, name='run', seed=0, confidence=0.95, bootstrap_samples=1000)` | In-memory evaluation → `RunRecord` (does not save) |
 | `dataset_from_records(rows) -> Dataset` | Validate in-memory example dicts |
 | `run_evaluation(config) -> RunRecord` | Execute (does not save) |
