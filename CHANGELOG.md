@@ -6,6 +6,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
 - `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
 
 ## [0.1.0a6] — 2026-12-22

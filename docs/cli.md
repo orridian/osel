@@ -10,7 +10,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 | `osel import promptfoo RESULTS.json` | Import one (prompt, provider) column of a promptfoo `eval -o results.json` file as a run; saves it to the store ([guide](howto-promptfoo.md)) | `--prompt LABEL`, `--provider ID`, `--column N`, `--name`, `--output/-o FILE`, `--json` |
 | `osel run show RUN` | Show a run summary | `--json` |
 | `osel run list [--json]` | List stored run IDs (oldest first), or a machine-readable run list | `--json` |
-| `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json` |
+| `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json`, `--html FILE`, `--html-max-examples N`, `--html-include-outputs` |
 | `osel compare-repeated --baseline RUN... --current RUN...` | Compare repeated runs and split noise into run-to-run and data parts | `--json` |
 | `osel report RUN` | Export a report | `--format json\|text\|markdown`, `--full`, `--output/-o` |
 | `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--p-adjust none\|holm`, `--paired-method bootstrap\|auto`, `--missing-baseline fail\|warn`, `--json` |
@@ -22,6 +22,8 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 `osel report RUN --format markdown` prints a Markdown report for pasting into a pull request or issue: a heading with the run name and ID, a line with the dataset identity and example count, a table (`metric | mean | 95% CI | n | errors`), and warnings as a bullet list.
 
 `osel run list --json` prints a JSON array, oldest run first, of objects with `run_id`, `created_at`, `name`, and `path` (the run file in the store). An empty store prints `[]`. The text form is unchanged: one run ID per line, or a "No runs stored" message.
+
+`osel compare BASELINE CURRENT --html FILE` also writes a self-contained [HTML report](html-report.md) to `FILE`. Standard output is unchanged (including with `--json`); the "HTML report written" note goes to standard error. `--html-max-examples N` caps the changed examples listed (default 100, total always shown). `--html-include-outputs` adds model outputs and error messages, which are left out by default.
 
 ## Exit codes
 
