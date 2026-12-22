@@ -8,12 +8,15 @@ osel compare baseline.json current.json --html report.html
 
 The file has its styles inline, uses no JavaScript and loads nothing from the network, so it opens offline in any browser. It has light, dark and print styles, and a stacked layout for narrow screens.
 
+`FILE` is replaced if it exists, except that `osel` refuses (exit 2) to overwrite either of the two runs being compared.
+
 The normal output is still printed, so `--html` combines with `--json` and `--paired-method auto`.
 
 ## What it shows
 
 - Each metric's baseline, current, delta, paired interval, number of paired examples, method and result. p-values and flip counts appear for pass/fail metrics with `--paired-method auto`.
 - A sentence per metric on how to read its interval. `DEGRADED (CI includes 0)` means the same as in the text output: the comparison does not settle whether the metric changed. It does **not** mean the runs perform the same.
+- `(conflicts with paired examples)` when the delta and the paired interval point different ways. The delta uses every scored example; the interval uses only examples scored in both runs, so failed examples can make them disagree. The report explains the conflict and does not colour the result.
 - All warnings, from the comparison and from both runs.
 - Run names and IDs, creation times, dataset identity, example counts and how many examples had errors.
 - The examples that changed: those with a different score on any shared metric, or scored in only one run.
@@ -34,7 +37,7 @@ At most 100 changed examples are listed, with the total stated ("Showing 100 of 
 | Example inputs and references | never included (run files do not store them) |
 | Evaluation config and environment details | never included |
 
-Example IDs, names and warnings can be sensitive too, for example if an ID is an email address. With `--html-include-outputs`, each output is cut at 2,000 characters, with the full length stated. Outputs and errors can quote the input, so read the file before sending it.
+Example IDs, names and warnings can be sensitive too, for example if an ID is an email address. With `--html-include-outputs`, each output and each error message is cut at 2,000 characters, with the full length stated. Outputs and errors can quote the input, so read the file before sending it.
 
 ## Incompatible runs
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from html.parser import HTMLParser
@@ -148,6 +149,50 @@ def test_flips_and_changes_respect_lower_is_better() -> None:
     assert page.row("q0") == ["q0", "acc", "1", "0", "better"]
 
 
+def partial(name: str, scores: list[float | None]) -> RunRecord:
+    return make(name, [{} if s is None else {"acc": s} for s in scores])
+
+
+def test_conflicting_delta_and_interval_are_not_conclusive() -> None:
+    a = partial("a", [0.0] * 30 + [1.0] * 30 + [None] * 60)
+    b = partial("b", [1.0] * 15 + [0.0] * 15 + [1.0] * 30 + [0.0] * 60)
+    text, page, cmp = render(a, b)
+    mc = cmp.metrics[0]
+    assert (mc.delta, mc.paired_mean_diff, mc.ci_excludes_zero) == (-0.125, 0.25, True)
+    row = page.row("acc")
+    assert row[3:5] == ["-0.1250", "[0.1324, 0.3566]"] and row[7] == "0 worse, 15 better"
+    assert row[-1] == "DEGRADED (conflicts with paired examples)"
+    assert 'class="worse"' not in text and 'class="better"' not in text
+    assert "The interval excludes 0." not in page.text
+    assert "delta is -0.1250 over every scored example" in page.text
+    assert "+0.2500 over the 60 examples scored in both runs" in page.text
+    assert "different sets of examples" in page.text
+
+
+def test_unchanged_delta_with_conclusive_interval_is_a_conflict() -> None:
+    a = partial("a", [0.0] * 20 + [1.0] * 20)
+    b = partial("b", [1.0] * 20 + [None] * 20)
+    a.aggregates["acc"]["mean"] = b.aggregates["acc"]["mean"] = 1.0
+    _, page, _ = render(a, b)
+    assert page.row("acc")[-1] == "UNCHANGED (conflicts with paired examples)"
+    assert "Conflicting evidence" in page.text
+
+
+def test_conflict_with_inconclusive_interval_keeps_both_notes() -> None:
+    a = partial("a", [1.0] * 20 + [0.0] * 20 + [None] * 20)
+    b = partial("b", [1.0] * 20 + [1.0] + [0.0] * 19 + [0.0] * 20)
+    _, page, _ = render(a, b)
+    assert page.row("acc")[-1] == "DEGRADED (CI includes 0) (conflicts with paired examples)"
+    assert "which includes 0" in page.text
+
+
+def test_paired_mean_difference_keeps_its_sign() -> None:
+    a = partial("a", [1.0] * 10 + [0.0] * 10)
+    b = partial("b", [0.0] * 5 + [1.0] * 5 + [0.0] * 5 + [None] * 5)
+    _, page, cmp = render(a, b)
+    assert cmp.metrics[0].delta < 0 and "mean difference is -0.3333;" in page.text
+
+
 def test_failed_examples_are_reported() -> None:
     a = make("a", [{"acc": 1.0}, {"acc": 0.0}, {"acc": 1.0}, {"acc": 0.0}])
     b = make("b", [{"acc": 1.0}, {}, {"acc": 1.0}, {"acc": 0.0}])
@@ -192,6 +237,56 @@ def test_unwritable_characters_are_replaced(tmp_path: Path) -> None:
     assert "\x00" not in text
 
 
+def test_bidi_and_c1_characters_cannot_disturb_the_page() -> None:
+    bad = "".join(map(chr, [*range(0x7F, 0xA0), *range(0x202A, 0x202F), *range(0x2066, 0x206A)]))
+    a, b = binary("a" + bad, "10"), binary("b" + bad, "11")
+    a.metrics["gone" + bad] = {}
+    b.metrics["new" + bad] = {}
+    a.warnings = [bad]
+    text, page, _ = render(a, b)
+    assert not set(bad) & set(text)
+    assert "\ufffd" in text
+    # Right-to-left names keep their letters but are isolated from the text around them.
+    name = "\u05d0\u05d1"
+    a, b = make(name, [{name: 1.0}]), make("b", [{name: 0.0}])
+    a.metrics["g" + name] = b.metrics["n" + name] = {}
+    text, _, _ = render(a, b)
+    assert f"<h1>Comparison: <bdi>{name}</bdi> -&gt; <bdi>b</bdi></h1>" in text
+    assert f"<strong><bdi>{name}</bdi></strong>" in text
+    assert f"<bdi>g{name}</bdi>" in text and f"<bdi>n{name}</bdi>" in text
+
+
+@pytest.mark.parametrize(
+    ("confidence", "label"),
+    [(0.95, "95%"), (0.9, "90%"), (0.975, "97.5%"), (0.999, "99.9%"), (0.99999, "99.999%")],
+)
+def test_confidence_is_not_rounded(confidence: float, label: str) -> None:
+    a, b = binary("a", "10" * 5), binary("b", "11" * 5)
+    cmp = compare_runs(a, b, confidence=confidence, paired_method="auto")
+    page = Page(render_comparison_html(cmp, a, b))
+    assert page.rows[0][4] == f"paired {label} CI"
+
+
+def test_run_level_facts_stay_on_their_own_side() -> None:
+    a, b = binary("a", "10"), binary("b", "11")
+    a.examples[0]["errors"] = [{"stage": "score", "type": "E", "message": "m"}]
+    a.warnings, b.warnings = ["warned-in-baseline"], ["warned-in-current"]
+    _, page, _ = render(a, b)
+    assert page.row("examples with errors")[1:] == ["1", "0"]
+    assert page.row("run ID")[1:] == ["id-a", "id-b"]
+    assert "Baseline run warned-in-baseline Current run warned-in-current" in page.text
+
+
+def test_content_security_policy() -> None:
+    """Exact policy: nothing may load, and the inline stylesheet must still apply."""
+    _, page, _ = render(binary("a", "10"), binary("b", "11"))
+    policies = [a["content"] for _, a in page.tags if a.get("http-equiv") == "Content-Security-Policy"]
+    assert policies == [
+        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    ]
+    assert [t for t, _ in page.tags].count("style") == 1
+
+
 def test_self_contained() -> None:
     text, page, _ = render(binary("a", "10"), binary("b", "11"))
     tags = {t for t, _ in page.tags}
@@ -224,6 +319,14 @@ def test_sensitive_text_needs_opt_in() -> None:
     assert "ERROR-TEXT" in text and "x" * (MAX_OUTPUT_CHARS + 1) not in text
     assert "first 2000 of 5000 characters" in page.text
     assert "someone" not in text and "CONFIG-TEXT" not in text
+
+
+def test_long_error_messages_are_cut() -> None:
+    a, b = binary("a", "1"), binary("b", "0")
+    b.examples[0]["errors"] = [{"stage": "score", "type": "E", "message": "y" * 5000}]
+    text, page, _ = render(a, b, include_outputs=True)
+    assert "y" * 1900 in text and "y" * (MAX_OUTPUT_CHARS + 1) not in text
+    assert f"first 2000 of {5000 + len('error [score] E: ')} characters" in page.text
 
 
 def test_incompatible_runs() -> None:
@@ -280,3 +383,43 @@ def test_cli_invalid_input_exits_2(argv, message, tmp_path: Path, capsys, monkey
     got = capsys.readouterr()
     assert message in got.err and got.out == ""
     assert not Path("r.html").exists()
+
+
+def test_cli_refuses_to_overwrite_an_input_run(tmp_path: Path, capsys, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    save_run(binary("a", "10"), "a.json")
+    save_run(binary("b", "11"), "b.json")
+    save_run(binary("a", "10"), "st/id-a.json")
+    save_run(binary("b", "11"), "st/id-b.json")
+    os.link("a.json", "linked.html")
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    files, store = ["compare", "a.json", "b.json"], ["--store", "st", "compare", "id-a", "id-b"]
+    cases = [(files, t) for t in ("a.json", "b.json", "./b.json", str(tmp_path / "a.json"), "linked.html")]
+    cases += [(store, "st/id-a.json"), (store, "st/id-b.json")]
+    if Path("A.JSON").exists():  # case-insensitive file system
+        cases += [(files, "./A.JSON"), (store, "ST/ID-B.JSON")]
+    for argv, target in cases:
+        assert main([*argv, "--html", target]) == 2, target
+        got = capsys.readouterr()
+        assert "one of the runs being compared" in got.err and got.out == ""
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_cli_failed_write_keeps_the_old_report(tmp_path: Path, capsys, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    save_run(binary("a", "10"), "a.json")
+    save_run(binary("b", "11"), "b.json")
+    argv = ["compare", "a.json", "b.json", "--html", "r.html"]
+    Path("r.html").write_text("old", encoding="utf-8")
+
+    def fail(self, target):
+        raise PermissionError(13, "denied")
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "replace", fail)
+        assert main(argv) == 2
+    assert "cannot write HTML report" in capsys.readouterr().err
+    assert Path("r.html").read_text(encoding="utf-8") == "old"
+    assert main(argv) == 0
+    assert Path("r.html").read_text(encoding="utf-8").endswith("</html>\n")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.json", "b.json", "r.html"]

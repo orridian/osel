@@ -29,7 +29,7 @@ from osel.errors import (
     InvalidInputError,
     OselError,
 )
-from osel.record import RunRecord, RunStore, save_run
+from osel.record import RunRecord, RunStore, load_run, save_run
 from osel.report import (
     render_check,
     render_comparison,
@@ -194,10 +194,34 @@ def cmd_run_list(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _write_atomic(path: Path, text: str) -> None:
+    """Write through a new temporary file next to ``path``, so ``path`` is never left half-written."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with tmp.open("x", encoding="utf-8", newline="\n") as f:  # "x": never overwrite another file
+        try:
+            f.write(text)
+        except BaseException:
+            f.close()
+            tmp.unlink()
+            raise
+    try:
+        tmp.replace(path)
+    except OSError:
+        tmp.unlink()
+        raise
+
+
 def _write_html_report(
-    args: argparse.Namespace, cmp: Comparison, baseline: RunRecord, current: RunRecord
+    args: argparse.Namespace,
+    cmp: Comparison,
+    baseline: RunRecord,
+    current: RunRecord,
+    inputs: Sequence[Path],
 ) -> None:
-    """Write the ``--html`` file, if asked for. Stdout keeps the normal output, so notes go to stderr."""
+    """Write the ``--html`` file, if asked for. Stdout keeps the normal output, so notes go to stderr.
+
+    ``inputs`` are the resolved run files. They are never overwritten, however the target is spelled.
+    """
     if args.html is None:
         if args.html_max_examples is not None or args.html_include_outputs:
             raise InvalidInputError("--html-max-examples and --html-include-outputs need --html FILE")
@@ -211,7 +235,13 @@ def _write_html_report(
         cmp, baseline, current, max_examples=limit, include_outputs=args.html_include_outputs
     )
     try:
-        Path(args.html).write_text(text, encoding="utf-8")
+        target = Path(args.html).resolve()  # follow a symlink instead of replacing it
+        # samefile also catches other spellings: case on Windows and macOS, links, relative paths.
+        if target.exists() and any(target.samefile(p) for p in inputs):
+            raise InvalidInputError(
+                f"--html {args.html} is one of the runs being compared; choose another file name"
+            )
+        _write_atomic(target, text)
     except OSError as exc:
         raise InvalidInputError(f"cannot write HTML report to {args.html}: {exc.strerror}") from exc
     _err(f"HTML report written to {args.html}")
@@ -219,13 +249,14 @@ def _write_html_report(
 
 def cmd_compare(args: argparse.Namespace) -> int:
     store = RunStore(args.store)
-    baseline, current = store.load(args.baseline), store.load(args.current)
+    inputs = [store.resolve(args.baseline), store.resolve(args.current)]
+    baseline, current = (load_run(p) for p in inputs)
     cmp = compare_runs(
         baseline, current,
         allow_incompatible=args.allow_incompatible,
         paired_method=args.paired_method,
     )
-    _write_html_report(args, cmp, baseline, current)
+    _write_html_report(args, cmp, baseline, current, inputs)
     _out(to_json(cmp.to_dict()) if args.json else render_comparison(cmp))
     return EXIT_OK
 

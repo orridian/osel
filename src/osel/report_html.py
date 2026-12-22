@@ -12,18 +12,21 @@ from __future__ import annotations
 import html
 import json
 import re
+from decimal import Decimal
 from typing import Any
 
 from osel import __version__
-from osel.compare import Comparison, MetricComparison
+from osel.compare import EPS, Comparison, MetricComparison
 from osel.record import RunRecord
 from osel.report import _fmt
 
 DEFAULT_MAX_EXAMPLES = 100
 MAX_OUTPUT_CHARS = 2000
 
-# Control characters are invalid in HTML even when escaped (tab and newline are fine).
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# Replaced with U+FFFD: C0 and C1 control characters, which are invalid in HTML even when escaped (tab
+# and newline are fine), and the bidirectional embedding, override and isolate characters, which could
+# reorder the text around a name.
+_UNSAFE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 
 _CSS = """
 :root { --bg:#fff; --fg:#1c2024; --muted:#59636e; --line:#d5dae0; --soft:#f4f6f8;
@@ -70,12 +73,28 @@ def _e(value: Any) -> str:
     """Escape any value for HTML text or a quoted attribute."""
     text = str(value).replace("\r\n", "\n")
     text = text.encode("utf-8", "replace").decode("utf-8")  # lone surrogates cannot be written
-    return html.escape(_CONTROL.sub("\ufffd", text), quote=True)
+    return html.escape(_UNSAFE.sub("\ufffd", text), quote=True)
+
+
+def _bdi(value: Any) -> str:
+    """Escaped text whose own direction (e.g. an Arabic name) cannot reorder its surroundings."""
+    return f"<bdi>{_e(value)}</bdi>"
+
+
+def _cut(text: str) -> str:
+    if len(text) <= MAX_OUTPUT_CHARS:
+        return text
+    return f"{text[:MAX_OUTPUT_CHARS]}\n[cut: first {MAX_OUTPUT_CHARS} of {len(text)} characters]"
+
+
+def _percent(fraction: float) -> str:
+    """Exact percentage: 0.95 is "95%" and 0.99999 is "99.999%", never rounded up to "100%"."""
+    return f"{(Decimal(str(fraction)) * 100).normalize():f}%"
 
 
 def _list(items: list[str]) -> str:
     """Bullet list of plain-text items."""
-    return "<ul>" + "".join(f"<li>{_e(i)}</li>" for i in items) + "</ul>"
+    return "<ul>" + "".join(f"<li>{_bdi(i)}</li>" for i in items) + "</ul>"
 
 
 def _cell(label: str, value: str, cls: str = "num") -> str:
@@ -88,14 +107,29 @@ def _head(columns: list[str]) -> str:
     return f'<thead role="rowgroup"><tr role="row">{cells}</tr></thead>'
 
 
+def _conflicts(mc: MetricComparison) -> bool:
+    """True if ``delta`` and the paired evidence point different ways.
+
+    ``delta`` uses every scored example of each run, the interval only examples scored in both, so
+    failed examples can make them disagree.
+    """
+    if mc.delta is None or mc.paired_mean_diff is None:
+        return False
+    if abs(mc.delta) <= EPS:
+        return mc.ci_excludes_zero is True
+    return abs(mc.paired_mean_diff) > EPS and (mc.delta > 0) != (mc.paired_mean_diff > 0)
+
+
 def _result(mc: MetricComparison) -> str:
-    """Same words as ``render_comparison``."""
+    """Same words as ``render_comparison``, plus a note if the paired evidence disagrees."""
     note = ""
     if mc.direction in ("improved", "degraded"):
         if mc.ci_excludes_zero is False:
             note = " (CI includes 0)"
         elif mc.ci_note is not None:
             note = " (CI not informative)"
+    if _conflicts(mc):
+        note += " (conflicts with paired examples)"
     return mc.direction.upper() + note
 
 
@@ -105,6 +139,15 @@ def _reading(mc: MetricComparison, compatible: bool) -> str:
         return "No paired statistics: the runs are incompatible, so this difference may not be meaningful."
     if mc.ci_note is not None:
         return f"The interval is not informative: {mc.ci_note}."
+    if _conflicts(mc):
+        zero = "excludes" if mc.ci_excludes_zero else "includes"
+        return (
+            f"Conflicting evidence: delta is {mc.delta:+.4f} over every scored example, but the mean "
+            f"difference is {mc.paired_mean_diff:+.4f} over the {mc.paired_n} examples scored in both "
+            f"runs (the interval, which {zero} 0, is for those). The two figures cover different sets of "
+            "examples, because some examples were scored in only one run. Do not conclude that the "
+            "metric improved or degraded from either figure alone."
+        )
     if mc.ci_excludes_zero is None:
         return "No paired interval is available, so chance cannot be judged."
     if mc.ci_excludes_zero:
@@ -132,7 +175,7 @@ _METHODS = {
 
 
 def _metrics_section(cmp: Comparison) -> list[str]:
-    ci_label = f"paired {cmp.confidence * 100:.4g}% CI"
+    ci_label = f"paired {_percent(cmp.confidence)} CI"
     out = [
         "<h2>Metrics</h2>",
         '<table class="stack" role="table">',
@@ -146,8 +189,9 @@ def _metrics_section(cmp: Comparison) -> list[str]:
             if mc.paired_ci_low is not None
             else "n/a"
         )
-        # Colour only results whose interval excludes 0; the word always carries the meaning.
-        cls = {"improved": "better", "degraded": "worse"}.get(mc.direction, "")
+        # Colour only conclusive results; the words always carry the meaning.
+        conclusive = mc.ci_excludes_zero is True and not _conflicts(mc)
+        cls = {"improved": "better", "degraded": "worse"}.get(mc.direction, "") if conclusive else ""
         out.append(
             f'<tr role="row"><th role="rowheader" scope="row">{_e(mc.metric)}</th>'
             + _cell("baseline", _fmt(mc.baseline_mean))
@@ -158,7 +202,7 @@ def _metrics_section(cmp: Comparison) -> list[str]:
             + _cell("p-value", f"{mc.mcnemar_p:.4g}" if mc.mcnemar_p is not None else "n/a")
             + _cell("flips", _flips(mc))
             + _cell("method", _METHODS.get(mc.paired_method or "", mc.paired_method or "n/a"), "")
-            + _cell("result", _result(mc), cls if mc.ci_excludes_zero is True else "")
+            + _cell("result", _result(mc), cls)
             + "</tr>"
         )
     out += ["</tbody></table>", "<h3>How to read each result</h3>", "<ul>"]
@@ -168,6 +212,7 @@ def _metrics_section(cmp: Comparison) -> list[str]:
             mc.paired_mean_diff is not None
             and mc.delta is not None
             and abs(mc.paired_mean_diff - mc.delta) > 1e-9
+            and not _conflicts(mc)
         ):
             text += (
                 f" The interval is for the {mc.paired_n} examples scored in both runs, where the mean "
@@ -178,7 +223,7 @@ def _metrics_section(cmp: Comparison) -> list[str]:
                 f" Failed examples {mc.baseline_n_errors} -> {mc.current_n_errors} (scored "
                 f"{mc.baseline_n} -> {mc.current_n}; means use scored examples only)."
             )
-        out.append(f"<li><strong>{_e(mc.metric)}</strong>: {_e(text)}</li>")
+        out.append(f"<li><strong>{_bdi(mc.metric)}</strong>: {_e(text)}</li>")
     out.append("</ul>")
     out.append(
         '<p class="muted">delta is current minus baseline. n is the number of examples scored in both '
@@ -186,9 +231,9 @@ def _metrics_section(cmp: Comparison) -> list[str]:
         "pass/fail (0/1) metrics compared with the exact method.</p>"
     )
     if cmp.missing_in_current:
-        out.append(f"<p>Missing in current: {_e(', '.join(cmp.missing_in_current))}</p>")
+        out.append(f"<p>Missing in current: {', '.join(_bdi(m) for m in cmp.missing_in_current)}</p>")
     if cmp.new_in_current:
-        out.append(f"<p>New in current: {_e(', '.join(cmp.new_in_current))}</p>")
+        out.append(f"<p>New in current: {', '.join(_bdi(m) for m in cmp.new_in_current)}</p>")
     return out
 
 
@@ -261,14 +306,10 @@ def _output_block(label: str, example: dict[str, Any]) -> str:
     if "prediction" in example:
         value = example["prediction"]
         text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-        if len(text) > MAX_OUTPUT_CHARS:
-            text = f"{text[:MAX_OUTPUT_CHARS]}\n[cut: first {MAX_OUTPUT_CHARS} of {len(text)} characters]"
-        parts.append(f"<pre>{_e(text)}</pre>")
+        parts.append(f"<pre>{_e(_cut(text))}</pre>")
     for err in example.get("errors") or []:
-        parts.append(
-            f"<pre>{_e('error [{}] {}: {}'.format(err.get('stage'), err.get('type'), err.get('message')))}"
-            "</pre>"
-        )
+        text = f"error [{err.get('stage')}] {err.get('type')}: {err.get('message')}"
+        parts.append(f"<pre>{_e(_cut(text))}</pre>")
     return f"<div>{_e(label)} output:{''.join(parts) or ' not recorded'}</div>"
 
 
@@ -341,7 +382,7 @@ def render_comparison_html(
         raise ValueError("max_examples must be 0 or more")
 
     title = f"{baseline.name} -> {current.name}"
-    body = [f"<h1>Comparison: {_e(title)}</h1>"]
+    body = [f"<h1>Comparison: {_bdi(baseline.name)} -&gt; {_bdi(current.name)}</h1>"]
     if cmp.issues:
         body.append(
             '<div class="box"><strong>INCOMPATIBLE: showing aggregate deltas only, no paired '
