@@ -228,7 +228,9 @@ def cmd_report(args: argparse.Namespace) -> int:
     else:
         text = render_run(record)
     if args.output:
-        Path(args.output).write_text(text + "\n", encoding="utf-8")
+        # Keep newlines inside quoted CSV cells as they are (Windows would write \r\n).
+        newline = "" if args.format == "csv" else None
+        Path(args.output).write_text(text + "\n", encoding="utf-8", newline=newline)
         _out(f"Report written to {args.output}")
     else:
         _out(text)

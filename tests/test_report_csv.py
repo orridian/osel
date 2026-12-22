@@ -142,6 +142,7 @@ def test_cli_report_csv_stdout_and_output_flags(tmp_path: Path, capsys) -> None:
                     {"stage": "score", "type": "ValueError", "message": "bad", "metric": "token_f1"}
                 ],
             },
+            {"id": "line1\nline2", "scores": {"exact_match": 1.0, "token_f1": 1.0}, "errors": []},
         ]
     )
     run_path = tmp_path / "run.json"
@@ -155,6 +156,7 @@ def test_cli_report_csv_stdout_and_output_flags(tmp_path: Path, capsys) -> None:
         ["id", "exact_match", "token_f1", "errors"],
         ["row,1", "1.0", "0.123456", "0"],
         ['say "hi",2', "0.0", "", "1"],
+        ["line1\nline2", "1.0", "1.0", "0"],
     ]
 
     for flag, fname in (("--output", "out1.csv"), ("-o", "out2.csv")):
