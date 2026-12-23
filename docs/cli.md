@@ -1,3 +1,8 @@
+---
+title: "Command line reference"
+description: "Every osel command, its main options and its exit codes."
+---
+
 # CLI reference
 
 Global options: `--store DIR` (run store, default `.osel/runs`) · `--version` · `--help`.
@@ -9,11 +14,13 @@ Global options: `--store DIR` (run store, default `.osel/runs`) · `--version` �
 | `osel import lm-eval SAMPLES.jsonl` | Import an lm-evaluation-harness `--log_samples` file as a run; saves it to the store ([guide](howto-lm-eval.md)) | `--metric M` (repeatable), `--filter F`, `--lower-is-better M`, `--name`, `--output/-o FILE`, `--json` |
 | `osel import lighteval DETAILS.parquet` | Import a Hugging Face lighteval `--save-details` file (`details_<task>_<time>.parquet`, needs `osel[lighteval]`; or a JSON Lines export) as a run; saves it to the store ([guide](howto-lighteval.md)) | `--metric M` (repeatable), `--lower-is-better M`, `--name`, `--output/-o FILE`, `--json` |
 | `osel import promptfoo RESULTS.json` | Import one (prompt, provider) column of a promptfoo `eval -o results.json` file as a run; saves it to the store ([guide](howto-promptfoo.md)) | `--prompt LABEL`, `--provider ID`, `--column N`, `--name`, `--output/-o FILE`, `--json` |
+| `osel import deepeval RESULTS.json` | Import a DeepEval test run (`test_run_<time>.json` from `DEEPEVAL_RESULTS_FOLDER`, or `.deepeval/.latest_run_full.json`) as a run with per-case `pass` and per-metric score and `[pass]` metrics; saves it to the store ([guide](howto-deepeval.md)) | `--lower-is-better M`, `--higher-is-better M` (repeatable), `--name`, `--output/-o FILE`, `--json` |
 | `osel run show RUN` | Show a run summary | `--json` |
 | `osel run list [--json]` | List stored run IDs (oldest first), or a machine-readable run list | `--json` |
 | `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json` |
 | `osel compare-repeated --baseline RUN... --current RUN...` | Compare repeated runs and split noise into run-to-run and data parts | `--json` |
 | `osel report RUN` | Export a report | `--format json\|text\|markdown\|csv`, `--full`, `--output/-o` |
+| `osel agreement A B` | Agreement between two raters' labels keyed by example ID, e.g. human vs LLM judge: raw agreement, Cohen's kappa, confusion matrix, weighted kappa and correlations for scores, sensitivity/specificity against a reference, all with intervals ([guide](judge-agreement.md)) | `--metric M`, `--field F`, `--kind auto\|categorical\|ordinal\|numeric`, `--reference a\|b`, `--positive LABEL`, `--names A B`, `--confidence`, `--resamples`, `--seed`, `--json` |
 | `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--p-adjust none\|holm`, `--paired-method bootstrap\|auto`, `--missing-baseline fail\|warn`, `--json` |
 
 `RUN`, `BASELINE` and `CURRENT` accept a file path, a full run ID, a unique run-ID prefix, or `latest`.
