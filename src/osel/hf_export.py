@@ -83,6 +83,13 @@ def _card_text(value: str) -> str:
     return _md_cell(text.replace("<", "&lt;").replace(">", "&gt;"))
 
 
+def _finite(value: Any) -> bool:
+    try:
+        return isinstance(value, (int, float)) and math.isfinite(value)
+    except OverflowError:  # an integer too large for a float
+        return False
+
+
 def _caveats(record: RunRecord, metric: str) -> list[str]:
     """Run warnings that bear on this metric and that the export does not already state."""
     skip = tuple(f"metric {m!r}:" for m in record.aggregates if m != metric)
@@ -178,8 +185,8 @@ def export_hf_eval_results(
         )
     low, high = agg.get("ci_low"), agg.get("ci_high")
     known = [v for v in (mean, agg.get("min"), agg.get("max")) if v is not None]
-    if not all(math.isfinite(v) for v in (*known, low or 0, high or 0)):
-        raise InvalidInputError(f"metric {name!r} has a non-finite score or interval bound")
+    if not all(_finite(v) for v in (*known, low or 0, high or 0)):
+        raise InvalidInputError(f"metric {name!r} has a non-finite or non-numeric score or interval bound")
     if scale == "percent":
         if min(known) < 0 or max(known) > 1:
             raise InvalidInputError(
@@ -270,4 +277,8 @@ def export_hf_eval_results(
             "",
         ]
     )
+    try:
+        (text + card).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise InvalidInputError(f"the export has text that is not valid Unicode: {exc}") from exc
     return HFEvalExport(entries=entries, yaml_text=text, card=card)

@@ -396,3 +396,18 @@ def test_failed_card_write_restores_the_yaml(tmp_path: Path, monkeypatch, capsys
     real(out, b"old")
     assert main(args) == 2
     assert out.read_bytes() == b"old"
+
+
+def test_invalid_unicode_exits_2_and_leaves_nothing(tmp_path: Path, capsys):
+    args, out = _cli(tmp_path, "--card", str(tmp_path / "card.md"), "--notes", "x\ud800")
+    assert main(args) == 2
+    assert "not valid Unicode" in capsys.readouterr().err
+    assert not out.exists() and not (tmp_path / "card.md").exists()
+
+
+@pytest.mark.parametrize("mean", [10**400, "0.5"])
+def test_malformed_mean_is_invalid_input(mean: Any):
+    rec = _run()
+    rec.aggregates["exact_match"]["mean"] = mean
+    with pytest.raises(InvalidInputError, match="non-numeric"):
+        export_hf_eval_results(rec, **IDS)
