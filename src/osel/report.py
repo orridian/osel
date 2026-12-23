@@ -153,12 +153,23 @@ def render_comparison(cmp: Comparison) -> str:
         elif mc.ci_note is not None and mc.direction in ("improved", "degraded"):
             note = " (CI not informative)"
         delta = f"{mc.delta:+.4f}" if mc.delta is not None else "n/a"
+        # Show the means the delta was computed from, so every row adds up.
+        shared = mc.scored_sets_differ and mc.paired_n > 0
+        b_mean = mc.paired_baseline_mean if shared else mc.baseline_mean
+        c_mean = mc.paired_current_mean if shared else mc.current_mean
         lines.append(
-            f"  {mc.metric:<16}{_fmt(mc.baseline_mean):>10}{_fmt(mc.current_mean):>10}"
+            f"  {mc.metric:<16}{_fmt(b_mean):>10}{_fmt(c_mean):>10}"
             f"{delta:>10}{mc.paired_n:>7}{ci:>26}  {mc.direction.upper()}{note}"
         )
     for mc in cmp.metrics:
-        if mc.current_n_errors != mc.baseline_n_errors:
+        if mc.scored_sets_differ:
+            lines.append(
+                f"  {mc.metric}: failed examples {mc.baseline_n_errors} -> {mc.current_n_errors}; "
+                f"compared on the {mc.paired_n} scored in both runs (each run's own mean: "
+                f"{_fmt(mc.baseline_mean)} over {mc.baseline_n} -> "
+                f"{_fmt(mc.current_mean)} over {mc.current_n})"
+            )
+        elif mc.current_n_errors != mc.baseline_n_errors:
             lines.append(
                 f"  {mc.metric}: failed examples {mc.baseline_n_errors} -> {mc.current_n_errors} "
                 f"(scored {mc.baseline_n} -> {mc.current_n}; means use scored examples only)"

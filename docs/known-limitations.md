@@ -24,7 +24,7 @@ osel is **alpha** software. These are the limitations we know about. If you hit 
 
 - Only JSON and JSONL datasets are supported. No CSV or Parquet yet. For scores you already have in a CSV, use [this short script](compare-scores.md).
 - The whole dataset is loaded into memory.
-- Means cover **scored examples only**. Failed examples are counted separately (`n_errors`), and `osel check` treats an increase in failures as a regression.
+- Means cover **scored examples only**, and comparisons cover only the examples scored in both runs. Failed examples are counted separately (`n_errors`), and `osel check` treats an increase in failures as a regression.
 - Run-record and dataset schemas are version 1 and may change before 1.0. Changes will be listed in the changelog.
 
 ## Python execution
