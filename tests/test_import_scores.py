@@ -608,11 +608,19 @@ def test_import_prints_the_next_command(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     _file(tmp_path, "id,score\nq1,1\nq2,0\n")
 
-    def next_line(*args: str) -> str:
+    def next_lines(*args: str) -> list[str]:
         assert main(["import", "scores", "s.csv", *args]) == 0
-        return capsys.readouterr().out.splitlines()[-1].strip()
+        new, old = capsys.readouterr().out.splitlines()[-2:]
+        assert new.startswith("  if this is the new run:  ") and old.startswith("  if this is the old run:  ")
+        return [new.split(":  ")[1], old.split(":  ")[1]]
 
-    assert next_line("-o", "new.json") == "osel compare OLD.json new.json --paired-method auto"
+    def next_line(*args: str) -> str:
+        return next_lines(*args)[0]
+
+    assert next_lines("-o", "new.json") == [
+        "osel compare OLD.json new.json --paired-method auto",
+        "osel compare new.json NEW.json --paired-method auto",
+    ]
     shutil.copy("new.json", "OLD.json")
     assert main(["compare", "OLD.json", "new.json", "--paired-method", "auto"]) == 0
     capsys.readouterr()
@@ -644,6 +652,22 @@ def test_warns_when_a_name_suggests_lower_is_better(tmp_path: Path, column: str,
     assert rec.metrics[column]["higher_is_better"] is True  # a warning never changes the direction
     rec = osel.import_scores(p, score_columns=column, lower_is_better=column)
     assert not any("lower is better" in w for w in rec.warnings)
+
+
+@pytest.mark.parametrize("column", ["latency_ms", "total cost", "-time"])
+def test_the_lower_is_better_warning_names_an_option_that_works(tmp_path: Path, capsys, column: str):
+    p = _file(tmp_path, f"id,{column}\na,1\nb,2\n")
+    warning = next(w for w in osel.import_scores(p, score_columns=column).warnings if "lower is better" in w)
+    option = shlex.split(warning.split("again and add ")[1])
+    assert main(["import", "scores", str(p), f"--score={column}", *option]) == 0
+    assert "its name suggests" not in capsys.readouterr().out
+
+
+def test_the_lower_is_better_warning_does_not_print_an_unsafe_name(tmp_path: Path):
+    column = "cost\u201d; echo PWNED; \u201c"
+    p = _file(tmp_path, f"id,{column}\na,1\nb,2\n")
+    warning = next(w for w in osel.import_scores(p, score_columns=column).warnings if "lower is better" in w)
+    assert warning.endswith("add --lower-is-better with that column name")
 
 
 # --- printed commands are safe to paste -------------------------------------------------------------

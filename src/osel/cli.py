@@ -221,14 +221,22 @@ def _scores_command(args: argparse.Namespace, rows: str) -> str:
     return _detect.command(words + (["--json"] if args.json else [])) or _detect.NAME_ADVICE
 
 
-def _next_command(args: argparse.Namespace, run_id: str) -> str | None:
-    """``osel compare`` with the run just imported, or None if the store path is not safe to print."""
+def _next_commands(args: argparse.Namespace, run_id: str) -> tuple[str, str] | None:
+    """``osel compare`` with the run just imported as the new run, and as the old one.
+
+    The order decides what counts as better, and only the user knows which run this is. None if the
+    store path is not safe to print.
+    """
     from osel.importers import _detect
 
-    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else []), "compare", "OLD.json"]
+    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else []), "compare"]
     refs = [_detect.path_argument(args.output)] if args.output else []
-    commands = (_detect.command([*words, ref, "--paired-method", "auto"]) for ref in [*refs, run_id])
-    return next((c for c in commands if c is not None), None)
+    for ref in [*refs, run_id]:
+        as_new = _detect.command([*words, "OLD.json", ref, "--paired-method", "auto"])
+        as_old = _detect.command([*words, ref, "NEW.json", "--paired-method", "auto"])
+        if as_new is not None and as_old is not None:
+            return as_new, as_old
+    return None
 
 
 def cmd_import_scores(args: argparse.Namespace) -> int:
@@ -262,9 +270,11 @@ def cmd_import_scores(args: argparse.Namespace) -> int:
         _out(f"\nSaved run {record.run_id} -> {path}")
         if args.output:
             _out(f"Also written to {args.output}")
-        line = _next_command(args, record.run_id)
-        if line is not None:
-            _out(f"\nNext, compare it with your other run (replace OLD.json):\n  {line}")
+        lines = _next_commands(args, record.run_id)
+        if lines is not None:
+            _out("\nNext, compare it with your other run. The old run goes first:")
+            _out(f"  if this is the new run:  {lines[0]}")
+            _out(f"  if this is the old run:  {lines[1]}")
     return EXIT_OK
 
 

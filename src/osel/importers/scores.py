@@ -464,9 +464,14 @@ def _column_warnings(column: str, scores: list[float | None], lower_is_better: b
     # "latencyMs" and "total_cost" are read as separate words.
     words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", column).lower())
     if not lower_is_better and _LOWER_WORDS & set(words):
+        from osel.importers import _detect  # imports this module
+
+        # Printed only when it is safe to paste into a shell.
+        option = _detect.option("--lower-is-better", column)
+        flag = _detect.command(option) if _detect.safe_key(column) else None
         out.append(
             f"column {show(column)} was imported as higher is better, but its name suggests that lower is "
-            "better; if so, import it again with --lower-is-better"
+            f"better; if so, import it again and add {flag or '--lower-is-better with that column name'}"
         )
     return out
 

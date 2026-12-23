@@ -113,7 +113,8 @@ you trust if memory is short. Files that are not compressed have no limit; decom
 osel compare old.json new.json --paired-method auto
 ```
 
-The import prints this command for you, with `OLD.json` in place of your other run.
+The old run goes first: swapping the two turns every improvement into a drop. The import prints this
+command for you in both orders, one for when the run you just imported is the new one and one for the old.
 
 It prints a line naming the two runs, then:
 
@@ -161,7 +162,7 @@ The same commands work. osel then uses a bootstrap interval, and there are no fl
 | `line 2 has 3 fields but the header has 2` | A value contains a comma. Write decimals with a point (`0.85`, not `0,85`) and put quotes around text that contains commas |
 | `the columns seem to be separated by ';'` | Your spreadsheet saved the file with semicolons. Save it with commas, and decimals with a point |
 | `every score is 1` (a warning) | You may have imported the wrong column |
-| `its name suggests that lower is better` (a warning) | For a cost, a latency or an error, import again with `--lower-is-better` |
+| `its name suggests that lower is better` (a warning) | For a cost, a latency or an error, import again and add `--lower-is-better COLUMN` |
 | `the ids are just row numbers` (a warning) | The comparison is only valid if both files list the same questions in the same order. Use a real question id if you can |
 | `failed examples 0 -> 1` in the comparison | The new file has one more unscored question. The means cover scored questions only |
 | `is not an osel run; it looks like a file of scores` | You gave the file straight to `osel compare`. Run the import command it prints |
