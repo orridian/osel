@@ -127,10 +127,16 @@ def render_page(rows: list[dict], families: list[list[str]]) -> str:
     summary.sort(key=lambda t: (-len(t[2]), t[0]))
     n_multi = sum(1 for _, _, t in summary if len(t) > 1)
     out = [
+        "---",
+        f'title: "Is the #1 model really the best? Statistical ties on {len(summary)} benchmarks"',
+        f'description: "Which models are statistically tied with #1 on {len(summary)} public benchmarks, '
+        'from question-by-question paired tests on published results."',
+        "---",
+        "",
         "# Leaderboard ties: who is statistically tied with #1?",
         "",
         "For each public benchmark below, the #1 model was compared question by question with every "
-        "other model, using osel's exact paired test (McNemar plus Newcombe's paired interval). "
+        "other model, using osel's exact McNemar test plus Newcombe's paired interval. "
         "A model is **tied with #1** when the published per-question results cannot separate the two "
         "at the 5% level.",
         "",
