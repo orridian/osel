@@ -93,6 +93,7 @@ Not listed (generated, don't upload): `.venv/` (Python environment), `website/no
 | `test_examples.py` | Every shipped example produces its documented numbers |
 | `test_audit_edge_cases.py` | Launch-audit cases: tiny/identical/large-difference statistics, missing values, seeds, lower-is-better, new failures as regressions, secret-key rules, non-JSON outputs, `latest` ordering |
 | `test_demos.py` | The claims in the three technical demos stay true |
+| `test_example_projects.py` | Runs every command in the example projects' READMEs and compares the output shown there |
 
 ## 6. Examples — `examples/`
 
@@ -111,6 +112,9 @@ Not listed (generated, don't upload): `.venv/` (Python environment), `website/no
 | `demos/01-reproducibility/README.md` | Same inputs → same result; changed data → comparison refused |
 | `demos/02-regression/README.md` | Thresholds and newly failing examples caught by `osel check` |
 | `demos/03-uncertainty/` | `generate.py` + `small/` (40) and `large/` (400) scenarios: same +5-point gain, noise vs clear |
+| `pytest-regression-gate/` | Example project: pytest records a score per case and fails only on a drop larger than luck explains |
+| `choose-a-judge/` | Example project: two LLM judge prompts checked against the same human labels, then against each other |
+| `plan-before-spending/` | Example project: a pilot run, `osel power`, a written plan, and the decision on the full run |
 
 ## 7. CI integration — `integrations/github-action/`
 

@@ -1,0 +1,114 @@
+# Fail pytest only when your LLM app really got worse
+
+Your pytest suite scores an LLM app, and a few answers flip every time you change a prompt or a model. If every
+wrong answer fails the build it is always red, and if you only check the average you cannot tell a real drop from
+luck.
+
+Here each test **records** a score, and one last test compares all the scores with a saved baseline, case by case,
+using [osel](https://github.com/orridian/osel). It fails only when the drop is larger than luck explains.
+
+> **The data is synthetic.** `make_data.py` invented the 120 questions and the answers of "v1", "v2" and "v3". No
+> model was called, and the numbers say nothing about any real app.
+
+## Set up
+
+You need Python 3.10 or newer. No API key.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+## Run it
+
+**1. Save the scores of the current version as the baseline.** `baseline.json` is already in this folder; this
+recreates it.
+
+```bash
+python -m pytest -q --app-version v1 --record-baseline
+```
+
+```text
+============================ osel regression gate =============================
+Recorded 120 scores for v1 in baseline.json.
+126 passed in 1.35s
+```
+
+**2. Test version 2.** Its average is lower, 77.5% against 80%, but the run passes (exit code 0):
+
+```bash
+python -m pytest -q --app-version v2
+```
+
+```text
+============================ osel regression gate =============================
+Compare baseline 20261223T014615Z-562c80e0  ->  current 20261223T014619Z-c3d6f2cc
+
+  metric            baseline   current     delta      n             paired 95% CI  result
+  score               0.8000    0.7750   -0.0250    120         [-0.0880, 0.0372]  DEGRADED (CI includes 0)
+  score: exact paired interval (Newcombe score); flips 8 worse, 5 better; McNemar exact p = 0.5811
+126 passed in 1.18s
+```
+
+Eight cases got worse and five got better. A split like that is common when nothing really changed. The interval
+goes from 8.8 points worse to 3.7 points better, so these cases cannot tell the versions apart. That is **not**
+proof that v2 is as good as v1.
+
+**3. Test version 3.** This time the run fails (exit code 1):
+
+```bash
+python -m pytest -q --app-version v3
+```
+
+```text
+___________________________ test_no_real_regression ___________________________
+score: mean degraded by 0.125 (allowed 0)
+============================ osel regression gate =============================
+Compare baseline 20261223T014615Z-562c80e0  ->  current 20261223T014621Z-2bce7e92
+
+  metric            baseline   current     delta      n             paired 95% CI  result
+  score               0.8000    0.6750   -0.1250    120        [-0.1987, -0.0514]  DEGRADED
+  score: exact paired interval (Newcombe score); flips 18 worse, 3 better; McNemar exact p = 0.00149
+...
+1 failed, 125 passed in 1.03s
+```
+
+Eighteen cases got worse and only three got better. The whole interval is below 0.
+
+(The blocks leave out pytest's progress dots. Your run IDs and times will differ.)
+
+## Use it with your own tests
+
+1. Copy `regression_gate.py` and `conftest.py` next to your tests, and `pytest.ini` if you have none.
+2. In your scoring test, ask for the `scores` fixture and write `scores[case_id] = score` instead of
+   `assert score`. Use 1 and 0 for pass and fail, or any number where higher is better. Keep plain `assert` for
+   things that must never happen.
+3. Copy `test_no_real_regression`, and replace `support_bot.py` with your app.
+4. Record a baseline on your main branch and commit it.
+
+`.github/workflows/tests.yml` runs this on every pull request.
+
+**If you change a case or how you score**, record a new baseline. For edited cases osel notices and the gate says
+so. For scoring changes it cannot notice, so raise `version` in `regression_gate.py`.
+
+## Limits
+
+- **Passing means "no clear drop", not "no drop".** To see how large a drop your cases can catch, run
+  `osel power --from-runs baseline.json runs/current.json`. After step 2 it says 8.5 points, for a test that
+  catches such a drop 80% of the time. (`osel power` needs pass/fail scores.)
+- **Do not refresh the baseline after every merge.** Several small drops, each too small to notice, can add up.
+  Refresh it when you mean to.
+- The gate will sometimes fail by luck: up to roughly 1 run in 40 when nothing changed.
+- One run per version does not measure how much your model varies between identical runs.
+- Cases are treated as independent. Near-copies of one question make the result look more certain than it is.
+- Run the suite in one process. With `pytest-xdist`, each worker has its own scores, and the gate fails because
+  cases are missing.
+
+## Read more
+
+[Python API](https://orridian.github.io/osel/docs/api/) ·
+[What the interval means](https://orridian.github.io/osel/docs/statistics/#what-the-intervals-mean-and-what-they-dont) ·
+[CI integration](https://orridian.github.io/osel/docs/ci-integration/)
+
+Works with osel 0.1.0a6 and newer. MIT license.
