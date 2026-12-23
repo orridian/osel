@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from osel import stats
+from osel import _jsonio, stats
 from osel.errors import InvalidInputError
 from osel.record import RunRecord
 
@@ -159,6 +159,12 @@ def _loads(path: Path, text: str, where: str = "") -> Any:
         return json.loads(text, object_pairs_hook=_reject_duplicate_keys)
     except _DuplicateKeyError as exc:
         raise InvalidInputError(f"{path}{where}: duplicate key {exc.key!r} in a JSON object") from None
+    except json.JSONDecodeError:
+        raise
+    except RecursionError:
+        raise InvalidInputError(f"{path}{where}: JSON is nested too deeply") from None
+    except ValueError as exc:  # integers over Python's digit limit
+        raise InvalidInputError(f"{path}{where}: {exc}") from None
 
 
 def _item_id(path: str, raw: Any, where: str) -> str:
@@ -233,7 +239,7 @@ def load_labels(path: str | Path, *, metric: str | None = None, field_name: str 
             is_json = False
     if not is_json:
         rows = []
-        for lineno, line in enumerate(text.splitlines(), 1):
+        for lineno, line in _jsonio.json_lines(text):
             if not line.strip():
                 continue
             try:
