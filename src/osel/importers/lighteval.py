@@ -48,6 +48,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from osel import _jsonio
 from osel.errors import InvalidInputError, MetricError
 from osel.record import RunRecord
 from osel.schema import Example
@@ -136,20 +137,20 @@ def _read_json(path: Path, text: str) -> list[dict[str, Any]]:
     stripped = text.lstrip()
     if stripped.startswith("["):
         try:
-            data = json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise InvalidInputError(f"{path}: not valid JSON ({exc.msg})") from None
+            data = _jsonio.loads(text)
+        except ValueError as exc:
+            raise InvalidInputError(f"{path}: not valid JSON ({exc})") from None
         rows = data
     else:
         rows = []
-        for lineno, line in enumerate(text.splitlines(), start=1):
+        for lineno, line in _jsonio.json_lines(text):
             if not line.strip():
                 continue
             try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError as exc:
+                rows.append(_jsonio.loads(line))
+            except ValueError as exc:
                 raise InvalidInputError(
-                    f"{path}: line {lineno} is not valid JSON ({exc.msg})"
+                    f"{path}: line {lineno} is not valid JSON ({exc})"
                 ) from None
     for i, row in enumerate(rows, start=1):
         if not isinstance(row, dict):

@@ -372,3 +372,21 @@ def test_nested_tuples_become_lists(tmp_path: Path):
         r["choices"] = r["choices"].replace("[", "(").replace("]", ")")
     rec = osel.import_lighteval(_write(tmp_path, rows), metrics=["acc"])
     assert rec.dataset["identity"] == osel.import_lighteval(STRCELLS, metrics=["acc"]).dataset["identity"]
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u2029", "\u0085"])
+def test_raw_unicode_line_separators_do_not_split_records(tmp_path: Path, sep: str):
+    rows = _rows()
+    rows[0]["note"] = f"a{sep}b"
+    path = tmp_path / "details_case_2026.jsonl"
+    path.write_bytes("\n".join(json.dumps(r, ensure_ascii=False) for r in rows).encode("utf-8"))
+    assert sep in path.read_text(encoding="utf-8")
+    assert len(lv._read_json(path, path.read_text(encoding="utf-8"))) == len(rows)
+
+
+@pytest.mark.parametrize("bad", ["9" * 5000, "[" * 200_000])
+def test_hostile_json_is_invalid_input(tmp_path: Path, bad: str):
+    path = tmp_path / "details_case_2026.jsonl"
+    path.write_text('{"doc": ' + bad + "}\n", encoding="utf-8")
+    with pytest.raises(InvalidInputError):
+        lv._read_json(path, path.read_text(encoding="utf-8"))
