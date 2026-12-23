@@ -10,6 +10,9 @@ on:
     paths: ["website/**", "docs/**", "mkdocs.yml", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
+env:
+  NO_MKDOCS_2_WARNING: "1" # hides a notice that Material for MkDocs ends on 2027-05-05; it is not about our pages
+
 permissions:
   contents: read
 
