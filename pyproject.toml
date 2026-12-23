@@ -58,7 +58,10 @@ osel = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not compat'"
+markers = [
+  "compat: upstream compatibility tests; need files from tests/compat/generate.py (see docs/compatibility.md)",
+]
 
 [tool.ruff]
 line-length = 110

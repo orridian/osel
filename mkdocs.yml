@@ -42,9 +42,11 @@ nav:
       - Reporting checklist: reporting-checklist.md
       - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
       - "Power: how big a gap can you detect?": power.md
+      - "Is your LLM judge reliable?": judge-agreement.md
       - "Benchmark power table: how big a gap can each benchmark detect?": benchmark-power.md
       - Copy one file instead of adding a dependency: vendor.md
       - CI integration: ci-integration.md
+      - Upstream compatibility: compatibility.md
       - "Teaching: class notebook": teaching.md
       - "Workshop: 90-minute hands-on kit": workshop.md
   - Reference:
