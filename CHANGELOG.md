@@ -15,6 +15,9 @@ Versioning: see [policies/release.md](policies/release.md).
 - Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
 
 ### Fixed
+- JSON Lines files (lm-eval samples, datasets, predictions) are split on newlines only, so records containing raw U+2028, U+2029 or U+0085 inside strings (as lm-eval writes with `ensure_ascii=False`) are no longer refused as invalid JSON; line numbers in errors are unchanged.
+- Integers over 4300 digits and very deeply nested JSON in any input file are refused with exit code 2 instead of an internal error (exit 3).
+- Unpaired surrogate escapes (e.g. `"\ud800"`) in inputs that osel hashes are refused with exit code 2 instead of an internal error; hashes of valid data are unchanged.
 - Docs, class notebook and docstrings described the exact McNemar null as `min(b, c) ~ Binomial(b + c, 1/2)`; it is `b` that is binomial, and the p-value doubles the smaller tail. The computed p-values were always correct.
 
 ## [0.1.0a6] — 2026-12-22
