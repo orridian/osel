@@ -87,3 +87,11 @@ def test_each_save_uses_its_own_temporary_file(tmp_path: Path, monkeypatch: pyte
     for _ in range(2):
         osel.save_run(_run("new"), tmp_path / "run.json")
     assert len(set(seen)) == 2
+
+
+def test_temporary_name_does_not_grow_with_the_target_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    seen = []
+    real = Path.replace
+    monkeypatch.setattr(Path, "replace", lambda self, target: (seen.append(self.name), real(self, target))[1])
+    osel.save_run(_run("new"), tmp_path / ("a" * 100 + ".json"))
+    assert len(seen[0]) < 30

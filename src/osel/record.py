@@ -179,8 +179,9 @@ def _replace(tmp: Path, target: Path) -> None:
 def save_run(record: RunRecord, path: str | Path) -> Path:
     p = Path(path)
     text = json.dumps(record.to_dict(), indent=2, ensure_ascii=False, sort_keys=False) + "\n"
-    # A name of its own, so two processes saving to the same path never share a temporary file.
-    tmp = p.with_name(f"{p.name}.{uuid.uuid4().hex[:12]}.tmp")
+    # A name of its own, so two processes saving to the same path never share a temporary file,
+    # and short, so it fits wherever the target name does.
+    tmp = p.with_name(f".osel-{uuid.uuid4().hex[:12]}.tmp")
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(text, encoding="utf-8")
