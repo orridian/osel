@@ -81,7 +81,7 @@ Details and assumptions: [Comparing runs & statistics](statistics.md).
 
 ## Try it on your own models
 
-Already have a score per question? Use [the short script for CSV and JSONL scores](compare-scores.md). To let osel do the scoring:
+Already have a score per question? Use [`osel import scores`](compare-scores.md). To let osel do the scoring:
 
 Export each model's predictions as `{"id": ..., "output": ...}` lines for the same test set, then run steps 1–2. The [scikit-learn guide](howto-sklearn.md) shows the export for a classifier.
 

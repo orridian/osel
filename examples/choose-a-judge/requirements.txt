@@ -1,0 +1,4 @@
+# Needs osel 0.1.0a7 or newer, which is not on PyPI yet. Until it is, this installs osel from a fixed
+# commit (needs git). After the release, replace the osel line with: osel==0.1.0a7
+osel @ git+https://github.com/orridian/osel.git@6fa6abc84e177f30b9296fd755c47196f1cec4bc
+pytest==9.2.0
