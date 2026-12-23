@@ -59,8 +59,14 @@ def test_evaluation_meets_minimum():
     ]
     predictions = {"a": "2", "b": "4"}
     run = osel.evaluate(examples, predictions=predictions, metrics=["exact_match"])
-    assert run.aggregates["exact_match"]["mean"] >= 0.75
+    result = run.aggregates["exact_match"]
+    assert result["n_errors"] == 0
+    assert result["mean"] >= 0.75
 ```
+
+The mean covers only the examples that were scored, so check `n_errors` first.
+Without that check, a `predict` function that raises on some examples can still
+pass the gate, and if every example fails the mean is `None`.
 
 Change the second prediction to `"5"` and rerun the test. The mean falls to
 `0.5`, so pytest exits with a failure. For a real system, pass its callable as

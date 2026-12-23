@@ -14,6 +14,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Docs
 - New page **Compare two files of scores**: a short script (`examples/compare-scores/`) that compares the scores your own script wrote, from CSV or JSONL, with no dataset or config. New page **Is my prompt better? 42 of 50 against 38**.
 - Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
+- **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 
 ### Fixed
 - JSON Lines files (lm-eval samples, lighteval details, `osel agreement` labels, datasets, predictions) are split on newlines only, so records containing raw U+2028, U+2029 or U+0085 inside strings (as lm-eval writes with `ensure_ascii=False`) are no longer refused as invalid JSON; line numbers in errors are unchanged.
