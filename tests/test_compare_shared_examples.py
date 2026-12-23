@@ -140,3 +140,34 @@ def test_new_failures_still_fail_the_check_when_the_shared_examples_improved():
     assert "more example(s) failed" in find_regressions(cmp)[0].reason
     warning = next(w for w in cmp.warnings if "did not score the same" in w)
     assert "baseline scored 40, current 20" in warning
+
+
+def test_swapped_failures_do_not_fail_the_check_but_are_warned_about():
+    """The new-failures rule compares totals. Ten examples newly fail while ten others recover."""
+    base = [1] * 80 + [None] * 10 + [1] * 10
+    cur = [1] * 80 + [0] * 10 + [None] * 10
+    cmp = compare_runs(_run(base), _run(cur))
+    assert cmp.metrics[0].direction == "unchanged"
+    assert find_regressions(cmp) == []
+    assert any("did not score the same examples" in w for w in cmp.warnings)
+
+
+def test_a_baseline_with_nothing_scored_is_not_a_regression():
+    cmp = compare_runs(_run([None] * 4), _run([1] * 4))
+    assert cmp.metrics[0].direction == "unknown" and find_regressions(cmp) == []
+    row = next(x for x in render_comparison(cmp).splitlines() if x.startswith("  score "))
+    assert row.split()[1:4] == ["n/a", "1.0000", "n/a"]
+
+
+def test_text_keeps_each_own_mean_when_nothing_is_shared():
+    cmp = compare_runs(_run([1] * 5 + [None] * 5), _run([None] * 5 + [0] * 5))
+    row = next(x for x in render_comparison(cmp).splitlines() if x.startswith("  score "))
+    assert row.split()[1:4] == ["1.0000", "0.0000", "n/a"]
+
+
+def test_compare_repeated_says_when_examples_are_left_out():
+    from osel.repeated import compare_repeated
+
+    full, partial = _run([1, 0, 1, 0]), _run([1, None, 1, 0])
+    assert any("1 example(s) were not scored" in w for w in compare_repeated([full], [partial]).warnings)
+    assert not any("left out" in w for w in compare_repeated([full], [full]).warnings)

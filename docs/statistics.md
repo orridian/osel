@@ -73,7 +73,7 @@ If some examples failed in only one run, each run's own mean covers different qu
 
 So `delta`, the result label and rule 5 use only the examples scored in **both** runs, the same ones as the interval. osel warns when this happens and prints each run's own mean as well. In `--json`, `scored_sets_differ` is `true`, `paired_baseline_mean` and `paired_current_mean` are the shared means, and `baseline_mean` and `current_mean` stay each run's own.
 
-The shared examples are not a random sample: a system often fails on its hardest questions. Rule 3 catches new failures in the current run. Failures in the baseline do not fail a check, so fix or rerun them.
+The shared examples are not a random sample: a system often fails on its hardest questions. Rule 3 fails the check when the current run has **more** failures than the baseline. It compares the two totals, not which examples failed: if ten examples newly fail and ten others stop failing, the totals match and rule 3 does not fire. The warning still appears, because the scored examples differ. Failures in the baseline do not fail a check either, so fix or rerun them.
 
 **Up to 0.1.0a6**, `delta` and the label compared the two runs' own means. They could say "improved" while the interval was entirely on the worse side.
 

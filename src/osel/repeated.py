@@ -135,6 +135,13 @@ def compare_repeated(
                 rm.se_data = math.sqrt(max(var_total - var_pred, 0.0))
         results.append(rm)
 
+    for rm in results:
+        dropped = len({i for r in all_runs for i in r.scores_by_id(rm.metric)}) - rm.n
+        if dropped:
+            warnings.append(
+                f"metric {rm.metric!r}: {dropped} example(s) were not scored in every run and are left "
+                f"out; compared on the {rm.n} scored in all of them"
+            )
     if k_b < 2 or k_c < 2:
         warnings.append(
             "run-to-run (prediction) noise needs at least 2 runs on each side; "

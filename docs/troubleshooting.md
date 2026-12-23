@@ -55,7 +55,7 @@ Compare baseline 20261210T032044Z-d80f2831  ->  current 20261210T032040Z-c49628e
 
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         1.0000    1.0000   +0.0000     39          [0.0000, 0.0000]  UNCHANGED
-  exact_match: failed examples 0 -> 1 (scored 40 -> 39; means use scored examples only)
+  exact_match: failed examples 0 -> 1; compared on the 39 scored in both runs (each run's own mean: 1.0000 over 40 -> 1.0000 over 39)
 
 CHECK FAILED: 1 regression(s)
   - exact_match: 1 more example(s) failed than in baseline (0 -> 1; allowed 0)
