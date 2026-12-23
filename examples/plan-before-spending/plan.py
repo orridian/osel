@@ -8,6 +8,7 @@ saves plan.json. Save the plan BEFORE running the full eval.
 
 import argparse
 import json
+import sys
 
 import osel
 from osel.stats import questions_needed, wilson
@@ -27,8 +28,19 @@ def main(argv=None):
     parser.add_argument("--gap", type=float, required=True, help="smallest gap worth finding, e.g. 0.05")
     parser.add_argument("--questions", type=int, required=True, help="how many questions you will run")
     args = parser.parse_args(argv)
+    if not 0 < args.gap < 1:
+        hint = f"; for {args.gap:g} points write --gap {args.gap / 100:g}" if 1 <= args.gap < 100 else ""
+        parser.error(f"--gap must be a fraction between 0 and 1{hint}")
+    if args.questions < 1:
+        parser.error("--questions must be 1 or more")
 
-    differ, total = disagreements(osel.load_run("runs/pilot_v1.json"), osel.load_run("runs/pilot_v2.json"))
+    try:
+        pilot = osel.load_run("runs/pilot_v1.json"), osel.load_run("runs/pilot_v2.json")
+    except osel.OselError as exc:
+        sys.exit(f"{exc}. Score the pilot first (README, step 1).")
+    differ, total = disagreements(*pilot)
+    if total == 0:
+        sys.exit("The two pilot runs share no scored questions.")
     likely = wilson(differ, total)
     print(f"Pilot: the prompts disagreed on {differ} of {total} questions ({differ / total:.1%}).")
     print(f"That is a small sample: rates from {likely.low:.1%} to {likely.high:.1%} fit it (95% interval).")

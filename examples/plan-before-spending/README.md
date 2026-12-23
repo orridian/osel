@@ -87,7 +87,8 @@ Questions needed to find a 5-point gap 80% of the time:
 Saved plan.json: run 700 new questions, then switch to v2 only if its paired 95% interval is entirely above 0; otherwise keep v1.
 ```
 
-Multiply the question counts by your cost per question. In this example we accept 700, a little above the pilot's
+To get the cost, multiply the number of questions by your cost per answer, **and by two**: both prompts answer every
+question. In this example we accept 700, a little above the pilot's
 estimate, knowing that it could turn out to be too few.
 
 **5. Run the full eval** on 700 new questions:
@@ -109,6 +110,9 @@ With 700 questions and 19.4% disagreement, the exact McNemar test detects a gap 
 (Estimated from runs: metric exact_match, 136 of 700 questions differ; observed gap +5.7 points.)
 ```
 
+If your prompts disagree more often than you planned for, still apply the rule in step 7, and accept that a real
+5-point gap was more likely to be missed. Do not add questions now.
+
 **7. Apply the rule you wrote down.**
 
 ```bash
@@ -116,12 +120,15 @@ python decide.py runs/full_v1.json runs/full_v2.json
 ```
 
 ```text
+Old: full-prompt-v1 (72.0% right). New: full-prompt-v2 (77.7% right).
 Planned: 700 questions. Answered by both prompts: 700.
 Rule: switch to v2 only if its paired 95% interval is entirely above 0; otherwise keep v1.
 Measured: +5.7 points, 95% interval +2.5 to +9.0.
 DECISION: switch to v2.
 Note: the gain may be smaller than 5 points; the interval includes such values.
 ```
+
+The first line names the two runs, so you can see that they are in the right order: old first, then new.
 
 Had the interval included 0, the decision would be to keep v1. That would mean "no clear gain", not "the prompts are
 equally good". `decide.py` also refuses a run that does not have the planned number of questions.

@@ -33,6 +33,10 @@ def main(argv=None):
         if labels.keys() != human.keys():
             different = sorted(labels.keys() ^ human.keys())
             sys.exit(f"{path} and {args.human} label different answers, e.g. {different[:5]}")
+        unknown = set(labels.values()) - set(human.values())
+        if unknown:  # for example "Fail" instead of "fail", which would count as wrong every time
+            sys.exit(f"{path} uses labels that {args.human} never uses: {sorted(unknown, key=repr)}."
+                     f" The human labels are {sorted(set(human.values()), key=repr)}.")
     if args.only is not None:
         human = {i: label for i, label in human.items() if label == args.only}
         if not human:

@@ -158,7 +158,8 @@ the same: steps 3 and 4 show that they make different mistakes, which cancel out
 
 Write three files with one row per answer: `{"id": "answer-001", "label": "fail"}`. Use the same IDs and the same
 label words in all three. Then run the commands above with your file names. If a judge gave no label for some
-answers, `compare_judges.py` stops and shows the IDs. Label them again, or remove those answers from all files.
+answers, `compare_judges.py` stops and shows the IDs. Label them again, or remove those answers from all files. It also
+stops if a judge uses a label that the people never used, such as `Fail` instead of `fail`.
 
 ## Limits
 

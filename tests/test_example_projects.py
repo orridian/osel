@@ -91,6 +91,73 @@ def test_own_tests_pass(project: str, tmp_path: Path) -> None:
     assert " passed" in _run("python -m pytest -q", _copy(project, tmp_path))
 
 
+GATE = "pytest-regression-gate"
+SCORE_LINE = 'scores[case["id"]] = 1 if right else 0'
+BROKEN_SCORES = {
+    "wrong ids": 'scores[case["id"].upper()] = 1 if right else 0',
+    "text": 'scores[case["id"]] = "pass" if right else "fail"',
+    "half nan": 'scores[case["id"]] = float("nan") if int(case["id"][-3:]) % 2 else 1',
+}
+
+
+def _break_scoring(cwd: Path, line: str) -> None:
+    path = cwd / "tests" / "test_support_bot.py"
+    source = path.read_text(encoding="utf-8")
+    assert source.count(SCORE_LINE) == 1
+    path.write_text(source.replace(SCORE_LINE, line), encoding="utf-8")
+
+
+@pytest.mark.parametrize("line", BROKEN_SCORES.values(), ids=BROKEN_SCORES.keys())
+def test_gate_refuses_to_record_a_bad_baseline(line: str, tmp_path: Path) -> None:
+    cwd = _copy(GATE, tmp_path)
+    before = (cwd / "baseline.json").read_bytes()
+    _break_scoring(cwd, line)
+    out = _run("python -m pytest -q --app-version v1 --record-baseline", cwd, expected=1)
+    assert "baseline not saved" in out or "unknown case ids" in out
+    assert (cwd / "baseline.json").read_bytes() == before
+    _run("python -m pytest -q --app-version v3", cwd, expected=1)
+
+
+def test_gate_fails_on_a_bad_baseline_that_was_already_committed(tmp_path: Path) -> None:
+    cwd = _copy(GATE, tmp_path)
+    path = cwd / "baseline.json"
+    baseline = json.loads(path.read_text(encoding="utf-8"))
+    for example in baseline["examples"]:
+        example["scores"] = {}
+    baseline["aggregates"]["score"].update(n=0, n_errors=120, mean=None)
+    path.write_text(json.dumps(baseline), encoding="utf-8")
+    for version in ("v1", "v3"):
+        out = _run(f"python -m pytest -q --app-version {version}", cwd, expected=1)
+        assert "120 of 120 baseline cases have no score" in out
+
+
+def test_default_run_tests_the_new_version_not_the_baseline(tmp_path: Path) -> None:
+    cwd = _copy(GATE, tmp_path)
+    assert "- run: python -m pytest -q\n" in (cwd / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+    assert "0.8000    0.7750   -0.0250" in _run("python -m pytest -q", cwd)
+    files = [cwd / "baseline.json", cwd / "runs" / "current.json"]
+    names = [json.loads(path.read_text(encoding="utf-8"))["name"] for path in files]
+    assert names == ["v1", "v2"]
+
+
+def test_gate_says_when_it_did_not_run(tmp_path: Path) -> None:
+    cwd = _copy(GATE, tmp_path)
+    notice = "The regression gate did not run"
+    for selection in ("-k test_answer", "tests/test_regression_gate.py"):
+        assert notice in _run(f"python -m pytest -q {selection}", cwd)
+    alone = _run("python -m pytest -q -k test_no_real_regression", cwd, expected=1)
+    assert "no test recorded a score" in alone and notice not in alone
+    assert notice not in _run("python -m pytest -q", cwd)
+
+
+def test_gate_works_when_the_tests_folder_is_a_package(tmp_path: Path) -> None:
+    cwd = _copy(GATE, tmp_path)
+    (cwd / "tests" / "__init__.py").touch()
+    (cwd / "pytest.ini").unlink()
+    (cwd / "pyproject.toml").write_text('[tool.pytest.ini_options]\npythonpath = ["."]\n', encoding="utf-8")
+    assert "0.8000    0.7750   -0.0250" in _run("python -m pytest -q", cwd)
+
+
 def test_committed_baseline_holds_the_v1_scores(tmp_path: Path) -> None:
     cwd = _copy("pytest-regression-gate", tmp_path)
     committed = json.loads((cwd / "baseline.json").read_text(encoding="utf-8"))

@@ -13,5 +13,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements.txt
-      # baseline.json is committed. The job fails only if the gate or another test fails.
+      # Tests CURRENT_VERSION from support_bot.py, the version this pull request proposes, and compares it
+      # with the committed baseline.json. The job fails only if the gate or another test fails.
       - run: python -m pytest -q

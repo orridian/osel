@@ -2,7 +2,7 @@
 
     python decide.py runs/full_v1.json runs/full_v2.json
 
-Exit code 0: the rule was applied. Exit code 2: the run does not match the plan.
+Exit code 0: the rule was applied. Exit code 2: there is no plan, or the run does not match it.
 """
 
 import argparse
@@ -17,12 +17,18 @@ def main(argv=None):
     parser.add_argument("old_run")
     parser.add_argument("new_run")
     args = parser.parse_args(argv)
-    with open("plan.json", encoding="utf-8") as f:
-        plan = json.load(f)
+    try:
+        with open("plan.json", encoding="utf-8") as f:
+            plan = json.load(f)
+    except FileNotFoundError:
+        print("STOP: there is no plan.json here. Write it with plan.py before you look at the full run.")
+        return 2
     old, new = osel.load_run(args.old_run), osel.load_run(args.new_run)
     comparison = osel.compare_runs(old, new, paired_method="auto")
     result = next(m for m in comparison.metrics if m.metric == plan["metric"])
 
+    print(f"Old: {old.name} ({result.baseline_mean:.1%} right)."
+          f" New: {new.name} ({result.current_mean:.1%} right).")
     print(f"Planned: {plan['questions']} questions. Answered by both prompts: {result.paired_n}.")
     if result.paired_n != plan["questions"]:
         print("STOP: the run does not match the plan. Finish the run, or write a new plan and start again.")

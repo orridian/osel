@@ -35,3 +35,11 @@ def test_judge_that_skipped_an_answer_is_refused(tmp_path):
     short.write_text("\n".join(rows[1:]) + "\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="label different answers"):
         compare_judges.main([FILES[0], FILES[1], str(short)])
+
+
+def test_label_that_people_never_used_is_refused(tmp_path):
+    other = tmp_path / "other.jsonl"
+    text = Path(FILES[2]).read_text(encoding="utf-8")
+    other.write_text(text.replace('"fail"', '"Fail"'), encoding="utf-8")
+    with pytest.raises(SystemExit, match="never uses: \\['Fail'\\]"):
+        compare_judges.main([FILES[0], FILES[1], str(other)])
