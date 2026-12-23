@@ -1,0 +1,62 @@
+"""Saving over a run file that another program briefly has open (a Windows-only failure)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+import osel
+from osel import record
+from osel.errors import InvalidInputError
+
+
+class Score:
+    name = "score"
+    version = "1"
+    higher_is_better = True
+
+    def score(self, prediction, example):
+        return float(prediction)
+
+
+def _run(name: str) -> osel.RunRecord:
+    return osel.evaluate(
+        [{"id": "a", "input": "x"}], predictions={"a": 1}, metrics=[f"{__name__}:Score"], name=name
+    )
+
+
+def _locked(monkeypatch: pytest.MonkeyPatch, failures: int) -> list[float]:
+    """Make the first ``failures`` moves fail like a locked file; return the recorded waits."""
+    real, waits, left = Path.replace, [], [failures]
+
+    def replace(self: Path, target: Path) -> Path:
+        if left[0]:
+            left[0] -= 1
+            raise PermissionError(5, "Access is denied")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    monkeypatch.setattr(record.time, "sleep", waits.append)
+    return waits
+
+
+def test_save_waits_for_a_brief_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    path = tmp_path / "run.json"
+    osel.save_run(_run("old"), path)
+    waits = _locked(monkeypatch, 3)
+    osel.save_run(_run("new"), path)
+    assert len(waits) == 3
+    assert osel.load_run(path).name == "new"
+    assert [p.name for p in tmp_path.iterdir()] == ["run.json"]
+
+
+def test_lasting_lock_is_a_clear_error_and_keeps_old_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    path = tmp_path / "run.json"
+    osel.save_run(_run("old"), path)
+    waits = _locked(monkeypatch, 1000)
+    with pytest.raises(InvalidInputError, match="open in another program"):
+        osel.save_run(_run("new"), path)
+    assert sum(waits) < 2.5
+    assert osel.load_run(path).name == "old"
+    assert [p.name for p in tmp_path.iterdir()] == ["run.json"]

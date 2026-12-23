@@ -11,6 +11,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
 
 ### Fixed
+- On Windows, saving a run over an existing file no longer fails with an internal error (exit 3) when another program has the file open for a moment: osel waits up to about 2 seconds, then reports a clear error with exit code 2. The old file is kept.
 - JSON Lines files (lm-eval samples, datasets, predictions) are split on newlines only, so records containing raw U+2028, U+2029 or U+0085 inside strings (as lm-eval writes with `ensure_ascii=False`) are no longer refused as invalid JSON; line numbers in errors are unchanged.
 - Integers over 4300 digits and very deeply nested JSON in any input file are refused with exit code 2 instead of an internal error (exit 3).
 - Unpaired surrogate escapes (e.g. `"\ud800"`) in inputs that osel hashes are refused with exit code 2 instead of an internal error; hashes of valid data are unchanged.
