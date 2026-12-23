@@ -12,6 +12,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - YAML config parse errors explain that indentation must use spaces when a line is indented with a tab.
 
 ### Docs
+- **Example projects** links four public demo repositories: pytest, promptfoo, Inspect AI and RAG.
 - **Evaluation config** lists every built-in metric, and **Metrics** has a `regex_match` example (#106).
 
 ## [0.1.0a7] — 2026-12-23

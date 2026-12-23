@@ -29,6 +29,18 @@ python -m pip install -r requirements.txt
 
 Then follow the README in that folder. The outputs shown there are checked against real output in osel's own tests.
 
+## Copy a ready-made repository
+
+These four public repositories run in GitHub Actions, so you can see a passing build before you copy one. They install
+osel 0.1.0a7 from PyPI. Their data is simulated or made for testing.
+
+| You use | Repository |
+|---|---|
+| pytest | [osel-pytest-ci-demo](https://github.com/orridian/osel-pytest-ci-demo) |
+| promptfoo | [osel-promptfoo-demo](https://github.com/orridian/osel-promptfoo-demo) |
+| Inspect AI | [osel-inspect-ai-demo](https://github.com/orridian/osel-inspect-ai-demo) (a small script turns the logs into scores; osel has no Inspect importer) |
+| A retrieval (RAG) system | [osel-rag-regression-demo](https://github.com/orridian/osel-rag-regression-demo) |
+
 ## Read more
 
 - [Python API](api.md), used by the pytest project
