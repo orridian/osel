@@ -107,3 +107,36 @@ def test_label_never_contradicts_the_interval(seed: int):
     assert m.delta == pytest.approx(expected) == pytest.approx(m.paired_mean_diff)
     if m.ci_excludes_zero:
         assert m.direction == ("improved" if m.paired_ci_low > 0 else "degraded")
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_nothing_changes_when_both_runs_scored_the_same_examples(seed: int):
+    rng = random.Random(1000 + seed)
+    values = [0, 1] if seed % 2 else [0.0, 0.25, 0.6, 1.0]
+    failed = set(rng.sample(range(50), rng.choice([0, 0, 7])))
+    base, cur = ([None if i in failed else rng.choice(values) for i in range(50)] for _ in range(2))
+    cmp = compare_runs(_run(base), _run(cur), paired_method="auto")
+    m = cmp.metrics[0]
+    # Exactly the difference of the two runs' own means, as before, to the last bit.
+    assert m.delta == m.current_mean - m.baseline_mean
+    assert not m.scored_sets_differ
+    assert not any("did not score the same" in w for w in cmp.warnings)
+    drop = m.baseline_mean - m.current_mean
+    assert bool(find_regressions(cmp)) == (drop > 1e-9)
+
+
+def test_tolerance_max_drop_and_holm_use_the_shared_examples():
+    cmp = compare_runs(_run(BASE), _run(CURRENT), paired_method="auto")
+    assert find_regressions(cmp, tolerance=0.19)
+    assert not find_regressions(cmp, tolerance=0.21)
+    assert find_regressions(cmp, per_metric={"score": 0.19})
+    assert not find_regressions(cmp, per_metric={"score": 0.21})
+    assert find_regressions(cmp, require_ci=True, p_adjust="holm")
+
+
+def test_new_failures_still_fail_the_check_when_the_shared_examples_improved():
+    cmp = compare_runs(_run([0] * 20 + [1] * 20), _run([1] * 20 + [None] * 20))
+    assert cmp.metrics[0].direction == "improved"
+    assert "more example(s) failed" in find_regressions(cmp)[0].reason
+    warning = next(w for w in cmp.warnings if "did not score the same" in w)
+    assert "baseline scored 40, current 20" in warning
