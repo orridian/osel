@@ -10,6 +10,7 @@ replaced with ``"[REDACTED]"``.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import platform
 import re
@@ -17,6 +18,7 @@ import shutil
 import subprocess  # noqa: S404 - used only for a fixed `git` invocation
 import sys
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -168,7 +170,6 @@ def _replace(tmp: Path, target: Path) -> None:
             return
         except PermissionError as exc:
             if delay is None:
-                tmp.unlink(missing_ok=True)
                 raise InvalidInputError(
                     f"cannot write {target}: it is open in another program or not writable"
                 ) from exc
@@ -177,13 +178,18 @@ def _replace(tmp: Path, target: Path) -> None:
 
 def save_run(record: RunRecord, path: str | Path) -> Path:
     p = Path(path)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(
-        json.dumps(record.to_dict(), indent=2, ensure_ascii=False, sort_keys=False) + "\n",
-        encoding="utf-8",
-    )
-    _replace(tmp, p)
+    text = json.dumps(record.to_dict(), indent=2, ensure_ascii=False, sort_keys=False) + "\n"
+    # A name of its own, so two processes saving to the same path never share a temporary file.
+    tmp = p.with_name(f"{p.name}.{uuid.uuid4().hex[:12]}.tmp")
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(text, encoding="utf-8")
+        _replace(tmp, p)
+    except OSError as exc:
+        raise InvalidInputError(f"cannot write {p}: {exc.strerror or exc}") from exc
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
     return p
 
 

@@ -380,3 +380,20 @@ def test_identical_names_are_disambiguated(tmp_path: Path, capsys) -> None:
     code, out, _ = run_cli(["agreement", str(d1 / "r4.json"), str(d2 / "r4.json")], capsys)
     assert code == 0
     assert "Agreement: r4 #1 (A) vs r4 #2 (B)" in out and "(A) (A)" not in out
+
+
+@pytest.mark.parametrize("sep", ["\u2028", "\u2029", "\u0085"])
+def test_raw_unicode_line_separators_do_not_split_label_rows(tmp_path: Path, sep: str) -> None:
+    rows = [{"id": str(i), "label": i % 2, "note": f"a{sep}b"} for i in range(4)]
+    path = tmp_path / "labels.jsonl"
+    path.write_bytes("\n".join(json.dumps(r, ensure_ascii=False) for r in rows).encode("utf-8"))
+    assert len(load_labels(path).labels) == 4
+
+
+@pytest.mark.parametrize("bad", ["9" * 5000, "[" * 200_000])
+@pytest.mark.parametrize("name", ["labels.jsonl", "labels.json"])
+def test_hostile_json_is_invalid_input(tmp_path: Path, bad: str, name: str) -> None:
+    path = tmp_path / name
+    path.write_text('{"id": "a", "label": ' + bad + "}\n", encoding="utf-8")
+    with pytest.raises(InvalidInputError):
+        load_labels(path)

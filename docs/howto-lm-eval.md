@@ -1,3 +1,8 @@
+---
+title: "Is the gap between two models real? Compare two lm-eval runs"
+description: "Compare two lm-evaluation-harness models from their --log_samples files, with a paired confidence interval and an exact McNemar test."
+---
+
 # Compare two lm-evaluation-harness runs
 
 [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) reports one number per
@@ -18,7 +23,17 @@ lm_eval --model hf --model_args pretrained=MODEL_B --tasks gsm8k \
 Each run writes one `samples_<task>_<timestamp>.jsonl` file per task under the output directory.
 Both runs must use the same task (and the same `--limit`, if any), so they score the same documents.
 
+To list the files to import:
+
+```bash
+find out_a out_b -name "samples_*.jsonl"
+# PowerShell: Get-ChildItem out_a, out_b -Recurse -Filter samples_*.jsonl
+```
+
 ## 2. Import each file
+
+Replace the paths, the metric and the filter with your own. If you don't know the metric or filter
+names, leave the options out: when the file has more than one, osel lists them.
 
 ```bash
 osel import lm-eval out_a/.../samples_gsm8k_2026-12-21T10-00-00.jsonl \

@@ -143,6 +143,28 @@ def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_import_deepeval(args: argparse.Namespace) -> int:
+    from osel.importers import import_deepeval
+
+    record = import_deepeval(
+        args.results,
+        name=args.name,
+        lower_is_better=args.lower_is_better or (),
+        higher_is_better=args.higher_is_better or (),
+    )
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json(run_summary(record)))
+    else:
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
 def cmd_import_lighteval(args: argparse.Namespace) -> int:
     from osel.importers import import_lighteval
 
@@ -491,6 +513,24 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("-o", "--output", help="also write the run record to this path")
     pf.add_argument("--json", action="store_true", help="print a JSON summary")
     pf.set_defaults(func=cmd_import_promptfoo)
+    de = im.add_parser(
+        "deepeval",
+        help="import a DeepEval test run (test_run_<time>.json from DEEPEVAL_RESULTS_FOLDER, "
+        "or .deepeval/.latest_run_full.json)",
+    )
+    de.add_argument("results", help="DeepEval test-run JSON file")
+    de.add_argument(
+        "--lower-is-better", action="append", metavar="METRIC",
+        help="DeepEval metric whose score is better when lower (repeatable; default: higher is better)",
+    )
+    de.add_argument(
+        "--higher-is-better", action="append", metavar="METRIC",
+        help="state that METRIC is better when higher and skip the threshold check (repeatable)",
+    )
+    de.add_argument("--name", help="run name (default: the file name)")
+    de.add_argument("-o", "--output", help="also write the run record to this path")
+    de.add_argument("--json", action="store_true", help="print a JSON summary")
+    de.set_defaults(func=cmd_import_deepeval)
     lv = im.add_parser(
         "lighteval",
         help="import a Hugging Face lighteval details file (details_<task>_<time>.parquet)",

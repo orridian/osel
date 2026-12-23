@@ -60,3 +60,30 @@ def test_lasting_lock_is_a_clear_error_and_keeps_old_file(tmp_path: Path, monkey
     assert sum(waits) < 2.5
     assert osel.load_run(path).name == "old"
     assert [p.name for p in tmp_path.iterdir()] == ["run.json"]
+
+
+def test_a_temp_file_that_cannot_be_removed_does_not_hide_the_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    def unlink(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(13, "in use")
+
+    _locked(monkeypatch, 1000)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with pytest.raises(InvalidInputError, match="open in another program"):
+        osel.save_run(_run("new"), tmp_path / "run.json")
+
+
+def test_unwritable_location_is_invalid_input(tmp_path: Path):
+    (tmp_path / "file").write_text("x", encoding="utf-8")
+    with pytest.raises(InvalidInputError, match="cannot write"):
+        osel.save_run(_run("new"), tmp_path / "file" / "run.json")
+
+
+def test_each_save_uses_its_own_temporary_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    seen = []
+    real = Path.replace
+    monkeypatch.setattr(Path, "replace", lambda self, target: (seen.append(self.name), real(self, target))[1])
+    for _ in range(2):
+        osel.save_run(_run("new"), tmp_path / "run.json")
+    assert len(set(seen)) == 2
