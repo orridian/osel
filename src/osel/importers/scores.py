@@ -164,7 +164,7 @@ def _read_table(path: Path, text: str, delimiter: str) -> tuple[list[str], _Rows
                 if len(fields) != len(header):
                     raise InvalidInputError(
                         f"{path}: line {start} has {len(fields)} field{'s' * (len(fields) != 1)} "
-                        f"but the header has {len(header)}; put quotes around a value that contains the separator"
+                        f"but the header has {len(header)}; quote any value that contains the separator"
                     )
                 rows.append((start, dict(zip(header, fields, strict=True))))
         except csv.Error as exc:
