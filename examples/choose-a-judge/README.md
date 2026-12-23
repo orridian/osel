@@ -9,15 +9,11 @@ by answer with [osel](https://github.com/orridian/osel).
 > **The data is synthetic.** `make_data.py` invented 240 answers, their "human" labels and both judges' labels.
 > Nobody labelled anything and no model was called. The numbers say nothing about any real judge or prompt.
 
-> **Needs osel 0.1.0a7 or newer, which is not released yet.** With 0.1.0a6 from PyPI, `osel agreement` stops with
-> `invalid choice: 'agreement'`. Until the release, `requirements.txt` installs osel from a fixed commit on GitHub.
->
-> Use a new virtual environment, as below. If 0.1.0a6 is already installed, pip keeps it, because the unreleased code
-> still has the same version number. `python -m pip install --force-reinstall -r requirements.txt` replaces it.
+> **Needs osel 0.1.0a7 or newer.** An older version stops with `invalid choice: 'agreement'`.
 
 ## Set up
 
-You need Python 3.10 or newer, and git. No API key.
+You need Python 3.10 or newer. No API key.
 
 ```bash
 python -m venv .venv

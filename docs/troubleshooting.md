@@ -15,7 +15,7 @@
 | `unsupported run schema_version None` or `run file … is not valid JSON` | The file is not an osel run. Releases up to 0.1.0a6 also print this for promptfoo, lm-eval and scores files | Import it first: [promptfoo](howto-promptfoo.md), [lm-eval](howto-lm-eval.md) or [your own scores](compare-scores.md) |
 | `unsupported dataset format '.csv'` | Datasets are JSON or JSONL | For a CSV of scores, use [`osel import scores`](compare-scores.md) |
 | `unknown field(s) 'score'` | The file holds scores, not a dataset | Use [`osel import scores`](compare-scores.md) |
-| `invalid choice: 'agreement'`, `'lighteval'` or `'scores'` | The command is newer than the PyPI release | Install from source: `pip install "git+https://github.com/orridian/osel.git"` |
+| `invalid choice: 'agreement'`, `'lighteval'` or `'scores'` | Your osel is older than 0.1.0a7 | `pip install --upgrade --pre osel` |
 | `internal error` (exit 3) | A bug in osel | Re-run with `OSEL_DEBUG=1`, remove secrets, and open a bug report |
 
 ## Missing or extra prediction ids

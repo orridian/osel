@@ -15,7 +15,7 @@ export const site = {
     privacy: "orridian.contact@gmail.com",
   },
   status: "alpha",
-  version: "0.1.0a6",
+  version: "0.1.0a7",
   lastUpdated: "22 December 2026",
 };
 
