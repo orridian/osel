@@ -58,7 +58,7 @@ MAX_ABS_SCORE = 1e100
 _FIELD_LIMIT_LOCK = threading.Lock()
 # Limits for gzip files only, where a small file can hold a lot. Python objects need far more memory than
 # their text, so the number of rows and JSON objects is limited too, before anything is parsed. The densest
-# files tried within these limits peaked at 1.6 GB of memory (Python 3.12, Windows); this lowers the harm a
+# files tried within these limits peaked at 1.6 GB of memory (Python 3.14, Windows); this lowers the harm a
 # hostile file can do, it does not make one harmless.
 MAX_GZIP_BYTES = 64 * 1024 * 1024
 MAX_GZIP_LINES = 500_000  # CSV, TSV and JSON Lines
