@@ -124,13 +124,13 @@ def test_inconclusive_is_not_presented_as_no_difference() -> None:
     assert cmp.metrics[0].ci_excludes_zero is False
     assert page.row("acc")[-1] == "DEGRADED (CI includes 0)"
     assert "not evidence that the two runs perform the same" in page.text
-    assert "no difference" not in text.lower() and 'class="worse"' not in text
+    assert "no difference" not in text.lower() and "word worse" not in text
 
 
 def test_conclusive_result_and_equal_means() -> None:
     text, page, _ = render(binary("a", "1" * 40), binary("b", "1" * 20 + "0" * 20))
     assert page.row("acc")[-1] == "DEGRADED"
-    assert "The interval excludes 0." in page.text and 'class="worse"' in text
+    assert "The interval excludes 0." in page.text and 'class="word worse"' in text
     _, page, _ = render(binary("a", "10" * 20), binary("b", "01" * 20))
     assert page.row("acc")[-1] == "UNCHANGED"
     assert "not evidence that the two runs perform the same" in page.text
@@ -162,7 +162,7 @@ def test_conflicting_delta_and_interval_are_not_conclusive() -> None:
     row = page.row("acc")
     assert row[3:5] == ["-0.1250", "[0.1324, 0.3566]"] and row[7] == "0 worse, 15 better"
     assert row[-1] == "DEGRADED (conflicts with paired examples)"
-    assert 'class="worse"' not in text and 'class="better"' not in text
+    assert "word worse" not in text and "word better" not in text
     assert "The interval excludes 0." not in page.text
     assert "delta is -0.1250 over every scored example" in page.text
     assert "+0.2500 over the 60 examples scored in both runs" in page.text
@@ -175,7 +175,26 @@ def test_unchanged_delta_with_conclusive_interval_is_a_conflict() -> None:
     a.aggregates["acc"]["mean"] = b.aggregates["acc"]["mean"] = 1.0
     _, page, _ = render(a, b)
     assert page.row("acc")[-1] == "UNCHANGED (conflicts with paired examples)"
+    assert "Conflicting evidence" in page.text and "some examples were scored in only one run" in page.text
+
+
+def test_rounding_noise_is_not_a_conflict() -> None:
+    a, b = make("a", [{"m": 0.3}] * 10), make("b", [{"m": 0.1 + 0.2}] * 10)
+    _, page, cmp = render(a, b, method="bootstrap")
+    mc = cmp.metrics[0]
+    assert mc.direction == "unchanged" and mc.paired_mean_diff != 0  # noise is present
+    assert page.row("m")[-1] == "UNCHANGED"
+    assert "onflict" not in page.text and "some examples were scored in only one run" not in page.text
+
+
+def test_conflict_does_not_invent_unpaired_examples() -> None:
+    """Hand-edited means: every example is paired, so that cannot be the explanation."""
+    a, b = binary("a", "0" * 20 + "1" * 20), binary("b", "1" * 40)
+    a.aggregates["acc"]["mean"] = 1.0
+    _, page, _ = render(a, b)
     assert "Conflicting evidence" in page.text
+    assert "some examples were scored in only one run" not in page.text
+    assert "do not match their per-example scores" in page.text
 
 
 def test_conflict_with_inconclusive_interval_keeps_both_notes() -> None:
@@ -285,6 +304,30 @@ def test_content_security_policy() -> None:
         "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     ]
     assert [t for t, _ in page.tags].count("style") == 1
+
+
+def test_numbers_and_headings_never_break_inside_a_token() -> None:
+    long = "m" * 300
+    a = make("a" * 300, [{long: float(i % 3 > 0)} for i in range(40)])
+    b = make("b" * 300, [{long: float(i % 4 > 0)} for i in range(40)])
+    text, _, _ = render(a, b)
+    css = text[text.index("<style>") : text.index("</style>")]
+    general = css[: css.index("@media screen and (max-width")]  # outside any width or print query
+    for rule in (
+        ".num, .word { overflow-wrap:normal; }",
+        ".num span { white-space:nowrap; }",
+        "thead th { color:var(--muted); font-size:.85em; white-space:nowrap; }",
+        "tbody th, .name { min-width:8em; }",
+    ):
+        assert rule in general
+    assert "overflow-wrap:anywhere" in general  # inherited by names
+    assert css.count("overflow-wrap") == 2 and css.count("white-space") == 3  # nothing overrides them
+    assert "(max-width: 60rem)" in css  # the ten-column table needs about 930 px
+    # Every word of a numeric cell is in its own unbreakable span; user text never is.
+    cells = re.findall(r'<td role="cell" class="num"[^>]*>(.*?)</td>', text)
+    assert cells and all(re.fullmatch(r"(<span>[^\s<]+</span> ?)+", c) for c in cells)
+    assert not re.search(r"<span>[^<]*(mmm|aaa|bbb)", text)
+    assert re.search(r"<span>\[-?\d\.\d{4},</span> <span>-?\d\.\d{4}\]</span>", text)
 
 
 def test_self_contained() -> None:
@@ -403,6 +446,18 @@ def test_cli_refuses_to_overwrite_an_input_run(tmp_path: Path, capsys, monkeypat
         got = capsys.readouterr()
         assert "one of the runs being compared" in got.err and got.out == ""
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_cli_refuses_a_target_that_is_not_a_regular_file(tmp_path: Path, capsys, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    save_run(binary("a", "10"), "a.json")
+    save_run(binary("b", "11"), "b.json")
+    targets = [os.devnull, str(tmp_path), ""] + (["nul", "CON", "COM1"] if os.name == "nt" else [])
+    for target in targets:
+        assert main(["compare", "a.json", "b.json", "--html", target]) == 2, target
+        got = capsys.readouterr()
+        assert "not a regular file" in got.err and "internal error" not in got.err and got.out == ""
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.json", "b.json"]
 
 
 def test_cli_failed_write_keeps_the_old_report(tmp_path: Path, capsys, monkeypatch) -> None:

@@ -36,7 +36,7 @@ _CSS = """
     --better:#6fd08c; --worse:#ff9a9a; --warn:#f0c060; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
-body { margin:0 auto; padding:1.5rem 1rem; max-width:64rem; background:var(--bg); color:var(--fg);
+body { margin:0 auto; padding:1.5rem 1rem; max-width:72rem; background:var(--bg); color:var(--fg);
   font:1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap:anywhere; }
 h1 { font-size:1.5rem; line-height:1.25; margin:0 0 1rem; }
 h2 { font-size:1.15rem; margin:2rem 0 .5rem; }
@@ -44,8 +44,12 @@ h3 { font-size:1rem; margin:1rem 0 .25rem; }
 table { width:100%; border-collapse:collapse; }
 th, td { padding:.4rem .5rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:top;
   unicode-bidi:isolate; }
-thead th { color:var(--muted); font-size:.85rem; }
+thead th { color:var(--muted); font-size:.85em; white-space:nowrap; }
+tbody th, .name { min-width:8em; }
 .num { font-variant-numeric:tabular-nums; }
+.num, .word { overflow-wrap:normal; }
+.num span { white-space:nowrap; }
+.scroll { overflow-x:auto; }
 .better { color:var(--better); font-weight:600; }
 .worse { color:var(--worse); font-weight:600; }
 .muted { color:var(--muted); }
@@ -54,7 +58,7 @@ pre { margin:.25rem 0 .75rem; padding:.5rem; background:var(--soft); white-space
   font-size:.85rem; }
 footer { margin-top:2rem; border-top:1px solid var(--line); padding-top:.75rem; color:var(--muted);
   font-size:.85rem; }
-@media screen and (max-width: 44rem) {
+@media screen and (max-width: 60rem) {
   .stack thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .stack, .stack tbody, .stack tr, .stack th, .stack td { display:block; }
   .stack tr { border-bottom:1px solid var(--line); padding:.5rem 0; }
@@ -63,6 +67,9 @@ footer { margin-top:2rem; border-top:1px solid var(--line); padding-top:.75rem; 
 }
 @media print {
   body { max-width:none; padding:0; font-size:10pt; }
+  table { font-size:8pt; }
+  th, td { padding:.2rem .25rem; }
+  .scroll { overflow:visible; }
   tr, .box { break-inside:avoid; }
   h2, h3 { break-after:avoid; }
 }
@@ -98,8 +105,13 @@ def _list(items: list[str]) -> str:
 
 
 def _cell(label: str, value: str, cls: str = "num") -> str:
-    """Table cell. ``label`` repeats the column heading when rows are stacked on a narrow screen."""
-    return f'<td role="cell" class="{cls}" data-label="{_e(label)}">{_e(value)}</td>'
+    """Table cell. ``label`` repeats the column heading when rows are stacked on a narrow screen.
+
+    ``cls``: "num" lines break only between numbers, "word" only between words, "name" (user text)
+    anywhere, so a long name cannot make the page overflow.
+    """
+    text = " ".join(f"<span>{_e(t)}</span>" for t in value.split()) if cls == "num" else _e(value)
+    return f'<td role="cell" class="{cls}" data-label="{_e(label)}">{text}</td>'
 
 
 def _head(columns: list[str]) -> str:
@@ -115,9 +127,11 @@ def _conflicts(mc: MetricComparison) -> bool:
     """
     if mc.delta is None or mc.paired_mean_diff is None:
         return False
+    if abs(mc.paired_mean_diff) <= EPS:  # no paired change, or only floating-point noise
+        return False
     if abs(mc.delta) <= EPS:
         return mc.ci_excludes_zero is True
-    return abs(mc.paired_mean_diff) > EPS and (mc.delta > 0) != (mc.paired_mean_diff > 0)
+    return (mc.delta > 0) != (mc.paired_mean_diff > 0)
 
 
 def _result(mc: MetricComparison) -> str:
@@ -141,12 +155,19 @@ def _reading(mc: MetricComparison, compatible: bool) -> str:
         return f"The interval is not informative: {mc.ci_note}."
     if _conflicts(mc):
         zero = "excludes" if mc.ci_excludes_zero else "includes"
+        # Every example scored by a run is a paired one only if the counts agree.
+        why = (
+            "The two figures cover different sets of examples, because some examples were scored in "
+            "only one run."
+            if (mc.baseline_n, mc.current_n) != (mc.paired_n, mc.paired_n)
+            else "Every scored example was scored in both runs, so the means stored in the run files do "
+            "not match their per-example scores."
+        )
         return (
             f"Conflicting evidence: delta is {mc.delta:+.4f} over every scored example, but the mean "
             f"difference is {mc.paired_mean_diff:+.4f} over the {mc.paired_n} examples scored in both "
-            f"runs (the interval, which {zero} 0, is for those). The two figures cover different sets of "
-            "examples, because some examples were scored in only one run. Do not conclude that the "
-            "metric improved or degraded from either figure alone."
+            f"runs (the interval, which {zero} 0, is for those). {why} Do not conclude that the metric "
+            "improved or degraded from either figure alone."
         )
     if mc.ci_excludes_zero is None:
         return "No paired interval is available, so chance cannot be judged."
@@ -178,7 +199,7 @@ def _metrics_section(cmp: Comparison) -> list[str]:
     ci_label = f"paired {_percent(cmp.confidence)} CI"
     out = [
         "<h2>Metrics</h2>",
-        '<table class="stack" role="table">',
+        '<div class="scroll"><table class="stack" role="table">',
         _head(["metric", "baseline", "current", "delta", ci_label, "n", "p-value", "flips", "method",
                "result"]),
         '<tbody role="rowgroup">',
@@ -201,11 +222,11 @@ def _metrics_section(cmp: Comparison) -> list[str]:
             + _cell("n", str(mc.paired_n))
             + _cell("p-value", f"{mc.mcnemar_p:.4g}" if mc.mcnemar_p is not None else "n/a")
             + _cell("flips", _flips(mc))
-            + _cell("method", _METHODS.get(mc.paired_method or "", mc.paired_method or "n/a"), "")
-            + _cell("result", _result(mc), cls)
+            + _cell("method", _METHODS.get(mc.paired_method or "", mc.paired_method or "n/a"), "word")
+            + _cell("result", _result(mc), f"word {cls}".strip())
             + "</tr>"
         )
-    out += ["</tbody></table>", "<h3>How to read each result</h3>", "<ul>"]
+    out += ["</tbody></table></div>", "<h3>How to read each result</h3>", "<ul>"]
     for mc in cmp.metrics:
         text = f"{'higher' if mc.higher_is_better else 'lower'} is better. {_reading(mc, cmp.compatible)}"
         if (
@@ -262,7 +283,7 @@ def _runs_section(baseline: RunRecord, current: RunRecord) -> list[str]:
         '<tbody role="rowgroup">',
         *(
             f'<tr role="row"><th role="rowheader" scope="row">{_e(label)}</th>'
-            f"{_cell('baseline', str(b), '')}{_cell('current', str(c), '')}</tr>"
+            f"{_cell('baseline', str(b), 'name')}{_cell('current', str(c), 'name')}</tr>"
             for label, b, c in rows
         ),
         "</tbody></table>",
@@ -346,10 +367,10 @@ def _examples_section(
         for metric, b, c, change in rows:
             out.append(
                 f'<tr role="row"><th role="rowheader" scope="row">{_e(ex_id)}</th>'
-                + _cell("metric", metric, "")
+                + _cell("metric", metric, "name")
                 + _cell("baseline", b)
                 + _cell("current", c)
-                + _cell("change", change, "")
+                + _cell("change", change, "word")
                 + "</tr>"
             )
         if include_outputs:

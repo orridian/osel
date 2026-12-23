@@ -235,7 +235,12 @@ def _write_html_report(
         cmp, baseline, current, max_examples=limit, include_outputs=args.html_include_outputs
     )
     try:
-        target = Path(args.html).resolve()  # follow a symlink instead of replacing it
+        given = Path(args.html)
+        # On Windows abspath turns device names (NUL, CON, COM1) into \\.\NAME, attached or not.
+        is_device = os.path.abspath(given).startswith("\\\\.\\")
+        if is_device or (given.exists() and not given.is_file()):
+            raise InvalidInputError(f"cannot write HTML report to {args.html}: not a regular file")
+        target = given.resolve()  # follow a symlink instead of replacing it
         # samefile also catches other spellings: case on Windows and macOS, links, relative paths.
         if target.exists() and any(target.samefile(p) for p in inputs):
             raise InvalidInputError(
