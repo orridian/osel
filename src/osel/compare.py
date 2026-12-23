@@ -261,6 +261,10 @@ def compare_runs(
         results.append(mc)
 
     warnings = _comparison_warnings(results, conf)
+    if baseline.run_id == current.run_id:
+        warnings.append(
+            f"baseline and current are the same run ({baseline.run_id}); nothing was compared"
+        )
     if hint_binary:
         warnings.append(
             f"metric(s) {', '.join(repr(m) for m in hint_binary)} are pass/fail (0/1); the bootstrap "
