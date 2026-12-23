@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from osel import _jsonio
+from osel._outputs import temporary_path
 from osel.errors import InvalidInputError
 
 RUN_SCHEMA_VERSION = "1"
@@ -153,11 +154,6 @@ class RunRecord:
             for e in self.examples
             if metric in e.get("scores", {})
         }
-
-
-def temporary_path(path: Path) -> Path:
-    """The file ``save_run`` writes first and then renames to ``path``."""
-    return path.with_suffix(path.suffix + ".tmp")
 
 
 def save_run(record: RunRecord, path: str | Path) -> Path:

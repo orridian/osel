@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from osel import __version__
-from osel._outputs import refuse_input_overwrite
+from osel._outputs import refuse_input_overwrite, temporary_path
 from osel.compare import compare_runs, find_regressions
 from osel.config import load_config
 from osel.dataset import validate_dataset
@@ -30,7 +30,7 @@ from osel.errors import (
     InvalidInputError,
     OselError,
 )
-from osel.record import RunStore, save_run, temporary_path
+from osel.record import RunStore, save_run
 from osel.report import (
     render_check,
     render_comparison,

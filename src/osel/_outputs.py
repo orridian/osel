@@ -8,6 +8,11 @@ from pathlib import Path
 from osel.errors import InvalidInputError
 
 
+def temporary_path(path: Path) -> Path:
+    """The file ``save_run`` writes first and then renames to ``path``."""
+    return path.with_suffix(path.suffix + ".tmp")
+
+
 def refuse_input_overwrite(
     output: str | Path, inputs: Iterable[str | Path | None], *, flag: str = "--output"
 ) -> None:
