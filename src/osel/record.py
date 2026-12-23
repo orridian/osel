@@ -155,10 +155,15 @@ class RunRecord:
         }
 
 
+def temporary_path(path: Path) -> Path:
+    """The file ``save_run`` writes first and then renames to ``path``."""
+    return path.with_suffix(path.suffix + ".tmp")
+
+
 def save_run(record: RunRecord, path: str | Path) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp = temporary_path(p)
     tmp.write_text(
         json.dumps(record.to_dict(), indent=2, ensure_ascii=False, sort_keys=False) + "\n",
         encoding="utf-8",

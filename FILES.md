@@ -70,6 +70,7 @@ Not listed (generated, don't upload): `.venv/` (Python environment), `website/no
 | `metrics.py` | Metric interface plus built-ins (`exact_match`, `contains`, `token_f1`, `abs_error`); loads custom metrics from `module:Class`; rejects NaN or non-numeric scores |
 | `config.py` | Reads and validates YAML/JSON evaluation configs |
 | `runner.py` | Runs an evaluation from a predictions file or a Python function; records per-example errors without crashing; computes averages and confidence intervals |
+| `_outputs.py` | Shared guard: a command must not write its output over one of its own inputs |
 | `record.py` | Run record format; saves and loads runs; redacts secrets; records environment (Python, OS, git commit) but never environment variables; local run store with ID-prefix and `latest` lookup |
 | `stats.py` | Mean, standard deviation, quantiles, seeded bootstrap confidence intervals, paired differences, with assumptions documented |
 | `compare.py` | Compares two runs, refuses incompatible ones (dataset or metric version changed), computes paired statistics, finds regressions against thresholds |

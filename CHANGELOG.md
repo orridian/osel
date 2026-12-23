@@ -16,6 +16,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
 
 ### Fixed
+- `osel report`, `osel eval run` and every `osel import` command no longer replace their own input when `--output` names it (the run, config, dataset, predictions or results file, under any spelling or link). They stop with exit code 2 before doing any work and leave the file untouched. Overwriting any other existing file works as before.
 - JSON Lines files (lm-eval samples, lighteval details, `osel agreement` labels, datasets, predictions) are split on newlines only, so records containing raw U+2028, U+2029 or U+0085 inside strings (as lm-eval writes with `ensure_ascii=False`) are no longer refused as invalid JSON; line numbers in errors are unchanged.
 - Integers over 4300 digits and very deeply nested JSON in any input file are refused with exit code 2 instead of an internal error (exit 3).
 - Unpaired surrogate escapes (e.g. `"\ud800"`) in inputs that osel hashes are refused with exit code 2 instead of an internal error; hashes of valid data are unchanged.

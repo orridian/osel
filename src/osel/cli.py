@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from osel import __version__
+from osel._outputs import refuse_input_overwrite
 from osel.compare import compare_runs, find_regressions
 from osel.config import load_config
 from osel.dataset import validate_dataset
@@ -29,7 +30,7 @@ from osel.errors import (
     InvalidInputError,
     OselError,
 )
-from osel.record import RunStore, save_run
+from osel.record import RunStore, save_run, temporary_path
 from osel.report import (
     render_check,
     render_comparison,
@@ -47,6 +48,13 @@ def _out(text: str) -> None:
 
 def _err(text: str) -> None:
     print(text, file=sys.stderr)
+
+
+def _check_run_output(output: str | None, inputs: Sequence[str | Path | None]) -> None:
+    """Refuse ``--output`` for a run record if saving it would replace an input. Call before any work."""
+    if output:
+        refuse_input_overwrite(output, inputs)
+        refuse_input_overwrite(temporary_path(Path(output)), inputs, flag="the temporary file for --output")
 
 
 # --- commands -------------------------------------------------------------------------------
@@ -79,6 +87,7 @@ def cmd_dataset_validate(args: argparse.Namespace) -> int:
 
 def cmd_eval_run(args: argparse.Namespace) -> int:
     config = load_config(args.config)
+    _check_run_output(args.output, [args.config, config.dataset, config.predictions])
     if args.name:
         config.name = args.name
     record = run_evaluation(config)
@@ -100,6 +109,7 @@ def cmd_eval_run(args: argparse.Namespace) -> int:
 def cmd_import_lm_eval(args: argparse.Namespace) -> int:
     from osel.importers import import_lm_eval
 
+    _check_run_output(args.output, [args.samples])
     record = import_lm_eval(
         args.samples,
         metrics=args.metric,
@@ -123,6 +133,7 @@ def cmd_import_lm_eval(args: argparse.Namespace) -> int:
 def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     from osel.importers import import_promptfoo
 
+    _check_run_output(args.output, [args.results])
     record = import_promptfoo(
         args.results,
         prompt=args.prompt,
@@ -146,6 +157,7 @@ def cmd_import_promptfoo(args: argparse.Namespace) -> int:
 def cmd_import_deepeval(args: argparse.Namespace) -> int:
     from osel.importers import import_deepeval
 
+    _check_run_output(args.output, [args.results])
     record = import_deepeval(
         args.results,
         name=args.name,
@@ -168,6 +180,7 @@ def cmd_import_deepeval(args: argparse.Namespace) -> int:
 def cmd_import_lighteval(args: argparse.Namespace) -> int:
     from osel.importers import import_lighteval
 
+    _check_run_output(args.output, [args.details])
     record = import_lighteval(
         args.details,
         metrics=args.metric,
@@ -239,7 +252,11 @@ def cmd_compare_repeated(args: argparse.Namespace) -> int:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    record = RunStore(args.store).load(args.run)
+    store = RunStore(args.store)
+    run_path = store.resolve(args.run)
+    if args.output:
+        refuse_input_overwrite(args.output, [run_path])
+    record = store.load(str(run_path))
     if args.format == "json":
         text = to_json(record.to_dict() if args.full else run_summary(record))
     elif args.format == "markdown":
