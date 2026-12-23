@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from osel.errors import InvalidInputError
@@ -20,14 +20,16 @@ def json_lines(text: str) -> Iterator[tuple[int, str]]:
         yield lineno, line.removesuffix("\r")
 
 
-def loads(text: str) -> Any:
+def loads(
+    text: str, *, object_pairs_hook: Callable[[list[tuple[str, Any]]], Any] | None = None
+) -> Any:
     """``json.loads`` that raises only ``json.JSONDecodeError``-like ``ValueError``.
 
     Huge integers (over the int-string conversion limit) raise a plain ``ValueError`` and very deep
     nesting raises ``RecursionError``; both are turned into ``ValueError`` with a short message.
     """
     try:
-        return json.loads(text)
+        return json.loads(text, object_pairs_hook=object_pairs_hook)
     except json.JSONDecodeError:
         raise
     except RecursionError:
