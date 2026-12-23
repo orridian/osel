@@ -6,6 +6,8 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- **GitHub Action:** the job summary now has a results table with the paired interval and an exact McNemar p-value.
+  `comment: true` keeps the same table in one pull request comment.
 - `osel run list` now prints each run's ID, creation date and name (oldest first, existing order); a run file that cannot be read is listed with its ID and `(unreadable)` instead of crashing the listing (#25).
 
 ### Fixed

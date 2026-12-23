@@ -28,6 +28,12 @@ inputs:
   osel-version:
     description: "pip requirement for osel (e.g. 'osel==0.1.0a7')"
     default: "osel"
+  comment:
+    description: "Keep one comment with the results table on the pull request (true/false). The job needs 'pull-requests: write'."
+    default: "false"
+  github-token:
+    description: "Token for the comment. The job's own token is enough."
+    default: ${{ github.token }}
 outputs:
   exit-code:
     description: "osel check exit code (0 ok, 1 regression, 2 invalid input, 3 internal error)"
@@ -55,6 +61,10 @@ runs:
         OSEL_REQUIRE_CI: ${{ inputs.require-ci }}
         OSEL_MISSING_BASELINE: ${{ inputs.missing-baseline }}
         OSEL_MODE: ${{ inputs.mode }}
+        OSEL_CONFIG: ${{ inputs.config }}
+        OSEL_COMMENT: ${{ inputs.comment }}
+        OSEL_TOKEN: ${{ inputs.github-token }}
+        OSEL_ACTION: ${{ github.action_path }}
       run: |
         args=(--baseline "$OSEL_BASELINE" --current "$RUNNER_TEMP/osel-current.json"
               --tolerance "$OSEL_TOLERANCE" --max-new-errors "$OSEL_MAX_NEW_ERRORS"
@@ -67,7 +77,16 @@ runs:
         code=${PIPESTATUS[0]}
         set -e
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-        { echo '### osel regression check'; echo '```'; cat "$RUNNER_TEMP/osel-check.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        osel check "${args[@]}" --json > "$RUNNER_TEMP/osel-check.json" 2>/dev/null || true
+        osel compare "$OSEL_BASELINE" "$RUNNER_TEMP/osel-current.json" --paired-method auto --json > "$RUNNER_TEMP/osel-exact.json" 2>/dev/null || true
+        # The table is extra: a problem here never changes the result of the check.
+        if python "$OSEL_ACTION/summary.py" table "$RUNNER_TEMP/osel-check.json" "$RUNNER_TEMP/osel-exact.json" "$code" "$OSEL_CONFIG" > "$RUNNER_TEMP/osel-summary.md"; then
+          cat "$RUNNER_TEMP/osel-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OSEL_COMMENT" = "true" ]; then
+            GITHUB_TOKEN="$OSEL_TOKEN" python "$OSEL_ACTION/summary.py" comment "$RUNNER_TEMP/osel-summary.md" || true
+          fi
+        fi
+        { echo '<details><summary>Full output</summary>'; echo; echo '```'; cat "$RUNNER_TEMP/osel-check.txt"; echo '```'; echo '</details>'; } >> "$GITHUB_STEP_SUMMARY"
         if [ "$code" -eq 1 ] && [ "$OSEL_MODE" = "warn" ]; then
           echo "::warning::osel detected a regression (mode=warn, not failing)"
           exit 0

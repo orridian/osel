@@ -48,6 +48,8 @@ jobs:
           baseline: /tmp/baseline.json
           osel-version: "."
       - run: test "${{ steps.should_fail.outcome }}" = "failure"
+      - name: The results table was written
+        run: grep -q "McNemar p" "$RUNNER_TEMP/osel-summary.md"
 
       - name: Missing baseline with warn passes
         uses: ./integrations/github-action
