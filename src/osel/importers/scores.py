@@ -6,7 +6,8 @@ Reads CSV, TSV and JSON Lines. The format comes from the file name (``.csv``, ``
 Pairing key. Each row becomes one example whose ID is the text of its id column. Rows are never paired by
 position: a file without the id column is refused. The dataset identity is built from the set of IDs
 only, because that is all such a file says about its questions: files with different IDs are
-incompatible, but osel cannot see that the same ID stands for a different question. Examples are stored
+incompatible, but osel cannot see that the same ID stands for a different question. IDs that are only row
+numbers (0, 1, 2, ... or 1, 2, 3, ... in file order) get a warning. Examples are stored
 in ID order, so the row order of the file has no effect on any number.
 
 osel does not grade anything. A number is taken as it is; ``true``/``false`` and ``pass``/``fail`` become
@@ -20,6 +21,7 @@ import csv
 import io
 import math
 import re
+import threading
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
@@ -37,6 +39,8 @@ _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?
 _NON_FINITE = re.compile(r"[+-]?(?:nan|inf|infinity)", re.IGNORECASE)
 # The variance squares each score; beyond this size that overflows a float.
 MAX_ABS_SCORE = 1e100
+# csv.field_size_limit is one setting for the whole process, so only one thread may change it at a time.
+_FIELD_LIMIT_LOCK = threading.Lock()
 _JSON_SUFFIXES = (".jsonl", ".ndjson", ".json")
 _TSV_SUFFIXES = (".tsv", ".tab")
 
@@ -118,6 +122,21 @@ def _read_text(path: Path, encoding: str) -> str:
     return text.removeprefix("\ufeff")
 
 
+def wrong_separator(header: list[str], delimiter: str) -> str | None:
+    """The separator a one-column header seems to use instead of ``delimiter``."""
+    if len(header) != 1:
+        return None
+    return next((c for c in (";", "\t", ",") if c != delimiter and c in header[0]), None)
+
+
+def separator_advice(separator: str) -> str:
+    label = "a tab" if separator == "\t" else repr(separator)
+    return (
+        f"the columns seem to be separated by {label}; save the file with commas as .csv (and decimals "
+        "with a point, such as 0.85), or with tabs as .tsv"
+    )
+
+
 _Rows = list[tuple[int, dict[str, Any]]]
 
 
@@ -125,37 +144,33 @@ def _read_table(path: Path, text: str, delimiter: str) -> tuple[list[str], _Rows
     """Header, ``(line number, row)`` pairs and the header names that occur more than once."""
     header: list[str] = []
     rows: _Rows = []
-    # The default limit (131,072 characters) is smaller than a long model answer. It is a
-    # process-wide setting, so it is put back afterwards.
-    old_limit = csv.field_size_limit(min(max(len(text), 131_072), 2**31 - 1))
-    try:
-        # strict: an unclosed quote is an error instead of silently swallowing the rows after it.
-        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
-        line = 1
-        for fields in reader:
-            start, line = line, reader.line_num + 1
-            if not fields or (len(fields) == 1 and not fields[0].strip()):
-                continue
-            if not header:
-                header = [name.strip() for name in fields]
-                continue
-            if len(fields) != len(header):
-                raise InvalidInputError(
-                    f"{path}: line {start} has {len(fields)} field{'s' * (len(fields) != 1)} but the header "
-                    f"has {len(header)}; put quotes around a value that contains the separator"
-                )
-            rows.append((start, dict(zip(header, fields, strict=True))))
-    except csv.Error as exc:
-        raise InvalidInputError(f"{path}: line {line} is not valid CSV ({exc})") from None
-    finally:
-        csv.field_size_limit(old_limit)
-    if len(header) == 1:
-        for other, label in ((";", "';'"), ("\t", "a tab"), (",", "','")):
-            if other != delimiter and other in header[0]:
-                raise InvalidInputError(
-                    f"{path}: the columns seem to be separated by {label}; save the file with commas "
-                    "as .csv, or with tabs as .tsv"
-                )
+    # The default limit (131,072 characters) is smaller than a long model answer.
+    with _FIELD_LIMIT_LOCK:
+        old_limit = csv.field_size_limit(min(max(len(text), 131_072), 2**31 - 1))
+        try:
+            # strict: an unclosed quote is an error instead of silently swallowing the rows after it.
+            reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+            line = 1
+            for fields in reader:
+                start, line = line, reader.line_num + 1
+                if not fields or (len(fields) == 1 and not fields[0].strip()):
+                    continue
+                if not header:
+                    header = [name.strip() for name in fields]
+                    separator = wrong_separator(header, delimiter)
+                    if separator is not None:
+                        raise InvalidInputError(f"{path}: {separator_advice(separator)}")
+                    continue
+                if len(fields) != len(header):
+                    raise InvalidInputError(
+                        f"{path}: line {start} has {len(fields)} field{'s' * (len(fields) != 1)} "
+                        f"but the header has {len(header)}; put quotes around a value that contains the separator"
+                    )
+                rows.append((start, dict(zip(header, fields, strict=True))))
+        except csv.Error as exc:
+            raise InvalidInputError(f"{path}: line {line} is not valid CSV ({exc})") from None
+        finally:
+            csv.field_size_limit(old_limit)
     return header, rows, _repeated(header)
 
 
@@ -358,6 +373,13 @@ def import_scores(
         for c in wanted
     ]
     record.dataset["path"] = source
+    ids = list(lines)
+    if len(ids) > 1 and any(ids == [str(i) for i in range(k, k + len(ids))] for k in (0, 1)):
+        record.warnings.insert(
+            0,
+            "the ids are just row numbers, so a comparison is only valid if both files list the same "
+            "questions in the same order",
+        )
     return record
 
 

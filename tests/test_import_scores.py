@@ -6,7 +6,7 @@ import csv
 import json
 import math
 import shlex
-import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -14,6 +14,8 @@ import pytest
 import osel
 from osel.cli import main
 from osel.errors import IncompatibleRunsError, InvalidInputError
+from osel.importers import _detect
+from osel.importers import scores as scores_module
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -215,6 +217,8 @@ def test_a_column_without_any_score(tmp_path: Path, capsys):
         ("s.csv", 'id,score\nq1,"1\nq2,0\n', "CSV"),
         ("s.csv", "id;score\nq1;1\n", "';'"),
         ("s.csv", "id\tscore\nq1\t1\n", "tab"),
+        ("s.csv", "id;score\nq1;0,85\n", "';'"),
+        ("s.csv", "id,score\nq1,0,85\n", "3 fields"),
         ("s.csv", b"id,score\nq\xff,1\n", "utf-8"),
         ("s.csv", "id,score\nq1,1\n".encode("utf-16"), "utf-8"),
         ("s.csv", b"\x00\x01PAR1\x00", ""),
@@ -329,6 +333,67 @@ def test_graded_result_matches_a_hand_calculation(tmp_path: Path):
     assert mc.paired_method == "bootstrap"
 
 
+# --- ids that are only row numbers ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("ids", [["0", "1", "2"], ["1", "2", "3"], [str(i) for i in range(1, 101)]])
+def test_row_number_ids_get_one_note(tmp_path: Path, capsys, ids: list[str]):
+    p = _file(tmp_path, "id,score\n" + "".join(f"{i},1\n" for i in ids))
+    assert main(["--store", str(tmp_path / "store"), "import", "scores", str(p)]) == 0
+    assert capsys.readouterr().out.count("just row numbers") == 1
+    (note,) = [w for w in osel.import_scores(p).warnings if "just row numbers" in w]
+    assert "same questions in the same order" in note
+    jsonl = _file(tmp_path, "".join(f'{{"id": {i}, "score": 1}}\n' for i in ids), "s.jsonl")
+    assert note in osel.import_scores(jsonl).warnings
+
+
+@pytest.mark.parametrize(
+    "ids", [["2", "1", "3"], ["1", "2", "4"], ["2", "3", "4"], ["q1", "q2"], ["01", "02"], ["1"], ["0"]]
+)
+def test_other_ids_get_no_row_number_note(tmp_path: Path, ids: list[str]):
+    rec = osel.import_scores(_file(tmp_path, "id,score\n" + "".join(f"{i},1\n" for i in ids)))
+    assert not any("row numbers" in w for w in rec.warnings)
+
+
+# --- threads ---------------------------------------------------------------------------------------
+
+
+def test_only_one_thread_at_a_time_changes_the_field_limit(tmp_path: Path, monkeypatch):
+    paths = [_file(tmp_path, f'id,note,score\na,"{"x" * 200_000}",1\n', f"{i}.csv") for i in range(2)]
+    limit = csv.field_size_limit()
+    first_in, second_in, release = threading.Event(), threading.Event(), threading.Event()
+    real_reader = csv.reader
+
+    def reader(*args, **kwargs):
+        if first_in.is_set():
+            second_in.set()
+        else:
+            first_in.set()
+            assert release.wait(30)
+        return real_reader(*args, **kwargs)
+
+    monkeypatch.setattr(scores_module.csv, "reader", reader)
+    results: list[object] = []
+
+    def work(path: Path) -> None:
+        try:
+            results.append(_scores(osel.import_scores(path)))
+        except Exception as exc:  # noqa: BLE001 - shown by the assertion below
+            results.append(exc)
+
+    threads = [threading.Thread(target=work, args=(p,)) for p in paths]
+    threads[0].start()
+    assert first_in.wait(30)
+    threads[1].start()
+    overlapped = second_in.wait(0.5)
+    release.set()
+    for t in threads:
+        t.join(30)
+    assert not overlapped
+    assert results == [{"a": 1.0}, {"a": 1.0}]
+    assert csv.field_size_limit() == limit
+
+
 # --- hints when a raw file is given to compare or check -------------------------------------------
 
 LIGHTEVAL = "lighteval/details_toy_mc_2026-12-21T10-00-00.000000.jsonl"
@@ -355,9 +420,8 @@ def test_raw_tool_files_get_the_import_command(tmp_path, capsys, command, fixtur
 
 
 def _commands(err: str) -> list[list[str]]:
+    # POSIX rules on every platform: on Windows the command may be pasted into Git Bash.
     lines = [line.partition("osel import ")[2] for line in err.splitlines() if "osel import " in line]
-    if sys.platform == "win32":
-        return [["import", *(w.strip('"') for w in shlex.split(line, posix=False))] for line in lines]
     return [["import", *shlex.split(line)] for line in lines]
 
 
@@ -389,6 +453,56 @@ def test_scores_hint_names_the_columns_when_they_are_not_the_defaults(tmp_path, 
     assert "--id COLUMN --score COLUMN" in err and "'question', 'correct'" in err
 
 
+@pytest.mark.parametrize(
+    ("name", "separator", "label"), [("s.csv", ";", "';'"), ("s.txt", ";", "';'"), ("s.csv", "\t", "a tab")]
+)
+def test_hint_names_a_wrong_separator(tmp_path, capsys, name, separator, label):
+    p = str(_file(tmp_path, f"id{separator}score\nq1{separator}0,85\n", name))
+    assert main(["compare", p, p]) == 2
+    err = capsys.readouterr().err
+    assert f"separated by {label}" in err and "osel import scores" in err
+    assert "COLUMN" not in err and "id;score" not in err
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "source"),
+    [("s.csv", "id,score\nq1,1\n", "scores"), ("r.json", '{"results": {"results": []}}', "promptfoo")],
+)
+def test_hint_for_utf16_says_to_save_as_utf8(tmp_path, capsys, name, text, source):
+    p = str(_file(tmp_path, text.encode("utf-16"), name))
+    assert main(["compare", p, p]) == 2
+    err = capsys.readouterr().err
+    assert "UTF-16" in err and "save it as UTF-8" in err and f"osel import {source}" in err
+    assert "COLUMN" not in err
+
+
+@pytest.mark.parametrize("path", [r"C:\runs\old.csv", r"runs\new scores.csv", "runs/old.csv", "a&b;(c).csv"])
+@pytest.mark.parametrize("windows", [True, False])
+def test_quoted_paths_survive_a_posix_shell(path, windows):
+    assert shlex.split(_detect._quote(path, windows=windows)) == [path]
+
+
+def test_plain_paths_are_not_quoted():
+    assert _detect._quote("runs/old.csv", windows=True) == "runs/old.csv"
+
+
+@pytest.mark.parametrize("name", ["$(calc).csv", "a`b`.csv", "%PATH%.csv"])
+def test_names_a_shell_could_expand_get_advice_not_a_command(tmp_path, capsys, name):
+    p = str(_file(tmp_path, "id,score\nq1,1\n", name))
+    assert main(["compare", p, p]) == 2
+    err = capsys.readouterr().err
+    assert "Rename" in err and "osel import scores" in err and " -o " not in err
+
+
+def test_names_starting_with_a_dash_work_as_printed(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _file(tmp_path, "id,score\nq1,1\n", "-old.csv")
+    assert main(["compare", "--", "-old.csv", "-old.csv"]) == 2
+    (command,) = _commands(capsys.readouterr().err)
+    assert command[2] == "./-old.csv"
+    assert main(command) == 0
+
+
 def test_parquet_is_recognised_by_its_magic_bytes(tmp_path, capsys):
     p = str(_file(tmp_path, b"PAR1\xff\xfe\x00PAR1", "details.parquet"))
     assert main(["compare", p, p]) == 2
@@ -406,7 +520,7 @@ def test_parquet_is_recognised_by_its_magic_bytes(tmp_path, capsys):
         ("x.json", ""),
         ("notes.txt", "hello, world\n"),
         ("data.jsonl", '{"id": "a", "input": "x"}\n{"id": "b", "input": "y"}\n'),
-        ("bin.csv", b"\xff\xfe\x00\x01"),
+        ("bin.csv", b"\x80\x81\x00\x01"),
     ],
 )
 def test_unrecognised_files_keep_the_original_error(tmp_path, capsys, name, text):
@@ -417,11 +531,9 @@ def test_unrecognised_files_keep_the_original_error(tmp_path, capsys, name, text
 
 
 def test_a_good_run_is_not_inspected(tmp_path, monkeypatch, capsys):
-    import osel.importers._detect as detect
-
     def fail(*_: object) -> None:
         raise AssertionError("a valid run must not be sniffed")
 
-    monkeypatch.setattr(detect, "import_hint", fail)
+    monkeypatch.setattr(_detect, "import_hint", fail)
     path = str(osel.save_run(_run(tmp_path, {"a": 1, "b": 0}), tmp_path / "r.json"))
     assert main(["compare", path, path]) == 0

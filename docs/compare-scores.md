@@ -98,12 +98,15 @@ The same commands work. osel then uses a bootstrap interval, and there are no fl
 | `runs are not comparable` and `dataset changed` | The two files do not contain the same ids. Score both versions on the same questions |
 | `id 'q001' appears more than once` | You have several rows per question, for example repeated runs. Average them first, or keep one run |
 | `column 'score' mixes 'true' (line 2) with '0' (line 3)` | Use one style in the whole column |
-| `not a number` | Write a plain number such as `0.85` (not `85%` or `0,85`), or leave the cell empty if it was not scored |
+| `not a number` | Write a plain number such as `0.85` (not `85%`), or leave the cell empty if it was not scored |
+| `line 2 has 3 fields but the header has 2` | A value contains a comma. Write decimals with a point (`0.85`, not `0,85`) and put quotes around text that contains commas |
+| `the columns seem to be separated by ';'` | Your spreadsheet saved the file with semicolons. Save it with commas, and decimals with a point |
+| `the ids are just row numbers` (a warning) | The comparison is only valid if both files list the same questions in the same order. Use a real question id if you can |
 | `failed examples 0 -> 1` in the comparison | The new file has one more unscored question. The means cover scored questions only |
 | `is not an osel run; it looks like a file of scores` | You gave the file straight to `osel compare`. Run the import command it prints |
 
-osel sees only the ids. If `q001` is a different question in the two files, osel cannot know. Do not use
-a row number as the id unless both files list the same questions in the same order.
+osel sees only the ids. If `q001` is a different question in the two files, osel cannot know. The import
+warns when the ids are just row numbers; `osel compare` does not repeat that warning.
 
 ## Next steps
 
