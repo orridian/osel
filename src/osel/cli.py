@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from osel import __version__
+from osel._outputs import refuse_input_overwrite
 from osel.compare import compare_runs, find_regressions
 from osel.config import load_config
 from osel.dataset import validate_dataset
@@ -29,7 +30,7 @@ from osel.errors import (
     InvalidInputError,
     OselError,
 )
-from osel.record import RunStore, save_run
+from osel.record import RunRecord, RunStore, load_run, save_run
 from osel.report import (
     render_check,
     render_comparison,
@@ -41,6 +42,8 @@ from osel.report import (
 )
 from osel.runner import run_evaluation
 
+DEFAULT_STORE = ".osel/runs"
+
 
 def _out(text: str) -> None:
     print(text)
@@ -48,6 +51,12 @@ def _out(text: str) -> None:
 
 def _err(text: str) -> None:
     print(text, file=sys.stderr)
+
+
+def _check_run_output(output: str | None, inputs: Sequence[str | Path | None]) -> None:
+    """Refuse ``--output`` for a run record if saving it would replace an input. Call before any work."""
+    if output:
+        refuse_input_overwrite(output, inputs)
 
 
 # --- commands -------------------------------------------------------------------------------
@@ -80,6 +89,7 @@ def cmd_dataset_validate(args: argparse.Namespace) -> int:
 
 def cmd_eval_run(args: argparse.Namespace) -> int:
     config = load_config(args.config)
+    _check_run_output(args.output, [args.config, config.dataset, config.predictions])
     if args.name:
         config.name = args.name
     record = run_evaluation(config)
@@ -101,6 +111,7 @@ def cmd_eval_run(args: argparse.Namespace) -> int:
 def cmd_import_lm_eval(args: argparse.Namespace) -> int:
     from osel.importers import import_lm_eval
 
+    _check_run_output(args.output, [args.samples])
     record = import_lm_eval(
         args.samples,
         metrics=args.metric,
@@ -124,6 +135,7 @@ def cmd_import_lm_eval(args: argparse.Namespace) -> int:
 def cmd_import_promptfoo(args: argparse.Namespace) -> int:
     from osel.importers import import_promptfoo
 
+    _check_run_output(args.output, [args.results])
     record = import_promptfoo(
         args.results,
         prompt=args.prompt,
@@ -147,6 +159,7 @@ def cmd_import_promptfoo(args: argparse.Namespace) -> int:
 def cmd_import_deepeval(args: argparse.Namespace) -> int:
     from osel.importers import import_deepeval
 
+    _check_run_output(args.output, [args.results])
     record = import_deepeval(
         args.results,
         name=args.name,
@@ -169,6 +182,7 @@ def cmd_import_deepeval(args: argparse.Namespace) -> int:
 def cmd_import_lighteval(args: argparse.Namespace) -> int:
     from osel.importers import import_lighteval
 
+    _check_run_output(args.output, [args.details])
     record = import_lighteval(
         args.details,
         metrics=args.metric,
@@ -188,9 +202,107 @@ def cmd_import_lighteval(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _parse_where(items: Sequence[str]) -> dict[str, str]:
+    where: dict[str, str] = {}
+    for item in items:
+        column, sep, value = item.partition("=")
+        if not sep or not column:
+            raise InvalidInputError(f"--where expects COLUMN=VALUE, got {item!r}")
+        if where.setdefault(column, value) != value:
+            raise InvalidInputError(f"--where gives two values for {column!r}; no row can match both")
+    return where
+
+
+def _scores_command(args: argparse.Namespace, rows: str) -> str:
+    """The command the user typed, with ``--rows`` added, or why it cannot be printed safely."""
+    from osel.importers import _detect
+
+    options: list[tuple[str, str]] = [("--rows", rows)]
+    options += [("--id", v) for v in args.id or ()]
+    options += [("--score", v) for v in args.score or ()]
+    options += [("--lower-is-better", v) for v in args.lower_is_better or ()]
+    options += [("--where", v) for v in args.where]
+    options += [("--name", args.name)] if args.name else []
+    options += [("-o", _detect.path_argument(args.output))] if args.output else []
+    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else [])]
+    words += ["import", "scores", _detect.path_argument(args.file)]
+    for flag, value in options:
+        words += _detect.option(flag, value)
+    if not _detect.safe_key(rows):
+        return _detect.KEY_ADVICE
+    return _detect.command(words + (["--json"] if args.json else [])) or _detect.NAME_ADVICE
+
+
+def _next_commands(args: argparse.Namespace, run_id: str) -> tuple[str, str] | None:
+    """``osel compare`` with the run just imported as the new run, and as the old one.
+
+    The order decides what counts as better, and only the user knows which run this is. None if the
+    store path is not safe to print.
+    """
+    from osel.importers import _detect
+
+    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else []), "compare"]
+    refs = [_detect.path_argument(args.output)] if args.output else []
+    for ref in [*refs, run_id]:
+        as_new = _detect.command([*words, "OLD.json", ref, "--paired-method", "auto"])
+        as_old = _detect.command([*words, ref, "NEW.json", "--paired-method", "auto"])
+        if as_new is not None and as_old is not None:
+            return as_new, as_old
+    return None
+
+
+def cmd_import_scores(args: argparse.Namespace) -> int:
+    from osel.importers import import_scores
+    from osel.importers.scores import RowsNeededError, render_summary, summary
+
+    if args.output and Path(args.output).exists() and Path(args.file).exists():
+        if Path(args.output).samefile(args.file):
+            raise InvalidInputError(f"--output {args.output} is the scores file itself; choose another name")
+    try:
+        record = import_scores(
+            args.file,
+            id_columns=args.id or "id",
+            score_columns=args.score or "score",
+            lower_is_better=args.lower_is_better or (),
+            rows=args.rows,
+            where=_parse_where(args.where),
+            name=args.name,
+        )
+    except RowsNeededError as exc:
+        more = f"\n  {_scores_command(args, exc.paths[0])}" if len(exc.paths) == 1 else ""
+        raise InvalidInputError(exc.message + more) from None
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json({**run_summary(record), "import": summary(record)}))
+    else:
+        _out(render_summary(record) + "\n")
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+        lines = _next_commands(args, record.run_id)
+        if lines is not None:
+            _out("\nNext, compare it with your other run. The old run goes first:")
+            _out(f"  if this is the new run:  {lines[0]}")
+            _out(f"  if this is the old run:  {lines[1]}")
+    return EXIT_OK
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
+    from osel.importers import scores
+
     record = RunStore(args.store).load(args.run)
-    _out(to_json(run_summary(record)) if args.json else render_run(record))
+    imported = record.config.get("importer") == "scores"
+    if args.json:
+        summary = run_summary(record)
+        _out(to_json({**summary, "import": scores.summary(record)} if imported else summary))
+        return EXIT_OK
+    _out(render_run(record))
+    rows_kept = scores.render_filter(record) if imported else None
+    if rows_kept is not None:
+        _out(f"\n  {rows_kept}")
     return EXIT_OK
 
 
@@ -217,10 +329,35 @@ def cmd_run_list(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _load_pair(store: RunStore, baseline: str, current: str) -> tuple[RunRecord, RunRecord]:
+    """Load two runs; for another tool's results file, say how to import it (both files at once)."""
+    from osel.importers import _detect
+
+    runs: list[RunRecord] = []
+    hints: list[str] = []
+    for ref in (baseline, current):
+        path: Path | None = None
+        try:
+            path = store.resolve(ref)
+            runs.append(load_run(path))
+            continue
+        except InvalidInputError as exc:
+            # A copy without the traceback, which would keep the parsed file in memory.
+            problem = InvalidInputError(exc.message, exc.details)
+        hint = _detect.import_hint(path) if path is not None else None
+        if hint is not None:
+            hints.append(hint)
+        elif not hints:
+            raise problem
+    if hints:
+        raise InvalidInputError("\n".join(dict.fromkeys(hints)))
+    return runs[0], runs[1]
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
-    store = RunStore(args.store)
+    baseline, current = _load_pair(RunStore(args.store), args.baseline, args.current)
     cmp = compare_runs(
-        store.load(args.baseline), store.load(args.current),
+        baseline, current,
         allow_incompatible=args.allow_incompatible,
         paired_method=args.paired_method,
     )
@@ -240,7 +377,11 @@ def cmd_compare_repeated(args: argparse.Namespace) -> int:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    record = RunStore(args.store).load(args.run)
+    store = RunStore(args.store)
+    run_path = store.resolve(args.run)
+    if args.output:
+        refuse_input_overwrite(args.output, [run_path])
+    record = store.load(str(run_path))
     if args.format == "json":
         text = to_json(record.to_dict() if args.full else run_summary(record))
     elif args.format == "markdown":
@@ -284,8 +425,7 @@ def cmd_check(args: argparse.Namespace) -> int:
             f"baseline not found: {args.baseline}. Create one with `osel eval run "
             "CONFIG --output baseline.json`, or pass --missing-baseline warn."
         ) from exc
-    baseline = store.load(str(baseline_path))
-    current = store.load(args.current)
+    baseline, current = _load_pair(store, str(baseline_path), args.current)
     cmp = compare_runs(baseline, current, paired_method=args.paired_method)
     regressions = find_regressions(
         cmp,
@@ -461,7 +601,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--version", action="version", version=f"osel {__version__}")
     p.add_argument(
-        "--store", default=".osel/runs", help="run store directory (default: .osel/runs)"
+        "--store", default=DEFAULT_STORE, help="run store directory (default: .osel/runs)"
     )
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
@@ -557,6 +697,40 @@ def build_parser() -> argparse.ArgumentParser:
     lv.add_argument("-o", "--output", help="also write the run record to this path")
     lv.add_argument("--json", action="store_true", help="print a JSON summary")
     lv.set_defaults(func=cmd_import_lighteval)
+
+    sc = im.add_parser(
+        "scores",
+        help="import your own scores: a CSV, TSV, JSON Lines or JSON file with one row per question",
+    )
+    sc.add_argument(
+        "file", help="CSV, TSV, JSON Lines or JSON file (or .gz of one) with an id and a score on each row"
+    )
+    sc.add_argument(
+        "--id", action="append", metavar="COL",
+        help="column that identifies the question (default: id); repeat if it takes several columns; "
+        "rows are never paired by row order",
+    )
+    sc.add_argument(
+        "--score", action="append", metavar="COL",
+        help="column with the score (default: score); repeat for several metrics; in JSON a column may be "
+        "a dotted path such as metrics.recall",
+    )
+    sc.add_argument(
+        "--rows", metavar="KEY",
+        help="for a JSON object: key or dotted path of the array that holds the rows",
+    )
+    sc.add_argument(
+        "--where", action="append", default=[], metavar="COL=VALUE",
+        help="keep only rows where COL is exactly VALUE (repeatable; all must match)",
+    )
+    sc.add_argument(
+        "--lower-is-better", action="append", metavar="COL",
+        help="imported score column where lower is better, such as an error or a cost (repeatable)",
+    )
+    sc.add_argument("--name", help="run name (default: the file name)")
+    sc.add_argument("-o", "--output", help="also write the run record to this path")
+    sc.add_argument("--json", action="store_true", help="print a JSON summary")
+    sc.set_defaults(func=cmd_import_scores)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"

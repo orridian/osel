@@ -10,10 +10,8 @@ The judge's verdicts then decide which model wins. Before trusting them, check o
 often the judge agrees with careful human labels, and how uncertain that check is.
 `osel agreement` does this.
 
-!!! note "Not in the PyPI release yet"
-    `osel agreement` is newer than `0.1.0a6`. Until the next release, install from source:
-    `pip install "git+https://github.com/orridian/osel.git"`. With `0.1.0a6` you get
-    `invalid choice: 'agreement'`.
+!!! note "Needs osel 0.1.0a7 or later"
+    Older versions say `invalid choice: 'agreement'`. Update with `pip install --upgrade --pre osel`.
 
 ```console
 $ osel agreement human.jsonl judge.jsonl --reference a --positive pass
