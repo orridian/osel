@@ -100,8 +100,9 @@ def family_note(families: list[list[str]], tied: set[str]) -> list[str]:
         f"({len(tied) / sum(map(len, families)):.0%}) when every benchmark counts. #1 is tied on "
         f"at least one benchmark in {sum(s > 0 for s in shares)} of {n} families, and on every "
         f"benchmark in {sum(s == 1 for s in shares)} of {n}. Families can still share models "
-        "(29 models appear in all 10 `_hf` benchmarks), and the two CRUXEval sets have only 2 "
-        "models each, so the families are not fully independent either.",
+        "(29 models appear in all 10 `_hf` benchmarks), and the two CRUXEval sets test the same "
+        "800 functions under different ids, so the families are not fully independent either. "
+        "Merging those two gives 9.25 of 18 (51%).",
         "",
     ]
 

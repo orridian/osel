@@ -66,7 +66,7 @@ Other findings:
 
 **Sensitivity check.** Each family counts once, scored by the share of its benchmarks where #1 is tied. #1 is then tied on 9.25 of 19 (49%), against 14 of 27 (52%). At least one benchmark is tied in 10 of 19 families, and every benchmark is tied in 8 of 19. The rule was fixed before this figure was computed, but after the results for each benchmark were public.
 
-The rule looks only at question ids. SWE-bench Multimodal shares no ids with the other SWE-bench sets, and the two CRUXEval sets use different ids, so they stay separate. The two CRUXEval sets have only 2 models each. Families can also share models: 29 models appear in all 10 `_hf` benchmarks. The 84% of adjacent pairs has the same overlap and was not recomputed per family.
+The rule looks only at question ids. SWE-bench Multimodal shares no ids with the other SWE-bench sets, so it stays separate. The two CRUXEval sets use different ids for the same 800 functions, so this rule keeps them separate; merging them gives 9.25 of 18 (51%). Families can also share models: 29 models appear in all 10 `_hf` benchmarks. The 84% of adjacent pairs has the same overlap and was not recomputed per family.
 
 ## Reproduce
 

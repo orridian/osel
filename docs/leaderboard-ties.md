@@ -16,7 +16,7 @@ These are not 27 independent results, because some benchmarks share questions. G
 - mbpp, mbpp+: #1 is tied on 1 of 2
 - swebench-bash-only, swebench-lite, swebench-test, swebench-verified: #1 is tied on 3 of 4
 
-As a check, count each family once, scored by the share of its benchmarks where #1 is tied. That gives 9.25 of 19 (49%), against 14 of 27 (52%) when every benchmark counts. #1 is tied on at least one benchmark in 10 of 19 families, and on every benchmark in 8 of 19. Families can still share models (29 models appear in all 10 `_hf` benchmarks), and the two CRUXEval sets have only 2 models each, so the families are not fully independent either.
+As a check, count each family once, scored by the share of its benchmarks where #1 is tied. That gives 9.25 of 19 (49%), against 14 of 27 (52%) when every benchmark counts. #1 is tied on at least one benchmark in 10 of 19 families, and on every benchmark in 8 of 19. Families can still share models (29 models appear in all 10 `_hf` benchmarks), and the two CRUXEval sets test the same 800 functions under different ids, so the families are not fully independent either. Merging those two gives 9.25 of 18 (51%).
 
 Tied does not mean equally good. It means this data cannot tell which is better. Each model is tested separately against #1 without a multiple-comparison correction, so the tied groups are, if anything, slightly too small.
 
