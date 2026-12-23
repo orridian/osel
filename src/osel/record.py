@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from osel import _jsonio
 from osel.errors import InvalidInputError
 
 RUN_SCHEMA_VERSION = "1"
@@ -171,8 +172,8 @@ def load_run(path: str | Path) -> RunRecord:
     if not p.is_file():
         raise InvalidInputError(f"run file not found: {p}")
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+        data = _jsonio.loads(p.read_text(encoding="utf-8"))
+    except ValueError as exc:
         raise InvalidInputError(f"run file {p} is not valid JSON: {exc}") from exc
     return RunRecord.from_dict(data)
 
