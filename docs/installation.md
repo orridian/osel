@@ -1,3 +1,8 @@
+---
+title: "Install osel with pip: versions, pre-releases and upgrades"
+description: "How to install osel from PyPI, pin a version, get the newest alpha and upgrade without breaking your baselines. Python 3.10 or newer."
+---
+
 # Installation and upgrading
 
 ## Requirements

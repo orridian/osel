@@ -1,3 +1,8 @@
+---
+title: "Quick start: compare two evaluation runs in a few commands"
+description: "Install osel, run the bundled example, compare two runs with a paired confidence interval and fail a build on a regression."
+---
+
 # Quick start
 
 !!! danger "Configs can run code — only run configs you trust"
@@ -74,6 +79,9 @@ echo $?    # 0
 ```
 
 ## Use your own data
+
+Already have a score per question from your own script? You can skip the dataset and config: see
+[Compare two files of scores](compare-scores.md). To let osel do the scoring:
 
 1. Write a JSONL dataset: `{"id": "...", "input": ..., "reference": ...}` per line ([schema](dataset-schema.md)).
 2. Produce predictions as `{"id": "...", "output": ...}` per line, **or** point `system:` at a Python function ([config](config.md)).

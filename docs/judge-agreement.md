@@ -1,9 +1,19 @@
+---
+title: "Is your LLM judge reliable? Check it against human labels"
+description: "Measure how well an LLM judge agrees with human labels: raw agreement, Cohen's kappa, sensitivity and specificity, each with a confidence interval."
+---
+
 # Is your LLM judge reliable?
 
 Many evals score answers with an LLM judge ("is this answer correct?", "rate helpfulness 1-5").
 The judge's verdicts then decide which model wins. Before trusting them, check on a sample how
 often the judge agrees with careful human labels, and how uncertain that check is.
 `osel agreement` does this.
+
+!!! note "Not in the PyPI release yet"
+    `osel agreement` is newer than `0.1.0a6`. Until the next release, install from source:
+    `pip install "git+https://github.com/orridian/osel.git"`. With `0.1.0a6` you get
+    `invalid choice: 'agreement'`.
 
 ```console
 $ osel agreement human.jsonl judge.jsonl --reference a --positive pass

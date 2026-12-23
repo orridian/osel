@@ -24,6 +24,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from osel import _jsonio
 from osel.errors import InvalidInputError, MetricError
 from osel.record import RunRecord
 from osel.schema import Example
@@ -51,7 +52,7 @@ class PrecomputedScore:
 
 
 def _sha(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(_jsonio.utf8(text, "lm-eval sample")).hexdigest()
 
 
 def _doc_hash(doc: Any) -> str:
@@ -81,13 +82,14 @@ def _read_samples(path: Path, encoding: str) -> list[dict[str, Any]]:
     except (OSError, UnicodeDecodeError) as exc:
         raise InvalidInputError(f"cannot read {path}: {exc}") from exc
     samples = []
-    for lineno, line in enumerate(text.splitlines(), start=1):
+    for lineno, line in _jsonio.json_lines(text):
         if not line.strip():
             continue
         try:
-            obj = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise InvalidInputError(f"{path}: line {lineno} is not valid JSON ({exc.msg})") from None
+            obj = _jsonio.loads(line)
+        except ValueError as exc:
+            msg = exc.msg if isinstance(exc, json.JSONDecodeError) else str(exc)
+            raise InvalidInputError(f"{path}: line {lineno} is not valid JSON ({msg})") from None
         if not isinstance(obj, dict) or "doc_id" not in obj:
             raise InvalidInputError(
                 f"{path}: line {lineno} is not an lm-eval sample (no 'doc_id'); "
