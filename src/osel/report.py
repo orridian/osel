@@ -5,6 +5,8 @@ Text output never relies on colour: every status is spelled out as a word.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from typing import Any
 
@@ -97,6 +99,35 @@ def render_run_markdown(record: RunRecord) -> str:
     if record.warnings:
         lines += ["", "## Warnings"] + [f"- {_md_cell(w)}" for w in record.warnings]
     return "\n".join(lines)
+
+
+def render_run_csv(record: RunRecord) -> str:
+    """CSV report of a run with one row per example (id, metric scores, error count)."""
+    metric_names: list[str] = list(record.metrics.keys())
+    seen = set(metric_names)
+    for name in record.aggregates:
+        if name not in seen:
+            metric_names.append(name)
+            seen.add(name)
+    for example in record.examples:
+        for name in example.get("scores") or {}:
+            if name not in seen:
+                metric_names.append(name)
+                seen.add(name)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["id", *metric_names, "errors"])
+    for example in record.examples:
+        scores = example.get("scores") or {}
+        errors = example.get("errors") or []
+        row = [
+            example.get("id", ""),
+            *["" if scores.get(name) is None else scores[name] for name in metric_names],
+            len(errors),
+        ]
+        writer.writerow(row)
+    return buf.getvalue().removesuffix("\n")
 
 
 def render_comparison(cmp: Comparison) -> str:

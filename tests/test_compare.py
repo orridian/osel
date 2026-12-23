@@ -146,3 +146,38 @@ def test_missing_metric_is_regression(make_eval) -> None:
     assert cmp.missing_in_current == ["token_f1"]
     regs = find_regressions(cmp)
     assert [r.metric for r in regs] == ["token_f1"]
+
+
+def test_same_run_warning(make_eval) -> None:
+    a = _run(make_eval, REFS, "a")
+    expected = f"baseline and current are the same run ({a.run_id}); nothing was compared"
+    same = compare_runs(a, a)
+    assert expected in same.warnings
+    assert expected in same.to_dict()["warnings"]
+    assert find_regressions(same) == []
+    other = _run(make_eval, REFS, "b")
+    assert other.run_id != a.run_id
+    assert not any("same run" in w for w in compare_runs(a, other).warnings)
+
+
+def test_same_run_warning_in_compare_and_check_output(
+    make_eval, tmp_path, monkeypatch, capsys
+) -> None:
+    def run_cli(argv: list[str]) -> tuple[int, str]:
+        code = main(argv)
+        return code, capsys.readouterr().out
+
+    a = _run(make_eval, REFS, "a")
+    path = save_run(a, tmp_path / "a.json")
+    monkeypatch.chdir(tmp_path)
+    expected = f"baseline and current are the same run ({a.run_id}); nothing was compared"
+
+    code, out = run_cli(["compare", str(path), str(path)])
+    assert code == 0 and expected in out
+    code, out = run_cli(["compare", str(path), str(path), "--json"])
+    assert code == 0 and expected in json.loads(out)["warnings"]
+
+    code, out = run_cli(["check", "--baseline", str(path), "--current", str(path)])
+    assert code == 0 and expected in out
+    code, out = run_cli(["check", "--baseline", str(path), "--current", str(path), "--json"])
+    assert code == 0 and expected in json.loads(out)["comparison"]["warnings"]
