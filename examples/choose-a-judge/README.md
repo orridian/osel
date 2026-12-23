@@ -11,6 +11,9 @@ by answer with [osel](https://github.com/orridian/osel).
 
 > **Needs osel 0.1.0a7 or newer, which is not released yet.** With 0.1.0a6 from PyPI, `osel agreement` stops with
 > `invalid choice: 'agreement'`. Until the release, `requirements.txt` installs osel from a fixed commit on GitHub.
+>
+> Use a new virtual environment, as below. If 0.1.0a6 is already installed, pip keeps it, because the unreleased code
+> still has the same version number. `python -m pip install --force-reinstall -r requirements.txt` replaces it.
 
 ## Set up
 
