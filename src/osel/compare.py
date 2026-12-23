@@ -347,10 +347,11 @@ def find_regressions(
       ``max_new_errors``. Means are computed over scored examples only, so without this
       rule a system that crashes on hard examples could *improve* its mean;
     - both runs scored examples, but none in common, so nothing could be compared;
-    - its mean over the examples scored in both runs degraded by more than the
-      allowed tolerance (``tolerance``, overridden per metric by ``per_metric``). With ``require_ci`` this rule also needs the paired CI to
-      exclude zero. With ``p_adjust="holm"`` it additionally needs a Holm-adjusted
-      McNemar p-value strictly below 1 minus the comparison confidence.
+    - its mean over the examples scored in both runs degraded by more than the allowed
+      tolerance (``tolerance``, overridden per metric by ``per_metric``). With ``require_ci``
+      this rule also needs the paired CI to exclude zero. With ``p_adjust="holm"`` it
+      additionally needs a Holm-adjusted McNemar p-value strictly below 1 minus the
+      comparison confidence.
     """
     if p_adjust not in ("none", "holm"):
         raise InvalidInputError(f"Unknown p_adjust: {p_adjust!r}")
