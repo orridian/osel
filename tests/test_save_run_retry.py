@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -37,7 +38,8 @@ def _locked(monkeypatch: pytest.MonkeyPatch, failures: int) -> list[float]:
         return real(self, target)
 
     monkeypatch.setattr(Path, "replace", replace)
-    monkeypatch.setattr(record.time, "sleep", waits.append)
+    # Swap the name in osel.record only: patching time.sleep itself also records other threads.
+    monkeypatch.setattr(record, "time", SimpleNamespace(sleep=waits.append))
     return waits
 
 

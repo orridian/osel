@@ -19,8 +19,7 @@ lighteval writes its details as Parquet, so reading them needs `pyarrow`:
 pip install "osel[lighteval]"
 ```
 
-Until the next osel release, install from source:
-`pip install "osel[lighteval] @ git+https://github.com/orridian/osel.git"`.
+This needs osel 0.1.0a7 or later.
 osel itself still depends only on PyYAML; the extra only adds `pyarrow`. Without it, osel can
 still read a JSON Lines export of the same rows (see [below](#without-pyarrow)).
 

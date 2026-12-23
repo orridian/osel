@@ -10,9 +10,8 @@ and one for the new version, and the averages differ. This page tells you whethe
 is larger than the noise. You do not need a dataset file, a config or a new grader.
 
 !!! note
-    `osel import scores` is newer than the PyPI release (0.1.0a6). Install it from source:
-    `pip install "git+https://github.com/orridian/osel.git"`. Or use
-    [the script below](#without-the-import-command), which works with the PyPI release.
+    `osel import scores` needs osel 0.1.0a7 or newer: `pip install --upgrade --pre osel`. With an older
+    version, use [the script below](#without-the-import-command).
 
 ## 1. Check your two files
 
