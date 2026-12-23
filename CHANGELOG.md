@@ -16,6 +16,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Docs
 - New page **Compare two files of scores**: a short script (`examples/compare-scores/`) that compares the scores your own script wrote, from CSV or JSONL, with no dataset or config. New page **Is my prompt better? 42 of 50 against 38**.
 - Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
+- **Evaluation config** lists every built-in metric, and **Metrics** has a `regex_match` example (#106).
 
 ### Fixed
 - On Windows, saving a run over an existing file no longer fails with an internal error (exit 3) when another program has the file open for a moment: osel waits up to about 2 seconds, then reports a clear error with exit code 2. The old file is kept. Two osel processes saving to the same path no longer share a temporary file, which could corrupt the result.
