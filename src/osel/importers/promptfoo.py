@@ -31,6 +31,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from osel import _jsonio
 from osel.errors import InvalidInputError, MetricError
 from osel.record import RunRecord
 from osel.schema import Example
@@ -66,7 +67,7 @@ def vars_hash(vars_: Any) -> str:
         vars_ if vars_ is not None else {},
         sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str,
     )
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(_jsonio.utf8(text, "promptfoo test vars")).hexdigest()
 
 
 def _read(path: Path, encoding: str) -> dict[str, Any]:
@@ -77,8 +78,10 @@ def _read(path: Path, encoding: str) -> dict[str, Any]:
     except (OSError, UnicodeDecodeError) as exc:
         raise InvalidInputError(f"cannot read {path}: {exc}") from exc
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
+        data = _jsonio.loads(text)
+    except ValueError as exc:
+        if not isinstance(exc, json.JSONDecodeError):
+            raise InvalidInputError(f"{path}: not valid JSON ({exc})") from None
         hint = (
             " (it looks like JSON Lines; write the file with `promptfoo eval -o results.json`)"
             if exc.msg == "Extra data" else ""
