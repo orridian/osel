@@ -7,6 +7,7 @@ import gzip
 import json
 import math
 import shlex
+import shutil
 import threading
 from pathlib import Path
 
@@ -417,7 +418,7 @@ def test_rows_errors(tmp_path: Path, capsys):
         assert "--rows" in _refused(tmp_path, capsys, lines, "--rows", "a", name=name)
     # A key from the file is never printed inside a command that a shell could expand.
     err = _refused(tmp_path, capsys, json.dumps({'x" & $(calc)': ROWS}), name="s.json")
-    assert "osel import" not in err
+    assert not _commands(err)
 
 
 def test_dotted_columns_follow_nested_objects(tmp_path: Path):
@@ -446,11 +447,43 @@ def test_dots_in_a_csv_header_are_literal(tmp_path: Path, capsys):
 def test_several_id_columns(tmp_path: Path, capsys):
     text = "conv,turn,score\na,1,1\na,2,0\nb,1,1\n"
     rec = osel.import_scores(_file(tmp_path, text), id_columns=["conv", "turn"])
-    assert _scores(rec) == {'["a", "1"]': 1.0, '["a", "2"]': 0.0, '["b", "1"]': 1.0}
+    assert _scores(rec) == {
+        '{"conv": "a", "turn": "1"}': 1.0,
+        '{"conv": "a", "turn": "2"}': 0.0,
+        '{"conv": "b", "turn": "1"}': 1.0,
+    }
     assert "repeat --id" in _refused(tmp_path, capsys, text, "--id", "conv")
     split = "x,y,score\na b,c,1\na,b c,0\n"  # joined with a space, these two would be the same
     assert len(_scores(osel.import_scores(_file(tmp_path, split), id_columns=["x", "y"]))) == 2
     assert "empty id" in _refused(tmp_path, capsys, "x,y,score\na,,1\n", "--id", "x", "--id", "y")
+
+
+def test_the_order_of_id_columns_does_not_change_the_pairs(tmp_path: Path):
+    text = "c,t,score\n1,2,1\n2,1,0\n1,1,1\n2,2,0\n"
+    p = _file(tmp_path, text)
+    one = osel.import_scores(p, id_columns=["c", "t"])
+    two = osel.import_scores(p, id_columns=["t", "c"])
+    assert _scores(one) == _scores(two) and one.dataset["identity"] == two.dataset["identity"]
+    (mc,) = osel.compare_runs(one, two, paired_method="auto").metrics
+    assert (mc.discordant_b, mc.discordant_c) == (0, 0)
+    # The same texts under other column names are other questions.
+    other = osel.import_scores(_file(tmp_path, text.replace("c,t", "a,b"), "o.csv"), id_columns=["a", "b"])
+    with pytest.raises(IncompatibleRunsError, match="dataset changed"):
+        osel.compare_runs(one, other)
+
+
+def test_a_summary_with_its_own_id_and_score_is_not_one_question(tmp_path: Path, capsys):
+    text = json.dumps({"id": "run-7", "score": 0.5, "rows": ROWS})
+    assert "--rows rows" in _refused(tmp_path, capsys, text, name="s.json")
+    p = str(_file(tmp_path, text, "s.json"))
+    assert main(["compare", p, p]) == 2
+    assert "--rows rows" in capsys.readouterr().err
+    assert _scores(osel.import_scores(p, rows="rows")) == {"q1": 1.0, "q2": 0.25}
+
+
+def test_rows_without_any_key_say_so(tmp_path: Path, capsys):
+    err = _refused(tmp_path, capsys, "[{}, {}]", name="s.json")
+    assert "empty JSON objects" in err and "columns are" not in err
 
 
 # --- row filter ------------------------------------------------------------------------------------
@@ -468,6 +501,14 @@ def test_where_keeps_one_variant(tmp_path: Path, capsys):
     assert "just row numbers" in out  # checked on the rows that were kept
     rec = osel.load_run(out_file)
     assert _scores(rec) == {"1": 0.0, "2": 1.0}
+    assert rec.name == "s (arm=b, split=t)"
+    assert osel.import_scores(p, where={"arm": "b"}, name="mine").name == "mine"
+    assert main(["run", "show", out_file]) == 0
+    assert "filter arm = 'b' and split = 't': 2 rows kept, 3 dropped" in capsys.readouterr().out
+    assert main(["run", "show", out_file, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["import"]["rows_dropped"] == 3
+    assert main([*args, "--where", "split=u"]) == 0
+    assert "1 row kept, 4 dropped" in capsys.readouterr().out
     assert rec.config["where"] == [{"column": "arm", "value": "b"}, {"column": "split", "value": "t"}]
     assert (rec.config["rows"], rec.config["rows_dropped"]) == (2, 3)
 
@@ -536,6 +577,135 @@ def test_gzip_bomb_exits_2(tmp_path: Path, monkeypatch, capsys):
     assert "1 MiB" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("name", "text", "limit"),
+    [
+        ("s.json.gz", "[" + ",".join(["{}"] * 60) + "]", "MAX_GZIP_OBJECTS"),
+        ("s.jsonl.gz", "{}\n" * 60, "MAX_GZIP_LINES"),
+        ("s.csv.gz", "id,score\n" + "a,1\n" * 60, "MAX_GZIP_LINES"),
+    ],
+)
+def test_dense_gzip_is_refused_before_parsing(tmp_path, monkeypatch, capsys, name, text, limit):
+    monkeypatch.setattr(scores_module, limit, 50)
+    data = gzip.compress(text.encode())
+    assert "more than 50" in _refused(tmp_path, capsys, data, name=name)
+    p = str(tmp_path / name)
+    assert main(["compare", p, p]) == 2
+    assert "more than 50" in capsys.readouterr().err
+
+
+def test_200_000_gzip_rows_fit_the_limits():
+    row = '{"id": "q123456", "model": "m", "metrics": {"recall": 0.5}, "tags": ["a"], "answer": "' + "x" * 200
+    assert 200_000 * (len(row) + 4) < scores_module.MAX_GZIP_BYTES
+    assert 200_000 * (row.count("{") + row.count("[")) < scores_module.MAX_GZIP_OBJECTS
+    assert scores_module.MAX_GZIP_LINES > 200_000
+
+
+# --- after the import ------------------------------------------------------------------------------
+
+
+def test_import_prints_the_next_command(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _file(tmp_path, "id,score\nq1,1\nq2,0\n")
+
+    def next_line(*args: str) -> str:
+        assert main(["import", "scores", "s.csv", *args]) == 0
+        return capsys.readouterr().out.splitlines()[-1].strip()
+
+    assert next_line("-o", "new.json") == "osel compare OLD.json new.json --paired-method auto"
+    shutil.copy("new.json", "OLD.json")
+    assert main(["compare", "OLD.json", "new.json", "--paired-method", "auto"]) == 0
+    capsys.readouterr()
+    (tmp_path / "runs.txt").write_text(next_line(), encoding="utf-8")
+    run_id = (tmp_path / "runs.txt").read_text(encoding="utf-8").split()[3]
+    assert main(["run", "show", run_id]) == 0
+    capsys.readouterr()
+    assert "$" not in next_line("-o", "a$b.json")  # the run ID is printed instead
+    assert main(["import", "scores", "s.csv", "--json"]) == 0
+    json.loads(capsys.readouterr().out)
+
+
+def test_warns_when_every_score_is_the_same(tmp_path: Path):
+    same = osel.import_scores(_file(tmp_path, "id,score\na,1\nb,1\nc,\n"))
+    assert any("every score is 1;" in w for w in same.warnings)
+    for text in ("id,score\na,1\nb,0\n", "id,score\na,1\n"):
+        assert not any("every score" in w for w in osel.import_scores(_file(tmp_path, text)).warnings)
+
+
+@pytest.mark.parametrize(
+    ("column", "warns"),
+    [("latency_ms", True), ("latencyMs", True), ("total cost", True), ("m.Loss", True), ("tokens", True),
+     ("error", True), ("time", True), ("score", False), ("closest", False), ("sometimes", False)],
+)
+def test_warns_when_a_name_suggests_lower_is_better(tmp_path: Path, column: str, warns: bool):
+    p = _file(tmp_path, f"id,{column}\na,1\nb,2\n")
+    rec = osel.import_scores(p, score_columns=column)
+    assert any("lower is better" in w for w in rec.warnings) is warns
+    assert rec.metrics[column]["higher_is_better"] is True  # a warning never changes the direction
+    rec = osel.import_scores(p, score_columns=column, lower_is_better=column)
+    assert not any("lower is better" in w for w in rec.warnings)
+
+
+# --- printed commands are safe to paste -------------------------------------------------------------
+
+UNSAFE = [
+    "x\u201d; echo PWNED; echo \u201c", "x\u201e", "x\u2018", "x\u2019", "x\u201a", "x\u201b", "x\u02ba",
+    "x\uff02", 'x"', "x'", "x$(a)", "x`a`", "%x%", "x\n  osel import scores evil", "x\r", "x\x1b[2J",
+    "x\u202e", "x\u2028", "x;a", "x&a", "x|a", "x>a", "x\\", "x!a", "\u2013x",
+]
+
+
+@pytest.mark.parametrize("key", UNSAFE)
+def test_no_command_is_printed_with_an_unsafe_key_from_the_file(tmp_path, capsys, key):
+    text = json.dumps({key: ROWS})
+    p = str(_file(tmp_path, text, "s.json"))
+    assert main(["compare", p, p]) == 2
+    hint = capsys.readouterr().err
+    refused = _refused(tmp_path, capsys, text, name="s.json")
+    for err in (hint, refused):
+        assert not _commands(err) and "no command is printed" in err
+        assert "\x1b" not in err and "Rename" not in err
+
+
+@pytest.mark.parametrize("key", ["rows", "my rows", "a-b_c/d.e", "-rows"])
+def test_commands_with_a_safe_key_work_as_printed(tmp_path, monkeypatch, capsys, key):
+    monkeypatch.chdir(tmp_path)
+    _file(tmp_path, json.dumps({key: ROWS}), "s.json")
+    assert main(["compare", "s.json", "s.json"]) == 2
+    (hint,) = _commands(capsys.readouterr().err)
+    assert main(["import", "scores", "s.json"]) == 2
+    (suggestion,) = _commands(capsys.readouterr().err)
+    for command in (hint, suggestion):
+        assert main(command) == 0
+
+
+@pytest.mark.parametrize("text", UNSAFE)
+def test_unsafe_file_names_and_options_are_never_in_a_command(text):
+    if text in ("x'", "x;a", "x&a", "x|a", "x>a"):  # plain characters inside the quotes _quote adds
+        assert shlex.split(_detect.command(["osel", text]) or "") == ["osel", text]
+    else:
+        assert _detect.command(["osel", text]) is None
+
+
+def test_letters_of_other_scripts_are_allowed_in_file_names():
+    for name in ("r\u00e9sultats.csv", "\u7d50\u679c.csv", "\u0928\u0924\u0940\u091c\u0947.csv"):
+        assert _detect.command([name]) is not None
+
+
+@pytest.mark.parametrize("name", ["a\u201d; echo PWNED; echo \u201c.csv", "a\u2019b.csv", "a\u201eb.csv"])
+def test_curly_quotes_in_a_file_name_get_advice(tmp_path, capsys, name):
+    p = str(_file(tmp_path, "id,score\nq1,1\n", name))
+    assert main(["compare", p, p]) == 2
+    err = capsys.readouterr().err
+    assert "Rename" in err and not _commands(err)
+    q = _file(tmp_path, json.dumps({"rows": ROWS}), name.replace(".csv", ".json"))
+    assert main(["import", "scores", str(q)]) == 2
+    assert not _commands(capsys.readouterr().err)
+    out = str(tmp_path / name.replace(".csv", ".out.json"))
+    assert main(["--store", str(tmp_path / "s"), "import", "scores", p, "-o", out]) == 0
+    assert "\u201d" not in capsys.readouterr().out.splitlines()[-1]
+
+
 # --- threads ---------------------------------------------------------------------------------------
 
 
@@ -602,7 +772,7 @@ def test_raw_tool_files_get_the_import_command(tmp_path, capsys, command, fixtur
 
 def _commands(err: str) -> list[list[str]]:
     # POSIX rules on every platform: on Windows the command may be pasted into Git Bash.
-    lines = [line.partition("osel import ")[2] for line in err.splitlines() if "osel import " in line]
+    lines = [line[len("  osel import "):] for line in err.splitlines() if line.startswith("  osel import ")]
     return [["import", *shlex.split(line)] for line in lines]
 
 

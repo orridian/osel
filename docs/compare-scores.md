@@ -27,8 +27,8 @@ q003,1
 
 - Both files must contain the same questions with the same ids. The order does not matter.
 - CSV, TSV, JSON Lines (`{"id": "q001", "score": 1}` on each line) and [JSON](#results-in-a-json-file)
-  work. A gzip-compressed file (`.csv.gz`, `.jsonl.gz` and so on) works as it is, up to 256 MiB of
-  decompressed text.
+  work. A gzip-compressed file (`.csv.gz`, `.jsonl.gz` and so on) works as it is, within the
+  [limits below](#large-gzip-files).
 - A score is any number. A column that holds only `true`/`false` or `pass`/`fail` is read as 1 and 0.
 - Leave the cell empty if a question was not scored. osel counts it as unscored, never as 0.
 
@@ -93,16 +93,27 @@ Read results.json as JSON: 2 rows under 'rows', one per question, ids from colum
 - **Dots:** if any row has a key that is literally `metrics.recall`, osel uses that key in every row.
   Otherwise it follows the path. `--rows` works the same way.
 - **Several id columns:** if a question needs, say, a conversation and a turn number, repeat the option:
-  `--id conversation --id turn`.
+  `--id conversation --id turn`. The order does not matter, but the column names must be the same in both
+  files.
+- **Run name:** without `--name`, the filter is added to the run's name, for example `results (mode=fast)`.
 
 osel reads scores that are in the file. If your file holds only the parts of a score, such as a list of
 retrieved ids and a list of correct ones, compute the score in your script first.
+
+### Large gzip files
+
+A compressed file is refused if its text is over 64 MiB, or has more than 500,000 lines (CSV, TSV, JSON
+Lines) or 1,000,000 JSON objects and arrays. 200,000 rows with a 200-character answer fit, and took about
+0.5 GB of memory in our test. The densest files we tried within the limits took 1.6 GB, so import only files
+you trust if memory is short. Files that are not compressed have no limit; decompress a larger file yourself.
 
 ## 3. Compare
 
 ```bash
 osel compare old.json new.json --paired-method auto
 ```
+
+The import prints this command for you, with `OLD.json` in place of your other run.
 
 It prints a line naming the two runs, then:
 
@@ -149,6 +160,8 @@ The same commands work. osel then uses a bootstrap interval, and there are no fl
 | `not a number` | Write a plain number such as `0.85` (not `85%`), or leave the cell empty if it was not scored |
 | `line 2 has 3 fields but the header has 2` | A value contains a comma. Write decimals with a point (`0.85`, not `0,85`) and put quotes around text that contains commas |
 | `the columns seem to be separated by ';'` | Your spreadsheet saved the file with semicolons. Save it with commas, and decimals with a point |
+| `every score is 1` (a warning) | You may have imported the wrong column |
+| `its name suggests that lower is better` (a warning) | For a cost, a latency or an error, import again with `--lower-is-better` |
 | `the ids are just row numbers` (a warning) | The comparison is only valid if both files list the same questions in the same order. Use a real question id if you can |
 | `failed examples 0 -> 1` in the comparison | The new file has one more unscored question. The means cover scored questions only |
 | `is not an osel run; it looks like a file of scores` | You gave the file straight to `osel compare`. Run the import command it prints |

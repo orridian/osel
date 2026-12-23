@@ -9,7 +9,9 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import shlex
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,7 @@ from typing import Any
 from osel import _jsonio
 from osel.errors import InvalidInputError
 from osel.importers.scores import (
+    check_gzip_text,
     decode,
     file_format,
     leaves,
@@ -41,16 +44,45 @@ def _quote(path: str, windows: bool = os.name == "nt") -> str:
     if not windows:
         return shlex.quote(path)
     # Double quotes work in cmd, PowerShell and Git Bash, which drops an unquoted backslash.
-    return path if all(c.isalnum() or c in "/:._-+" for c in path) else f'"{path}"'
+    return path if path and all(c.isalnum() or c in "/:._-+" for c in path) else f'"{path}"'
 
 
 def command(args: list[str]) -> str | None:
-    """The shell command, or None if an argument (it may come from the file) is not safe to paste."""
-    if any(c in "$`%\"" or not c.isprintable() for arg in args for c in arg):
+    """The shell command, or None if an argument is not safe to paste into every common shell.
+
+    For what the user typed: file names and options. Names read from a file must also pass
+    :func:`safe_key`. PowerShell treats curly quotes like straight ones, so outside ASCII only letters,
+    digits and combining marks are allowed (and no "modifier letters", some of which look like quotes).
+    """
+    def safe(c: str) -> bool:
+        if c.isascii():
+            return c.isprintable() and c not in "$`%\"!"
+        return unicodedata.category(c) in ("Ll", "Lu", "Lt", "Lo", "Nd", "Mn", "Mc")
+
+    if not all(safe(c) for arg in args for c in arg):
         return None
     if any(arg.endswith("\\") for arg in args):  # it would escape the closing quote
         return None
     return " ".join(_quote(a) for a in args)
+
+
+def safe_key(key: str) -> bool:
+    """Whether a name read from a file may be part of a printed command."""
+    return re.fullmatch(r"[A-Za-z0-9 ._/-]+", key) is not None
+
+
+def option(flag: str, value: str) -> list[str]:
+    return [f"{flag}={value}"] if value.startswith("-") else [flag, value]
+
+
+KEY_ADVICE = (
+    "The key that holds the rows contains a character that a shell may change, so no command is printed. "
+    "Give that key to `osel import scores` with --rows, quoted for your shell"
+)
+NAME_ADVICE = (
+    "The path or an option contains a character that a shell may change, such as $, `, % or a curly quote, "
+    "so no command is printed. Rename the file if it is the cause"
+)
 
 
 def path_argument(path: str) -> str:
@@ -77,6 +109,7 @@ class _Found:
     source: str | None  # an `osel import` source; None: not a run, and nothing to import was found
     options: list[str] = field(default_factory=list)
     note: str = ""
+    key: str | None = None  # taken from the file and used in the options
     fixes: list[str] = field(default_factory=list)
 
 
@@ -102,12 +135,15 @@ def _json_scores(data: Any, single_row: bool) -> _Found | None:
         return None
     if single_row and len(data) > 1 and _graded(data):
         return _Found("scores", *_column_options(list(leaves(data))))
+    # An object with its own id and score is one row, unless it holds the rows too (a summary).
     paths = [p for p in row_paths(data) if _graded(_at(data, p)[0])]
     if len(paths) == 1:
         options, note = _column_options(list(leaves(_at(data, paths[0])[0])))
-        return _Found("scores", ["--rows", paths[0], *options], note)
+        return _Found("scores", [*option("--rows", paths[0]), *options], note, key=paths[0])
     if paths:
         return _Found("scores", ["--rows", "KEY"], f"\n  Replace KEY with one of: {show_columns(paths)}")
+    if "id" in data and "score" in data and not row_paths(data):
+        return _Found("scores")
     return None
 
 
@@ -136,7 +172,7 @@ def _table_scores(path: Path, text: str) -> _Found | None:
     by_name = path.name.lower().removesuffix(".gz").endswith((".csv", ".tsv", ".tab"))
     if columns and (by_name or (len(columns) > 1 and {"id", "score"} & set(columns))):
         options, note = _column_options(columns)
-        return _Found("scores", options, note, fixes)
+        return _Found("scores", options, note, fixes=fixes)
     return None
 
 
@@ -162,7 +198,7 @@ def _json(path: Path, text: str) -> _Found | None:
     found = None
     if is_document or isinstance(data, dict):
         lines = not is_document or file_format(path, text) == "JSON Lines"
-        found = _json_scores(data, single_row=lines or ("id" in data and "score" in data))
+        found = _json_scores(data, single_row=lines)
     if found is None and not (isinstance(data, dict) and "schema_version" in data):
         found = _Found(None)
     return found
@@ -176,6 +212,8 @@ def _recognise(path: Path) -> _Found | None:
     else:
         utf16 = content[:2] in (b"\xff\xfe", b"\xfe\xff")
         text = decode(content, "utf-16" if utf16 else "utf-8")
+        if is_gzip:
+            check_gzip_text(path, text)
         found = _json(path, text) if text.lstrip().startswith(("{", "[")) else _table_scores(path, text)
     if found is not None and found.source is not None:
         if is_gzip and found.source != "scores":
@@ -206,9 +244,8 @@ def import_hint(path: Path) -> str | None:
     name = path_argument(str(path))
     # The output keeps the full input name, so two inputs never share an output and none is overwritten.
     line = command(["osel", "import", found.source, name, *found.options, "-o", f"{name}.run.json"])
+    if found.key is not None and not safe_key(found.key):
+        return f"{problem}\n  {KEY_ADVICE}{found.note}"
     if line is None:
-        return (
-            f"{problem}\n  Its path or a key contains a character that a shell may change, such as $, ` "
-            f"or %. Rename the file, then import it with `osel import {found.source}`{found.note}"
-        )
+        return f"{problem}\n  {NAME_ADVICE}, then import it with `osel import {found.source}`{found.note}"
     return f"{problem} Import it, then use the new file:\n  {line}{found.note}"

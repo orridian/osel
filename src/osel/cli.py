@@ -201,8 +201,8 @@ def _parse_where(items: Sequence[str]) -> dict[str, str]:
     return where
 
 
-def _scores_command(args: argparse.Namespace, rows: str) -> str | None:
-    """The command the user typed, with ``--rows`` added."""
+def _scores_command(args: argparse.Namespace, rows: str) -> str:
+    """The command the user typed, with ``--rows`` added, or why it cannot be printed safely."""
     from osel.importers import _detect
 
     options: list[tuple[str, str]] = [("--rows", rows)]
@@ -215,8 +215,20 @@ def _scores_command(args: argparse.Namespace, rows: str) -> str | None:
     words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else [])]
     words += ["import", "scores", _detect.path_argument(args.file)]
     for flag, value in options:
-        words += [f"{flag}={value}"] if value.startswith("-") else [flag, value]
-    return _detect.command(words + (["--json"] if args.json else []))
+        words += _detect.option(flag, value)
+    if not _detect.safe_key(rows):
+        return _detect.KEY_ADVICE
+    return _detect.command(words + (["--json"] if args.json else [])) or _detect.NAME_ADVICE
+
+
+def _next_command(args: argparse.Namespace, run_id: str) -> str | None:
+    """``osel compare`` with the run just imported, or None if the store path is not safe to print."""
+    from osel.importers import _detect
+
+    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else []), "compare", "OLD.json"]
+    refs = [_detect.path_argument(args.output)] if args.output else []
+    commands = (_detect.command([*words, ref, "--paired-method", "auto"]) for ref in [*refs, run_id])
+    return next((c for c in commands if c is not None), None)
 
 
 def cmd_import_scores(args: argparse.Namespace) -> int:
@@ -237,8 +249,8 @@ def cmd_import_scores(args: argparse.Namespace) -> int:
             name=args.name,
         )
     except RowsNeededError as exc:
-        line = _scores_command(args, exc.paths[0]) if len(exc.paths) == 1 else None
-        raise InvalidInputError(exc.message + (f":\n  {line}" if line else "")) from None
+        more = f"\n  {_scores_command(args, exc.paths[0])}" if len(exc.paths) == 1 else ""
+        raise InvalidInputError(exc.message + more) from None
     path = RunStore(args.store).save(record)
     if args.output:
         save_run(record, args.output)
@@ -250,12 +262,25 @@ def cmd_import_scores(args: argparse.Namespace) -> int:
         _out(f"\nSaved run {record.run_id} -> {path}")
         if args.output:
             _out(f"Also written to {args.output}")
+        line = _next_command(args, record.run_id)
+        if line is not None:
+            _out(f"\nNext, compare it with your other run (replace OLD.json):\n  {line}")
     return EXIT_OK
 
 
 def cmd_run_show(args: argparse.Namespace) -> int:
+    from osel.importers import scores
+
     record = RunStore(args.store).load(args.run)
-    _out(to_json(run_summary(record)) if args.json else render_run(record))
+    imported = record.config.get("importer") == "scores"
+    if args.json:
+        summary = run_summary(record)
+        _out(to_json({**summary, "import": scores.summary(record)} if imported else summary))
+        return EXIT_OK
+    _out(render_run(record))
+    rows_kept = scores.render_filter(record) if imported else None
+    if rows_kept is not None:
+        _out(f"\n  {rows_kept}")
     return EXIT_OK
 
 

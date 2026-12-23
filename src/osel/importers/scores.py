@@ -9,8 +9,9 @@ Column names. In a table a column is a header name. In JSON it is a key, or a do
 objects (``metrics.recall``). If any row has a top-level key spelled exactly like the name, dots included,
 that key is used in every row; otherwise the name is split at every dot. ``rows`` follows the same rule.
 
-Pairing key. Each row becomes one example whose ID is the text of its id column, or the JSON array of the
-texts when there are several id columns. Rows are never paired by position: a file without the id column is
+Pairing key. Each row becomes one example whose ID is the text of its id column. With several id columns it
+is a JSON object of column names and texts, sorted by name, so naming the columns in another order gives the
+same IDs and different columns never match. Rows are never paired by position: a file without the id column is
 refused. The dataset identity is built from the set of IDs only, because that is all such a file says about
 its questions: files with different IDs are incompatible, but osel cannot see that the same ID stands for a
 different question. IDs that are only row numbers (0, 1, 2, ... or 1, 2, 3, ... in the order of the rows
@@ -55,8 +56,16 @@ _NON_FINITE = re.compile(r"[+-]?(?:nan|inf|infinity)", re.IGNORECASE)
 MAX_ABS_SCORE = 1e100
 # csv.field_size_limit is one setting for the whole process, so only one thread may change it at a time.
 _FIELD_LIMIT_LOCK = threading.Lock()
-# A gzip file can expand about 1,000 times, so reading stops here instead of filling the memory.
-MAX_GZIP_BYTES = 256 * 1024 * 1024
+# Limits for gzip files only, where a small file can hold a lot. Python objects need far more memory than
+# their text, so the number of rows and JSON objects is limited too, before anything is parsed. The densest
+# files tried within these limits peaked at 1.6 GB of memory (Python 3.12, Windows); this lowers the harm a
+# hostile file can do, it does not make one harmless.
+MAX_GZIP_BYTES = 64 * 1024 * 1024
+MAX_GZIP_LINES = 500_000  # CSV, TSV and JSON Lines
+MAX_GZIP_OBJECTS = 1_000_000  # "{" and "[" characters in JSON and JSON Lines
+_LOWER_WORDS = frozenset(
+    "latency latencies cost costs error errors loss losses time times token tokens".split()
+)
 _GZIP_MAGIC = b"\x1f\x8b"
 _TSV_SUFFIXES = (".tsv", ".tab")
 
@@ -87,10 +96,12 @@ class _JsonRow(dict[str, Any]):
     repeated: frozenset[str] = frozenset()
 
 
-def _json_row(pairs: list[tuple[str, Any]]) -> _JsonRow:
-    row = _JsonRow(pairs)
-    if len(row) != len(pairs):
-        row.repeated = _repeated(k for k, _ in pairs)
+def _json_row(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    plain = dict(pairs)
+    if len(plain) == len(pairs):
+        return plain
+    row = _JsonRow(plain)
+    row.repeated = _repeated(k for k, _ in pairs)
     return row
 
 
@@ -182,10 +193,26 @@ def decode(data: bytes, encoding: str) -> str:
     return io.TextIOWrapper(io.BytesIO(data), encoding=encoding).read().removeprefix("\ufeff")
 
 
+def check_gzip_text(path: Path, text: str) -> None:
+    """Refuse decompressed text that would need far more memory to parse than a file of scores does."""
+    fmt = file_format(path, text)
+    lines = 0 if fmt == "JSON" else text.count("\n")
+    objects = text.count("{") + text.count("[") if fmt.startswith("JSON") else 0
+    for count, limit, what in ((lines, MAX_GZIP_LINES, "lines"), (objects, MAX_GZIP_OBJECTS, "JSON objects")):
+        if count > limit:
+            raise InvalidInputError(
+                f"{path}: more than {limit:,} {what}, which is osel's limit for gzip files; decompress it "
+                "yourself if you trust it"
+            )
+
+
 def _read_text(path: Path, encoding: str) -> str:
-    data, _ = read_bytes(path)
+    data, is_gzip = read_bytes(path)
     try:
-        return decode(data, encoding)
+        text = decode(data, encoding)
+        if is_gzip:
+            check_gzip_text(path, text)
+        return text
     except UnicodeDecodeError as exc:
         raise InvalidInputError(
             f"cannot read {path} as {encoding}: {exc.reason} at byte {exc.start}; save the file as UTF-8"
@@ -271,13 +298,13 @@ def _read_json_lines(path: Path, text: str) -> _Rows:
                 f"{path}: line {lineno} is not valid JSON ({_jsonio.error_text(exc)}); "
                 "expected one JSON object per line"
             ) from None
-        if not isinstance(row, _JsonRow):
+        if not isinstance(row, dict):
             raise InvalidInputError(f"{path}: line {lineno} is not a JSON object")
         rows.append((f"line {lineno}", row))
     return rows
 
 
-def _read_json(path: Path, text: str, rows_path: str | None, columns: list[str]) -> tuple[str, _Rows]:
+def _read_json(path: Path, text: str, rows_path: str | None) -> tuple[str, _Rows]:
     """The format found and the rows of a JSON document, or of JSON Lines under another name."""
     if not text.strip():
         return "JSON", []
@@ -297,7 +324,7 @@ def _read_json(path: Path, text: str, rows_path: str | None, columns: list[str])
             f"{path}: {where}not valid JSON ({_jsonio.error_text(exc)}){note}"
         ) from None
     if rows_path is not None:
-        if not isinstance(data, _JsonRow):
+        if not isinstance(data, dict):
             raise InvalidInputError(f"{path}: --rows is only for a JSON object, and this file is not one")
         found = _get(data, rows_path, rows_path in data, str(path))
         paths = row_paths(data)
@@ -305,9 +332,9 @@ def _read_json(path: Path, text: str, rows_path: str | None, columns: list[str])
             other = f"; arrays of objects are at {show_columns(paths)}" if paths else ""
             raise InvalidInputError(f"{path}: --rows {rows_path!r} is not an array in this file{other}")
         data = found
-    elif isinstance(data, _JsonRow):
+    elif isinstance(data, dict):
         paths = row_paths(data)
-        if not paths or all(_get(data, c, c in data, str(path)) is not None for c in columns):
+        if not paths:
             return "JSON", [("row 1", data)]
         raise RowsNeededError(
             f"{path}: this is one JSON object, not one row per question; it holds arrays of objects at "
@@ -318,7 +345,7 @@ def _read_json(path: Path, text: str, rows_path: str | None, columns: list[str])
         raise InvalidInputError(f"{path}: expected a JSON array of objects, one per question")
     rows: _Rows = []
     for i, row in enumerate(data, start=1):
-        if not isinstance(row, _JsonRow):
+        if not isinstance(row, dict):
             raise InvalidInputError(f"{path}: row {i} is not a JSON object")
         rows.append((f"row {i}", row))
     return "JSON", rows
@@ -429,6 +456,21 @@ def _column(path: Path, rows: _Rows, column: str) -> tuple[list[float | None], b
     return scores, bool(words)
 
 
+def _column_warnings(column: str, scores: list[float | None], lower_is_better: bool) -> list[str]:
+    out = []
+    values = [v for v in scores if v is not None]
+    if len(values) > 1 and len(set(values)) == 1:
+        out.append(f"column {show(column)}: every score is {values[0]:g}; check that it is the right column")
+    # "latencyMs" and "total_cost" are read as separate words.
+    words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", column).lower())
+    if not lower_is_better and _LOWER_WORDS & set(words):
+        out.append(
+            f"column {show(column)} was imported as higher is better, but its name suggests that lower is "
+            "better; if so, import it again with --lower-is-better"
+        )
+    return out
+
+
 def cell_text(value: Any) -> str | None:
     """The text ``where`` compares: see the module docstring. None for a JSON array or object."""
     if value is None:
@@ -512,7 +554,7 @@ def import_scores(
     fmt = file_format(src, text)
     header: list[str] | None = None
     if fmt == "JSON":
-        fmt, table = _read_json(src, text, rows, [*ids, *wanted])
+        fmt, table = _read_json(src, text, rows)
     elif rows is not None:
         raise InvalidInputError(f"{src}: --rows is only for a .json file that holds one object, not {fmt}")
     elif fmt == "JSON Lines":
@@ -526,7 +568,8 @@ def import_scores(
     selected, missing = _select(src, table, used, header)
     if missing:
         names = header if header is not None else list(dict.fromkeys(k for _, r in table for k in leaves(r)))
-        problem = f"{src}: no {show(missing[0])} column; the columns are {show_columns(names)}. "
+        found = f"the columns are {show_columns(names)}" if names else "the rows are empty JSON objects"
+        problem = f"{src}: no {show(missing[0])} column; {found}. "
         if missing[0] in ids:
             problem += (
                 "Name the column that identifies each question with --id COLUMN. osel does not pair rows "
@@ -546,7 +589,9 @@ def import_scores(
     places: dict[str, str] = {}
     for place, row in kept:
         parts = [_row_id(row[c], f"{src}: {place}", c) for c in ids]
-        ex_id = parts[0] if len(parts) == 1 else json.dumps(parts, ensure_ascii=False)
+        ex_id = parts[0] if len(parts) == 1 else json.dumps(
+            dict(zip(ids, parts, strict=True)), ensure_ascii=False, sort_keys=True
+        )
         if ex_id in places:
             raise InvalidInputError(
                 f"{src}: id {show(ex_id)} appears more than once ({places[ex_id]} and {place}); each "
@@ -558,12 +603,15 @@ def import_scores(
 
     read = {c: _column(src, kept, c) for c in wanted}
     predictions = {ex_id: {c: read[c][0][i] for c in wanted} for i, ex_id in enumerate(places)}
+    default_name = _plain_name(src).stem
+    if keep:
+        default_name += f" ({', '.join(f'{c}={v}' for c, v in keep.items())})"
     specs: list[str | dict[str, Any]] = [
         {"use": _METRIC_REF, "params": {"name": c, "higher_is_better": c not in lower}} for c in wanted
     ]
     record = evaluate(
         [{"id": ex_id, "input": ex_id} for ex_id in sorted(places)],
-        metrics=specs, predictions=predictions, name=name or _plain_name(src).stem, record_predictions=False,
+        metrics=specs, predictions=predictions, name=name or default_name, record_predictions=False,
     )
     source = src.name.encode("utf-8", "replace").decode("utf-8")
     record.config["importer"] = "scores"
@@ -585,6 +633,7 @@ def import_scores(
         for c in wanted
     ]
     record.dataset["path"] = source
+    record.warnings[:0] = [w for c in wanted for w in _column_warnings(c, read[c][0], c in lower)]
     order = list(places)
     if len(order) > 1 and any(order == [str(i) for i in range(k, k + len(order))] for k in (0, 1)):
         record.warnings.insert(
@@ -603,6 +652,15 @@ def summary(record: RunRecord) -> dict[str, Any]:
     return {k: record.config[k] for k in keys}
 
 
+def render_filter(record: RunRecord) -> str | None:
+    """The row filter as one line, or None if there was none."""
+    s = record.config
+    if not s.get("where"):
+        return None
+    rule = " and ".join(f"{w['column']} = {w['value']!r}" for w in s["where"])
+    return f"filter {rule}: {s['rows']} row{'s' * (s['rows'] != 1)} kept, {s['rows_dropped']} dropped"
+
+
 def render_summary(record: RunRecord) -> str:
     s = summary(record)
     ids = s["id_columns"]
@@ -611,9 +669,9 @@ def render_summary(record: RunRecord) -> str:
         f"Read {s['source']} as {s['format']}: {s['rows']} row{'s' * (s['rows'] != 1)}{under}, one per "
         f"question, ids from column{'s' * (len(ids) != 1)} {' + '.join(repr(c) for c in ids)}"
     ]
-    if s["where"]:
-        rule = " and ".join(f"{w['column']} = {w['value']!r}" for w in s["where"])
-        out.append(f"  filter {rule}: {s['rows']} rows kept, {s['rows_dropped']} dropped")
+    kept = render_filter(record)
+    if kept is not None:
+        out.append(f"  {kept}")
     for c in s["score_columns"]:
         out.append(
             f"  {c['name']!r}: {c['scored']} scored, {c['unscored']} unscored; "
