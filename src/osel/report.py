@@ -5,6 +5,8 @@ Text output never relies on colour: every status is spelled out as a word.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from typing import Any
 
@@ -99,6 +101,35 @@ def render_run_markdown(record: RunRecord) -> str:
     return "\n".join(lines)
 
 
+def render_run_csv(record: RunRecord) -> str:
+    """CSV report of a run with one row per example (id, metric scores, error count)."""
+    metric_names: list[str] = list(record.metrics.keys())
+    seen = set(metric_names)
+    for name in record.aggregates:
+        if name not in seen:
+            metric_names.append(name)
+            seen.add(name)
+    for example in record.examples:
+        for name in example.get("scores") or {}:
+            if name not in seen:
+                metric_names.append(name)
+                seen.add(name)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["id", *metric_names, "errors"])
+    for example in record.examples:
+        scores = example.get("scores") or {}
+        errors = example.get("errors") or []
+        row = [
+            example.get("id", ""),
+            *["" if scores.get(name) is None else scores[name] for name in metric_names],
+            len(errors),
+        ]
+        writer.writerow(row)
+    return buf.getvalue().removesuffix("\n")
+
+
 def render_comparison(cmp: Comparison) -> str:
     conf = int(round(cmp.confidence * 100))
     lines = [f"Compare baseline {cmp.baseline_run}  ->  current {cmp.current_run}"]
@@ -134,9 +165,13 @@ def render_comparison(cmp: Comparison) -> str:
             )
     for mc in cmp.metrics:
         if mc.paired_method == "exact-binary" and mc.mcnemar_p is not None:
+            # b counts 1 -> 0 and c counts 0 -> 1; which of them is worse depends on the metric.
+            worse, better = mc.discordant_b, mc.discordant_c
+            if not mc.higher_is_better:
+                worse, better = better, worse
             lines.append(
                 f"  {mc.metric}: exact paired interval (Newcombe score); flips "
-                f"{mc.discordant_b} worse, {mc.discordant_c} better; McNemar exact p = {mc.mcnemar_p:.4g}"
+                f"{worse} worse, {better} better; McNemar exact p = {mc.mcnemar_p:.4g}"
             )
     if cmp.missing_in_current:
         lines.append(f"  missing in current: {', '.join(cmp.missing_in_current)}")
