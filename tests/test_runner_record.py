@@ -118,3 +118,13 @@ def test_check_help_documents_every_option(capsys):
     out = capsys.readouterr().out
     assert "baseline run: ID, prefix" in out
     assert "baseline does not exist yet" in out
+
+
+def test_a_config_with_a_tab_indent_says_yaml_forbids_tabs(tmp_path) -> None:
+    """#6: a .yml with a tab indent failed with pyyaml's scanner text only,
+    which names a column but not the cause."""
+    cfg = tmp_path / "config.yml"
+    cfg.write_text("name: x\nmetrics:\n\t- exact_match\n")
+    with pytest.raises(InvalidInputError) as exc:
+        load_config(cfg)
+    assert "YAML does not allow tab indentation" in str(exc.value)
