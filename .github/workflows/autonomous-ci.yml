@@ -50,14 +50,18 @@ jobs:
         run: |
           week=$(date -u -d '7 days ago' +%F)
           count() { gh api -X GET search/issues -f q="repo:$GH_REPO $1" --jq .total_count; }
+          # Counted first: a failed request must fail the run, not print an empty cell.
+          merged=$(count "is:pr is:merged merged:>=$week")
+          closed=$(count "is:issue is:closed closed:>=$week")
+          opened=$(count "is:issue created:>=$week")
           {
             echo "# Week from $week"
             echo
             echo "| | |"
             echo "|---|---|"
-            echo "| Pull requests merged | $(count "is:pr is:merged merged:>=$week") |"
-            echo "| Issues closed | $(count "is:issue is:closed closed:>=$week") |"
-            echo "| Issues opened | $(count "is:issue created:>=$week") |"
+            echo "| Pull requests merged | $merged |"
+            echo "| Issues closed | $closed |"
+            echo "| Issues opened | $opened |"
             echo
             echo "## Ready pull requests, longest without an update first"
             gh pr list --limit 50 --json number,updatedAt,isDraft --jq 'map(select(.isDraft | not)) | sort_by(.updatedAt) | .[] | "- #\(.number), last updated \(.updatedAt[0:10])"'
