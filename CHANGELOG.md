@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Docs
+- **Leaderboard ties** now says that the 27 benchmarks are not independent: some share questions, which leaves 19 families. Counting each family once, #1 is tied on 9.25 of 19 (49%), against 14 of 27 (52%). No earlier number changed. Also cites two related papers.
+
 ## [0.1.0a7] — 2026-12-23
 
 ### Added
@@ -17,7 +20,6 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel report RUN --format csv` prints one row per example (`id`, one column per metric with empty cells when unscored, and `errors` count) (#105, by @takaokensei).
 
 ### Docs
-- **Leaderboard ties** now says that the 27 benchmarks are not independent: some share questions, which leaves 19 families. Counting each family once, #1 is tied on 9.25 of 19 (49%), against 14 of 27 (52%). No earlier number changed. Also cites two related papers.
 - New page **Example projects** and three small offline projects to copy (synthetic data): `examples/pytest-regression-gate/` (pytest fails only on a drop larger than luck explains), `examples/choose-a-judge/` (two LLM judge prompts against the same human labels; needs 0.1.0a7) and `examples/plan-before-spending/` (from a pilot to a question count to a decision). Tests check every output shown in their READMEs.
 - New page **Compare two files of scores**: a short script (`examples/compare-scores/`) that compares the scores your own script wrote, from CSV or JSONL, with no dataset or config. New page **Is my prompt better? 42 of 50 against 38**.
 - The lm-eval guide has a GitHub Actions regression check you can copy (by @olaf6630).
