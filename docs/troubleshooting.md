@@ -15,7 +15,7 @@
 | `run file … is not valid JSON: Extra data` | `osel compare` was given a JSON Lines file, such as lm-eval samples or your own scores | Import it first: [lm-eval guide](howto-lm-eval.md), or [your own scores](compare-scores.md) |
 | `run file old.csv is not valid JSON` or `unsupported dataset format '.csv'` | osel commands do not read CSV | Use the [short script for CSV scores](compare-scores.md) |
 | `unknown field(s) 'score'` | The file holds scores, not a dataset | Use the [short script for scores](compare-scores.md) |
-| `invalid choice: 'agreement'` or `'lighteval'` | The command is newer than the PyPI release | Install from source: `pip install "git+https://github.com/orridian/osel.git"` |
+| `invalid choice: 'agreement'` or `'lighteval'` | Your osel is older than 0.1.0a7 | `pip install --upgrade --pre osel` |
 | `internal error` (exit 3) | A bug in osel | Re-run with `OSEL_DEBUG=1`, remove secrets, and open a bug report |
 
 ## Missing or extra prediction ids

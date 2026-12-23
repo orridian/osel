@@ -8,7 +8,7 @@ description: "Compare two evaluation runs question by question: paired confidenc
 `osel` lets you **define** an evaluation, **run** it, **preserve** exactly what produced the result, **compare** it with a baseline, and **reproduce or inspect** it later.
 
 !!! note "Status"
-    Alpha (`0.1.0a6`). The CLI and file formats may change before 1.0. Every change is listed in the changelog.
+    Alpha (`0.1.0a7`). The CLI and file formats may change before 1.0. Every change is listed in the changelog.
 
 **Already have results?** Go straight to the page for your files:
 
