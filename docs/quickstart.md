@@ -1,3 +1,8 @@
+---
+title: "Quick start: compare two evaluation runs in a few commands"
+description: "Install osel, run the bundled example, compare two runs with a paired confidence interval and fail a build on a regression."
+---
+
 # Quick start
 
 !!! danger "Configs can run code — only run configs you trust"
@@ -57,19 +62,32 @@ Gate it like CI would:
 ```bash
 osel check --baseline baseline.json --current current.json
 echo $?    # 1 = regression detected
+# PowerShell: Write-Output $LASTEXITCODE
 osel check --baseline baseline.json --current current.json --tolerance 0.25
 echo $?    # 0 = within tolerance
+# PowerShell: Write-Output $LASTEXITCODE
 ```
+
+`$?` holds the exit code in bash and zsh. In PowerShell, `$?` is `True` or `False`, so read `$LASTEXITCODE` instead, as the comments show.
 
 By default `osel check` fails on *any* drop in a mean, even one that is within noise. To fail only when the paired interval also excludes 0, add `--require-ci`. On this 10-example dataset that passes, because the drop can't be told apart from noise:
 
 ```bash
 osel check --baseline baseline.json --current current.json --require-ci
 echo $?    # 0
+# PowerShell: Write-Output $LASTEXITCODE
 ```
 
 ## Use your own data
 
+Already have a score per question from your own script? You can skip the dataset and config: see
+[Compare two files of scores](compare-scores.md). To let osel do the scoring:
+
 1. Write a JSONL dataset: `{"id": "...", "input": ..., "reference": ...}` per line ([schema](dataset-schema.md)).
 2. Produce predictions as `{"id": "...", "output": ...}` per line, **or** point `system:` at a Python function ([config](config.md)).
 3. `osel eval run your-config.yaml`.
+
+## It worked?
+
+Tell us in 30 seconds with the [I ran osel](https://github.com/orridian/osel/issues/new?template=i_ran_osel.yml)
+check-in. osel has no telemetry, so this is the only way we learn that it helped someone. It is optional and public.

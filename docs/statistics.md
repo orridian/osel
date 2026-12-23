@@ -1,3 +1,8 @@
+---
+title: "Which test compares two eval runs? Paired bootstrap and McNemar"
+description: "How osel compares two evaluation runs: paired bootstrap for graded scores, exact McNemar and Newcombe intervals for pass/fail, and their assumptions."
+---
+
 # Comparing runs and statistics
 
 ## What osel computes
@@ -17,7 +22,7 @@ Quantiles use linear interpolation, the same definition as `statistics.quantiles
 - **Sample size.** Percentile bootstrap intervals are unreliable for small samples. osel warns below 30 scored examples.
 - **Skewed or bounded scores.** For binary metrics with means near 0 or 1, intervals can be too narrow.
 - **One comparison at a time.** No correction is made for comparing many metrics or many runs. If you test 20 metrics, about one may look "different" by chance.
-- **No p-values, no "significant" label.** osel reports whether the paired CI excludes zero, at the stated confidence. It does not decide what matters for your use case.
+- **No "significant" label.** osel reports whether the paired CI excludes zero, at the stated confidence. For pass/fail metrics with `--paired-method auto` it also prints the exact McNemar p-value. It does not decide what matters for your use case.
 - **Seeds.** Intervals are reproducible for a given seed, but a different seed gives slightly different bounds. Treat the bounds as approximate.
 
 ## Compatibility rules
@@ -61,6 +66,53 @@ The plain tolerance rule (without `--require-ci`) is unaffected: a degradation b
 - **Several metrics:** when k ≥ 2 metrics have intervals, the chance that *at least one* excludes zero by noise alone is about `1 − confidence^k` if the metrics were independent (14% for three metrics at 95%), and up to `k × (1 − confidence)` otherwise. osel does not adjust the intervals. Pick one primary metric before looking at results, and treat the others as supporting evidence.
 
 Rule 3 matters because means are computed over **scored examples only**. Without it, a system that started crashing on its hardest examples could show an *improved* mean.
+
+## Exact intervals for pass/fail metrics (`--paired-method auto`)
+
+The default paired interval is a percentile bootstrap. For **pass/fail metrics** (every paired score is 0 or 1, such as `exact_match` or `contains`) on small eval sets, that interval is too narrow. In our simulation it contained the true difference as rarely as 51% of the time at n = 10 and 75% at n = 20, against a nominal 95% (see `operations/acceleration/statistics/coverage-exact.md` in the repository).
+
+With `--paired-method auto` (`compare_runs(..., paired_method="auto")` in Python), osel uses an exact method for those metrics and keeps the bootstrap for graded ones:
+
+- **Interval:** Newcombe's hybrid score interval for the difference of paired proportions (Newcombe 1998, *Statistics in Medicine* 17:2635–2650, method 10). It is closed form and does not depend on the seed. In the same simulation its coverage was 0.94–1.00 at every n from 10 to 200. It is conservative, and therefore wider, at small n.
+- **Exact McNemar p-value:** computed from the discordant pairs. *b* counts examples that went from pass to fail and *c* those that went from fail to pass. Under "no change", b ~ Binomial(b + c, ½) (McNemar 1947). It is reported next to the interval. The decision (`ci_excludes_zero`, `--require-ci`) uses the interval.
+- **Output:** the comparison records `paired_method` (`bootstrap` or `exact-binary`), `discordant_b`, `discordant_c` and `mcnemar_p` for each metric.
+
+Assumptions: examples are independent, with no clustered items and one prediction per example. A small sample still gives a wide interval, and osel still warns about it. This method has **not yet been independently reviewed**.
+
+The default is still `bootstrap`, so existing verdicts do not change. When a metric is pass/fail and the bootstrap is in use, `osel compare` adds a warning suggesting `--paired-method auto`. A future release may make `auto` the default. That change will be announced in the changelog first.
+
+## Checking multiple metrics
+
+Run `osel check --baseline B --current C --require-ci --paired-method auto --p-adjust holm`
+to control the chance of a false positive across metrics. The default, `--p-adjust none`,
+keeps the existing decision rule.
+
+Holm adjustment ranks all available McNemar p-values from smallest to largest,
+including metrics that improved. Multiply each by the number of tests remaining
+(including itself), take the running maximum, and cap at 1. For example, raw values
+of 0.01, 0.03 and 0.20 become 0.03, 0.06 and 0.20. At 95% confidence only the
+first clears the strict 0.05 threshold. The drop must also exceed its tolerance
+and the paired interval must exclude zero.
+
+Metrics without p-values stay in the report with a warning and cannot trigger
+a mean regression under Holm. This includes every metric under the default
+bootstrap method. Missing metrics, unscored runs and excess errors still fail
+independently. Holm requires `--require-ci`.
+
+## Repeated runs (`osel compare-repeated`)
+
+A single run per side only measures **data noise**: which examples happen to be in the eval set. Nondeterministic systems (sampling, temperature, tool timing) also vary from run to run. Run each side several times on the same dataset and compare them together:
+
+```bash
+osel compare-repeated --baseline b1.json b2.json b3.json --current c1.json c2.json c3.json
+```
+
+Each example's score is averaged over its runs on each side, and the per-example differences get the usual paired bootstrap interval. With at least two runs per side, the standard error of the difference is also split into two parts, following Wang, *Measuring all the noises of LLM Evals* (arXiv 2512.21326):
+
+- **prediction (run-to-run)**: estimated from the within-example variance across runs (denominator *k* − 1), divided by the number of runs. More runs shrink this part.
+- **data (which examples)**: the remainder, clipped at 0. Only more examples shrink this part.
+
+`total² = prediction² + data²`. If prediction noise dominates, add runs; if data noise dominates, add examples. All runs must be comparable: same dataset identity and metric versions. The interval treats examples as independent; see the next section.
 
 ## What the intervals mean, and what they don't
 

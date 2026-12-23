@@ -5,6 +5,55 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- `osel import deepeval RESULTS.json` and `osel.import_deepeval(...)`: turn a DeepEval test run (`test_run_<timestamp>.json` from `DEEPEVAL_RESULTS_FOLDER`, `.deepeval/.latest_run_full.json` or `.deepeval/.latest_test_run.json`), or the `EvaluationResult` returned by `deepeval.evaluate(...)`, into an osel run with per-case `pass` plus each metric's score and `<metric> [pass]`, so two DeepEval runs can be compared case by case with exact McNemar statistics. No Confident AI account needed. Cases are paired by name plus a hash of their fixed inputs (for conversations, the user turns); cases with no fixed inputs are refused. Errored metrics are per-case errors, not zeros. Scores are higher-is-better unless `--lower-is-better METRIC` is given; `--higher-is-better METRIC` states the direction for metrics whose pass rule is not a plain threshold. For metrics not named either way, a direction contradicted by DeepEval's own verdicts is refused, listing every such metric at once. New guide **Compare two DeepEval runs**.
+- `osel agreement A B` and `osel.agreement.agreement(...)`: how well an LLM judge agrees with human labels (or any two raters), from run records or label files keyed by example ID. Reports raw agreement (Wilson interval), Cohen's kappa with a seeded bootstrap interval and the confusion matrix; for 1-5 style scores also quadratic-weighted kappa, Spearman, Pearson and the mean difference; with `--reference` the judge's sensitivity, specificity, PPV and NPV (Wilson intervals). Warns about small samples, rare labels, the kappa paradox (one dominant label), rater bias, unevenly spaced score levels and IDs missing on one side; withholds a bootstrap interval when the statistic is undefined on more than 5% of resamples and marks it unreliable below that. Duplicate or missing IDs (including repeated JSON keys) are rejected. New `osel.stats` functions `cohen_kappa`, `confusion_matrix`, `kappa_weights`, `pearson`, `spearman`, `average_ranks`, `paired_bootstrap_ci`, `two_by_two`. Every statistic is cross-checked against scikit-learn, SciPy and statsmodels reference values stored in the tests. New docs page **Is your LLM judge reliable?** with a worked example (`examples/judge-agreement/`).
+- `osel import lighteval DETAILS_FILE` and `osel.import_lighteval(...)`: turn a Hugging Face lighteval `--save-details` file (`details_<task>_<timestamp>.parquet`) into an osel run with lighteval's own per-sample scores, so two lighteval runs can be compared document by document with exact McNemar statistics. Reads all three layouts lighteval has written: `doc`/`metric` columns (0.11 and later), flat typed columns (0.8 to 0.10), and flat columns with every cell stored as a string (0.4 to 0.7, and 0.3 as a fallback; parsed with `ast.literal_eval`, never `eval`, after a 100,000-character per-cell limit, with types checked at every level). Examples are paired by `doc.id` (0.11 and later) or a hash of the document content (older files), never by row order. If `doc.id` repeats across splits, osel falls back to the content hash with a warning. Duplicate documents, mixed tasks, unreadable string cells and non-numeric metrics are refused, and several samples per document give a warning. Parquet needs the new optional extra `osel[lighteval]` (pyarrow). A JSON Lines export works without it. New guide **Compare two lighteval runs**.
+- `workshop/`: a reusable 90-minute hands-on workshop kit (Marp slides with speaker notes, three Colab-ready exercise notebooks with separate solutions, facilitator guide with misconceptions and an exit quiz; 60- and 180-minute variants). New docs page **Workshop**.
+
+### Docs
+- New page **Compare two files of scores**: a short script (`examples/compare-scores/`) that compares the scores your own script wrote, from CSV or JSONL, with no dataset or config. New page **Is my prompt better? 42 of 50 against 38**.
+- Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
+
+### Fixed
+- JSON Lines files (lm-eval samples, lighteval details, `osel agreement` labels, datasets, predictions) are split on newlines only, so records containing raw U+2028, U+2029 or U+0085 inside strings (as lm-eval writes with `ensure_ascii=False`) are no longer refused as invalid JSON; line numbers in errors are unchanged.
+- Integers over 4300 digits and very deeply nested JSON in any input file are refused with exit code 2 instead of an internal error (exit 3).
+- Unpaired surrogate escapes (e.g. `"\ud800"`) in inputs that osel hashes are refused with exit code 2 instead of an internal error; hashes of valid data are unchanged.
+- Docs, class notebook and docstrings described the exact McNemar null as `min(b, c) ~ Binomial(b + c, 1/2)`; it is `b` that is binomial, and the p-value doubles the smaller tail. The computed p-values were always correct.
+
+## [0.1.0a6] — 2026-12-22
+
+### Added
+- `vendor/osel_paired.py`: a single-file, standard-library-only (Python 3.9+) MIT reference implementation of osel's paired statistics (exact McNemar, Newcombe paired interval, Wilson, Holm, seeded paired bootstrap, McNemar power) for projects that prefer copying one file to adding a dependency. Tests check it gives exactly the same numbers as osel. New docs page **Copy one file instead of adding a dependency**.
+- `osel power` and `osel.stats.mcnemar_power` / `min_detectable_difference` / `questions_needed`: exact power of the McNemar test, so you can see how big a pass/fail gap a benchmark can resolve (e.g. HumanEval at 15% disagreement: 8.7 points). New docs page **Power**.
+- `osel import promptfoo RESULTS.json` and `osel.import_promptfoo(...)`: turn one (prompt, provider) column of a promptfoo `eval -o results.json` file (results format versions 2 and 3) into an osel run with per-test `pass`, `score` and named assertion metrics, so two promptfoo evals can be compared test by test with exact McNemar statistics. Tests are paired by `testIdx` plus a hash of their vars; `--prompt`/`--provider`/`--column` pick a column. New guide **Compare two promptfoo runs**.
+
+### Docs
+- New 45-minute class notebook `examples/notebooks/is-my-model-really-better.ipynb` (paired tests, McNemar, power on small benchmarks, Holm; Colab-ready) and an instructor guide, **Teaching** (`docs/teaching.md`).
+
+## [0.1.0a5] — 2026-12-21
+
+### Added
+- `osel import lm-eval SAMPLES.jsonl` and `osel.import_lm_eval(...)`: turn an lm-evaluation-harness `--log_samples` file into an osel run, using lm-eval's own per-sample scores (no re-scoring), so two lm-eval runs can be compared with osel's paired statistics. Dataset identity comes from lm-eval's `doc_hash`/`target_hash`, not the prompt (#80).
+- `osel check --require-ci --p-adjust holm` optionally corrects for multiple metrics and reports missing p-values (#77).
+
+### Docs
+- New page **Leaderboard ties**: for 27 public benchmarks, which models are statistically tied with #1 (14 of 27 have at least one), from `research/leaderboard-audit/tied_groups.py` (#107).
+
+## [0.1.0a4] — 2026-12-20
+
+### Added
+- `osel compare-repeated --baseline RUN... --current RUN...` and `osel.compare_repeated(...)`: compare several runs per side on the same dataset. Reports the paired interval of per-example averaged scores and splits the standard error into run-to-run (prediction) and data noise (Wang, arXiv 2512.21326).
+- `osel run list --json` prints a machine-readable array of stored runs (`run_id`, `created_at`, `name`, `path`), oldest first; an empty store prints `[]` (#26).
+- `osel eval run --quiet` prints only the saved-run line; the run record and exit code are unchanged (#2).
+- `regex_match` built-in metric: 1 if the prediction fully matches the reference regex; an invalid pattern is a metric error (#3).
+
+## [0.1.0a3] — 2026-12-13
+
+### Added
+- GitLab CI example in `docs/ci-integration.md` (#52).
+- `--paired-method auto` for `osel compare` and `osel check` (and `compare_runs(..., paired_method="auto")`): pass/fail metrics get an exact paired interval (Newcombe score interval) and an exact McNemar p-value instead of the bootstrap, which is too narrow on small eval sets. Comparison output gains `paired_method`, `discordant_b`, `discordant_c` and `mcnemar_p`. The default is unchanged (`bootstrap`); a warning suggests `auto` when a metric is pass/fail.
+
 ## [0.1.0a2] — 2026-12-10
 
 ### Added

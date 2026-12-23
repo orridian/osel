@@ -11,6 +11,7 @@ from osel.errors import IncompatibleRunsError, InvalidInputError
 from osel.record import RunRecord
 
 EPS = 1e-12
+PAIRED_METHODS = ("bootstrap", "auto")
 
 
 @dataclass
@@ -32,6 +33,13 @@ class MetricComparison:
     ci_excludes_zero: bool | None = None
     # Why ci_excludes_zero is None although paired scores exist (interval not informative).
     ci_note: str | None = None
+    # How the paired interval was computed: "bootstrap" or "exact-binary" (paired_method="auto").
+    paired_method: str | None = None
+    # Exact-binary only: discordant counts (baseline 1 -> current 0, baseline 0 -> current 1)
+    # and the exact two-sided McNemar p-value.
+    discordant_b: int | None = None
+    discordant_c: int | None = None
+    mcnemar_p: float | None = None
 
     def degradation(self) -> float:
         """How much worse current is than baseline (positive = worse)."""
@@ -51,6 +59,7 @@ class Comparison:
     new_in_current: list[str] = field(default_factory=list)
     confidence: float = 0.95
     warnings: list[str] = field(default_factory=list)
+    paired_method: str = "bootstrap"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -113,6 +122,12 @@ def _comparison_warnings(results: list[MetricComparison], confidence: float) -> 
     for mc in results:
         if mc.ci_note is not None:
             out.append(f"metric {mc.metric!r}: {mc.ci_note}; treat its interval as not informative")
+        elif mc.paired_method == "exact-binary":
+            if 0 < mc.paired_n < stats.SMALL_SAMPLE:
+                out.append(
+                    f"metric {mc.metric!r}: only {mc.paired_n} paired examples; the exact interval "
+                    "is valid but wide, so small changes cannot be detected"
+                )
         elif 0 < mc.paired_n < stats.SMALL_SAMPLE:
             out.append(
                 f"metric {mc.metric!r}: only {mc.paired_n} paired examples; "
@@ -155,11 +170,20 @@ def compare_runs(
     confidence: float | None = None,
     n_resamples: int | None = None,
     seed: int | None = None,
+    paired_method: str = "bootstrap",
 ) -> Comparison:
     """Compare two runs. Raises IncompatibleRunsError unless allow_incompatible is set.
 
     Paired statistics are computed only for compatible runs, over example IDs scored in both.
+
+    ``paired_method``: ``"bootstrap"`` (default, unchanged behaviour) uses a seeded percentile
+    bootstrap for every metric. ``"auto"`` uses the exact method (Newcombe score interval plus
+    McNemar p-value) for metrics whose paired scores are all 0/1, and the bootstrap otherwise.
     """
+    if paired_method not in PAIRED_METHODS:
+        raise InvalidInputError(
+            f"unknown paired method {paired_method!r}", [f"choose one of: {', '.join(PAIRED_METHODS)}"]
+        )
     for label, run in (("baseline", baseline), ("current", current)):
         _require_finite_scores(label, run)
     issues = compatibility_issues(baseline, current)
@@ -173,6 +197,7 @@ def compare_runs(
 
     shared = [m for m in baseline.metrics if m in current.metrics]
     results: list[MetricComparison] = []
+    hint_binary: list[str] = []
     for i, name in enumerate(shared):
         hib = bool(current.metrics[name].get("higher_is_better", True))
         b_agg = baseline.aggregates.get(name, {})
@@ -194,27 +219,57 @@ def compare_runs(
         if compatible:
             b_scores, c_scores = baseline.scores_by_id(name), current.scores_by_id(name)
             ids = sorted(set(b_scores) & set(c_scores))
-            paired = stats.paired_difference(
-                [b_scores[k] for k in ids],
-                [c_scores[k] for k in ids],
-                confidence=conf,
-                n_resamples=samples,
-                seed=base_seed + i,
-            )
-            if paired is not None:
-                mc.paired_n = paired.n
-                mc.paired_mean_diff = paired.mean_diff
-                if paired.interval is not None:
-                    mc.paired_ci_low = paired.interval.low
-                    mc.paired_ci_high = paired.interval.high
-                    mc.ci_excludes_zero = paired.interval.excludes_zero()
-                mc.ci_note = _uninformative_ci_reason(paired, conf)
-                if mc.ci_note is not None:
-                    mc.ci_excludes_zero = None
+            b_vals = [b_scores[k] for k in ids]
+            c_vals = [c_scores[k] for k in ids]
+            binary = stats.is_binary(b_vals) and stats.is_binary(c_vals)
+            if paired_method == "auto" and binary:
+                exact = stats.paired_binary(b_vals, c_vals, confidence=conf)
+                if exact is not None:
+                    mc.paired_method = "exact-binary"
+                    mc.paired_n = exact.n
+                    mc.paired_mean_diff = exact.mean_diff
+                    mc.paired_ci_low = exact.interval.low
+                    mc.paired_ci_high = exact.interval.high
+                    mc.ci_excludes_zero = exact.interval.excludes_zero()
+                    mc.discordant_b = exact.discordant_b
+                    mc.discordant_c = exact.discordant_c
+                    mc.mcnemar_p = exact.mcnemar_p
+                    if exact.n < 2:
+                        mc.ci_note = f"only {exact.n} paired example: uncertainty cannot be estimated"
+                        mc.ci_excludes_zero = None
+            else:
+                paired = stats.paired_difference(
+                    b_vals,
+                    c_vals,
+                    confidence=conf,
+                    n_resamples=samples,
+                    seed=base_seed + i,
+                )
+                if paired is not None:
+                    mc.paired_method = "bootstrap"
+                    mc.paired_n = paired.n
+                    mc.paired_mean_diff = paired.mean_diff
+                    if paired.interval is not None:
+                        mc.paired_ci_low = paired.interval.low
+                        mc.paired_ci_high = paired.interval.high
+                        mc.ci_excludes_zero = paired.interval.excludes_zero()
+                    mc.ci_note = _uninformative_ci_reason(paired, conf)
+                    if mc.ci_note is not None:
+                        mc.ci_excludes_zero = None
+                    if binary and paired.n > 0:
+                        hint_binary.append(name)
         results.append(mc)
 
+    warnings = _comparison_warnings(results, conf)
+    if hint_binary:
+        warnings.append(
+            f"metric(s) {', '.join(repr(m) for m in hint_binary)} are pass/fail (0/1); the bootstrap "
+            "interval can be too narrow for small samples. Consider --paired-method auto "
+            "(exact interval; see docs/statistics.md)"
+        )
     return Comparison(
-        warnings=_comparison_warnings(results, conf),
+        paired_method=paired_method,
+        warnings=warnings,
         baseline_run=baseline.run_id,
         current_run=current.run_id,
         compatible=compatible,
@@ -234,12 +289,25 @@ class Regression:
     reason: str
 
 
+def _holm_adjusted(metrics: list[MetricComparison]) -> dict[str, float]:
+    """Adjust all available p-values before filtering by direction or tolerance."""
+    ranked = sorted((mc.mcnemar_p, mc.metric) for mc in metrics if mc.mcnemar_p is not None)
+    adjusted: dict[str, float] = {}
+    running_max = 0.0
+    for rank, (p, name) in enumerate(ranked):
+        # The step-down procedure cannot reject a hypothesis after a non-rejection.
+        running_max = max(running_max, (len(ranked) - rank) * p)
+        adjusted[name] = min(1.0, running_max)
+    return adjusted
+
+
 def find_regressions(
     comparison: Comparison,
     *,
     tolerance: float = 0.0,
     per_metric: dict[str, float] | None = None,
     require_ci: bool = False,
+    p_adjust: str = "none",
     max_new_errors: int = 0,
 ) -> list[Regression]:
     """Return metrics that regressed.
@@ -253,8 +321,14 @@ def find_regressions(
       rule a system that crashes on hard examples could *improve* its mean;
     - its mean degraded by more than the allowed tolerance (``tolerance``, overridden per
       metric by ``per_metric``). With ``require_ci`` this rule also needs the paired CI to
-      exclude zero (the degradation is distinguishable from resampling noise).
+      exclude zero. With ``p_adjust="holm"`` it additionally needs a Holm-adjusted
+      McNemar p-value strictly below 1 minus the comparison confidence.
     """
+    if p_adjust not in ("none", "holm"):
+        raise InvalidInputError(f"Unknown p_adjust: {p_adjust!r}")
+    if p_adjust == "holm" and not require_ci:
+        raise InvalidInputError("--p-adjust holm requires --require-ci")
+    adjusted = _holm_adjusted(comparison.metrics) if p_adjust == "holm" else None
     limits = per_metric or {}
     out: list[Regression] = [
         Regression(m, float("inf"), limits.get(m, tolerance), "metric missing in current run")
@@ -284,6 +358,10 @@ def find_regressions(
             continue
         if require_ci and mc.ci_excludes_zero is not True:
             continue
+        if adjusted is not None:
+            p = adjusted.get(mc.metric)
+            if p is None or 1.0 - p <= comparison.confidence:
+                continue
         out.append(
             Regression(mc.metric, deg, allowed, f"mean degraded by {deg:.6g} (allowed {allowed:g})")
         )
