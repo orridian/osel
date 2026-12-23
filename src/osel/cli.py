@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from osel import __version__
-from osel._outputs import refuse_input_overwrite, temporary_path
+from osel._outputs import refuse_input_overwrite
 from osel.compare import compare_runs, find_regressions
 from osel.config import load_config
 from osel.dataset import validate_dataset
@@ -35,6 +35,7 @@ from osel.report import (
     render_check,
     render_comparison,
     render_run,
+    render_run_csv,
     render_run_markdown,
     run_summary,
     to_json,
@@ -54,7 +55,6 @@ def _check_run_output(output: str | None, inputs: Sequence[str | Path | None]) -
     """Refuse ``--output`` for a run record if saving it would replace an input. Call before any work."""
     if output:
         refuse_input_overwrite(output, inputs)
-        refuse_input_overwrite(temporary_path(Path(output)), inputs, flag="the temporary file for --output")
 
 
 # --- commands -------------------------------------------------------------------------------
@@ -261,10 +261,14 @@ def cmd_report(args: argparse.Namespace) -> int:
         text = to_json(record.to_dict() if args.full else run_summary(record))
     elif args.format == "markdown":
         text = render_run_markdown(record)
+    elif args.format == "csv":
+        text = render_run_csv(record)
     else:
         text = render_run(record)
     if args.output:
-        Path(args.output).write_text(text + "\n", encoding="utf-8")
+        # Keep newlines inside quoted CSV cells as they are (Windows would write \r\n).
+        newline = "" if args.format == "csv" else None
+        Path(args.output).write_text(text + "\n", encoding="utf-8", newline=newline)
         _out(f"Report written to {args.output}")
     else:
         _out(text)
@@ -608,7 +612,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     rp = sub.add_parser("report", help="export a report for a run")
     rp.add_argument("run")
-    rp.add_argument("--format", choices=["json", "text", "markdown"], default="text")
+    rp.add_argument("--format", choices=["json", "text", "markdown", "csv"], default="text")
     rp.add_argument("--full", action="store_true", help="JSON: include per-example results")
     rp.add_argument("--output", "-o")
     rp.set_defaults(func=cmd_report)

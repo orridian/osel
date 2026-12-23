@@ -114,12 +114,16 @@ def test_imports_keep_their_results_file(
     _refused(["import", tool, str(source), *extra, "-o", str(out)], store, source, capsys)
 
 
-def test_the_temporary_file_does_not_replace_an_input(
-    tmp_path: Path, store: RunStore, fixtures: Path, capsys
+def test_an_input_named_like_an_old_temporary_file_is_accepted_and_kept(
+    tmp_path: Path, store: RunStore, fixtures: Path
 ):
-    source = tmp_path / "out.json.tmp"  # what save_run writes before renaming to out.json
+    source, out = tmp_path / "out.json.tmp", tmp_path / "out.json"
     shutil.copy(fixtures / IMPORTS["promptfoo"][0], source)
-    _refused(["import", "promptfoo", str(source), "-o", str(tmp_path / "out.json")], store, source, capsys)
+    before = source.read_bytes()
+    assert main(["--store", str(store.root), "import", "promptfoo", str(source), "-o", str(out)]) == 0
+    assert source.read_bytes() == before
+    assert isinstance(json.loads(out.read_text(encoding="utf-8")), dict)
+    assert sorted(p.name for p in tmp_path.glob("*.tmp")) == ["out.json.tmp"]  # nothing left behind
 
 
 def test_unrelated_files_are_still_overwritten(tmp_path: Path, store: RunStore, make_eval, fixtures: Path):
