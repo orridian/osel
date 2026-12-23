@@ -90,6 +90,8 @@ OSEL (Open Source Engineering Lab) is the flagship initiative of [Orridian](http
 
 Live docs: **https://orridian.github.io/osel/docs/**. Source in [docs/](docs/) (built with MkDocs: `pip install -e ".[docs]" && mkdocs serve`).
 
+Demo repositories to copy: [pytest](https://github.com/orridian/osel-pytest-ci-demo), [promptfoo](https://github.com/orridian/osel-promptfoo-demo), [Inspect AI](https://github.com/orridian/osel-inspect-ai-demo) and [RAG](https://github.com/orridian/osel-rag-regression-demo).
+
 New here? Start with the tutorial [Did your model actually improve?](https://orridian.github.io/osel/docs/tutorial-paired-ci/) or the [scikit-learn guide](https://orridian.github.io/osel/docs/howto-sklearn/).
 
 ## Project
