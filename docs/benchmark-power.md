@@ -1,3 +1,8 @@
+---
+title: "How big a gap can HumanEval, MMLU and other benchmarks detect?"
+description: "For 69 AI benchmarks, the smallest accuracy gap between two models that the benchmark detects reliably, using the exact McNemar test."
+---
+
 # How big a gap can each benchmark detect?
 
 When two models are scored on the same questions, a benchmark can only separate them if the accuracy gap is large compared with its noise. This page lists, for 69 widely used AI benchmarks, the **smallest accuracy gap that the benchmark detects reliably**: with 80% probability (power), using the two-sided exact McNemar test at alpha 0.05, the paired test that `osel compare` reports.

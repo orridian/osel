@@ -11,6 +11,11 @@
 | `cannot import module 'my_system'` | Module not on the Python path | Add `python_path: ["."]` (relative to the config) |
 | `only N scored examples; bootstrap intervals are unreliable` | Small dataset | Add examples. Treat the intervals as rough |
 | `run reference 'abc' is ambiguous` | Prefix matches several runs | Use a longer prefix or the file path |
+| `unsupported run schema_version None` | `osel compare` was given a promptfoo results file, not an osel run | Import each file first: [promptfoo guide](howto-promptfoo.md) |
+| `run file … is not valid JSON: Extra data` | `osel compare` was given a JSON Lines file, such as lm-eval samples or your own scores | Import it first: [lm-eval guide](howto-lm-eval.md), or [your own scores](compare-scores.md) |
+| `run file old.csv is not valid JSON` or `unsupported dataset format '.csv'` | osel commands do not read CSV | Use the [short script for CSV scores](compare-scores.md) |
+| `unknown field(s) 'score'` | The file holds scores, not a dataset | Use the [short script for scores](compare-scores.md) |
+| `invalid choice: 'agreement'` or `'lighteval'` | The command is newer than the PyPI release | Install from source: `pip install "git+https://github.com/orridian/osel.git"` |
 | `internal error` (exit 3) | A bug in osel | Re-run with `OSEL_DEBUG=1`, remove secrets, and open a bug report |
 
 ## Missing or extra prediction ids

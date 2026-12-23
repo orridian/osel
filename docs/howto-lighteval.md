@@ -1,3 +1,8 @@
+---
+title: "Is the gap between two models real? Compare two lighteval runs"
+description: "Compare two Hugging Face lighteval runs from their --save-details files, question by question, with an exact paired interval and McNemar test."
+---
+
 # Compare two lighteval runs
 
 [lighteval](https://github.com/huggingface/lighteval) reports one score per task. When two models
