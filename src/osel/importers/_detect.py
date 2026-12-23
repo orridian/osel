@@ -1,7 +1,7 @@
 """Recognise another tool's results file that was given where a run was expected (internal).
 
 Used only after a file failed to load as a run. It looks at the file's structure, imports nothing and
-never raises: an unrecognised file gives ``None`` and the caller keeps its original error.
+never raises: for a file it cannot say anything about it gives ``None`` and the caller keeps its error.
 """
 
 from __future__ import annotations
@@ -10,11 +10,22 @@ import csv
 import json
 import os
 import shlex
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from osel import _jsonio
-from osel.importers.scores import file_format, separator_advice, show_columns, wrong_separator
+from osel.errors import InvalidInputError
+from osel.importers.scores import (
+    decode,
+    file_format,
+    leaves,
+    read_bytes,
+    row_paths,
+    separator_advice,
+    show_columns,
+    wrong_separator,
+)
 
 _LABELS = {
     "promptfoo": "a promptfoo results file",
@@ -23,6 +34,7 @@ _LABELS = {
     "lighteval": "a lighteval details file",
     "scores": "a file of scores, one row per question",
 }
+_DOCS = "https://orridian.github.io/osel/docs/compare-scores/"
 
 
 def _quote(path: str, windows: bool = os.name == "nt") -> str:
@@ -30,6 +42,20 @@ def _quote(path: str, windows: bool = os.name == "nt") -> str:
         return shlex.quote(path)
     # Double quotes work in cmd, PowerShell and Git Bash, which drops an unquoted backslash.
     return path if all(c.isalnum() or c in "/:._-+" for c in path) else f'"{path}"'
+
+
+def command(args: list[str]) -> str | None:
+    """The shell command, or None if an argument (it may come from the file) is not safe to paste."""
+    if any(c in "$`%\"" or not c.isprintable() for arg in args for c in arg):
+        return None
+    if any(arg.endswith("\\") for arg in args):  # it would escape the closing quote
+        return None
+    return " ".join(_quote(a) for a in args)
+
+
+def path_argument(path: str) -> str:
+    """The path, spelled so that it cannot be taken for an option."""
+    return f"./{path}" if path.startswith("-") else path
 
 
 def _tool(obj: dict[str, Any]) -> str | None:
@@ -46,102 +72,143 @@ def _tool(obj: dict[str, Any]) -> str | None:
     return None
 
 
-def _score_columns(path: Path, text: str) -> tuple[list[str], str] | None:
-    """Column names and any separator advice, if the file looks like one row per question with a score."""
+@dataclass
+class _Found:
+    source: str | None  # an `osel import` source; None: not a run, and nothing to import was found
+    options: list[str] = field(default_factory=list)
+    note: str = ""
+    fixes: list[str] = field(default_factory=list)
+
+
+def _column_options(columns: list[str]) -> tuple[list[str], str]:
+    options = [] if "id" in columns else ["--id", "COLUMN"]
+    options += [] if "score" in columns else ["--score", "COLUMN"]
+    return options, f"\n  Replace COLUMN with one of: {show_columns(columns)}" if options else ""
+
+
+def _graded(row: dict[str, Any]) -> bool:
+    """Whether a JSON row has something like a score, unlike a row of a dataset."""
+    values = leaves(row)
+    not_scores = ("id", "input", "output", "reference")
+    return "score" in values or any(
+        isinstance(v, (int, float)) for k, v in values.items() if k not in not_scores
+    )
+
+
+def _json_scores(data: Any, single_row: bool) -> _Found | None:
+    if isinstance(data, list):
+        if data and all(isinstance(row, dict) for row in data) and _graded(data[0]):
+            return _Found("scores", *_column_options(list(leaves(data[0]))))
+        return None
+    if single_row and len(data) > 1 and _graded(data):
+        return _Found("scores", *_column_options(list(leaves(data))))
+    paths = [p for p in row_paths(data) if _graded(_at(data, p)[0])]
+    if len(paths) == 1:
+        options, note = _column_options(list(leaves(_at(data, paths[0])[0])))
+        return _Found("scores", ["--rows", paths[0], *options], note)
+    if paths:
+        return _Found("scores", ["--rows", "KEY"], f"\n  Replace KEY with one of: {show_columns(paths)}")
+    return None
+
+
+def _at(data: dict[str, Any], path: str) -> Any:
+    if path in data:
+        return data[path]
+    value: Any = data
+    for key in path.split("."):
+        value = value[key]
+    return value
+
+
+def _table_scores(path: Path, text: str) -> _Found | None:
     first = next((line for line in text.split("\n") if line.strip()), "")
-    fmt = file_format(path, text)
-    if fmt == "JSON Lines":
-        try:
-            row = _jsonio.loads(first)
-        except ValueError:
-            return None
-        if not isinstance(row, dict):
-            return None
-        graded = "score" in row or (
-            not {"input", "output"} & set(row) and any(isinstance(v, (int, float)) for v in row.values())
-        )
-        return (list(row), "") if graded and len(row) > 1 else None
-    delimiter = "\t" if fmt == "TSV" else ","
-    advice = ""
+    delimiter = "\t" if file_format(path, text) == "TSV" else ","
+    fixes = []
     try:
         header = next(csv.reader([first], delimiter=delimiter), [])
         separator = wrong_separator(header, delimiter)
         if separator is not None:
-            advice = separator_advice(separator)
+            fixes = [separator_advice(separator)]
             header = next(csv.reader([first], delimiter=separator), [])
     except csv.Error:
         return None
     columns = [c.strip() for c in header]
-    by_name = path.suffix.lower() in (".csv", ".tsv", ".tab")
-    if by_name or (len(columns) > 1 and {"id", "score"} & set(columns)):
-        return (columns, advice) if columns else None
+    by_name = path.name.lower().removesuffix(".gz").endswith((".csv", ".tsv", ".tab"))
+    if columns and (by_name or (len(columns) > 1 and {"id", "score"} & set(columns))):
+        options, note = _column_options(columns)
+        return _Found("scores", options, note, fixes)
     return None
 
 
-def _recognise(path: Path) -> tuple[str, list[str], str] | None:
-    """The import source, the columns of a scores file, and what to fix in the file first."""
-    with path.open("rb") as fh:
-        magic = fh.read(4)
-    if magic == b"PAR1":
-        return "lighteval", [], ""
-    utf16 = magic[:2] in (b"\xff\xfe", b"\xfe\xff")
-    fixes = ["it is a UTF-16 file; save it as UTF-8"] if utf16 else []
-    text = path.read_text(encoding="utf-16" if utf16 else "utf-8").removeprefix("\ufeff")
+def _json(path: Path, text: str) -> _Found | None:
     is_document = True
     try:
         data = _jsonio.loads(text)
     except json.JSONDecodeError:
         is_document = False
-        try:
-            data = _jsonio.loads(next((line for line in text.split("\n") if line.strip()), ""))
-        except ValueError:
-            data = None
-    if isinstance(data, list) and data and isinstance(data[0], dict):
-        # Only the lighteval importer reads a JSON array.
-        return ("lighteval", [], "; ".join(fixes)) if _tool(data[0]) == "lighteval" else None
+        data = _jsonio.loads(next(line for line in text.split("\n") if line.strip()))
     if isinstance(data, dict):
         if "run_id" in data:
             return None
         tool = _tool(data)
-        if tool is not None:
-            return tool, [], "; ".join(fixes)
-        if is_document and path.suffix.lower() == ".json" and not {"id", "score"} <= set(data):
-            return None
-    elif is_document:
+    else:
+        # Of the other tools' importers, only lighteval's reads a JSON array.
+        first = data[0] if isinstance(data, list) and data else None
+        tool = "lighteval" if isinstance(first, dict) and _tool(first) == "lighteval" else None
+    if tool is not None:
+        return _Found(tool)
+    if not isinstance(data, (dict, list)):
         return None
-    found = _score_columns(path, text)
-    if found is None:
-        return None
-    columns, advice = found
-    return "scores", columns, "; ".join([*fixes, *([advice] if advice else [])])
+    found = None
+    if is_document or isinstance(data, dict):
+        lines = not is_document or file_format(path, text) == "JSON Lines"
+        found = _json_scores(data, single_row=lines or ("id" in data and "score" in data))
+    if found is None and not (isinstance(data, dict) and "schema_version" in data):
+        found = _Found(None)
+    return found
+
+
+def _recognise(path: Path) -> _Found | None:
+    content, is_gzip = read_bytes(path)
+    if content[:4] == b"PAR1":
+        found: _Found | None = _Found("lighteval")
+        utf16 = False
+    else:
+        utf16 = content[:2] in (b"\xff\xfe", b"\xfe\xff")
+        text = decode(content, "utf-16" if utf16 else "utf-8")
+        found = _json(path, text) if text.lstrip().startswith(("{", "[")) else _table_scores(path, text)
+    if found is not None and found.source is not None:
+        if is_gzip and found.source != "scores":
+            found.fixes.insert(0, "it is compressed; decompress it")
+        if utf16:
+            found.fixes.insert(0, "it is a UTF-16 file; save it as UTF-8")
+    return found
 
 
 def import_hint(path: Path) -> str | None:
-    """What the file looks like and the command that imports it, or ``None`` if not recognised."""
+    """What the file looks like and the command that imports it, or ``None`` to keep the caller's error."""
     try:
         found = _recognise(path)
+    except InvalidInputError as exc:  # a damaged or too large gzip file
+        return exc.message
     except (OSError, ValueError):
         return None
     if found is None:
         return None
-    source, columns, fix = found
-    options = note = ""
-    if source == "scores":
-        options += "" if "id" in columns else " --id COLUMN"
-        options += "" if "score" in columns else " --score COLUMN"
-        if options:
-            note = f"\n  Replace COLUMN with one of: {show_columns(columns)}"
-    problem = f"{path} is not an osel run; it looks like {_LABELS[source]}."
-    if fix:
-        problem += f"\n  First fix the file: {fix}."
-    name = f"./{path}" if str(path).startswith("-") else str(path)
-    if any(c in name for c in "$`%"):
+    if found.source is None:
         return (
-            f"{problem}\n  Its path contains $, ` or %, which a shell may expand. Rename it, then import it "
-            f"with `osel import {source}`"
+            f"{path} is not an osel run, and osel found no rows with scores in it. "
+            f"To compare your own results, see {_DOCS}"
         )
+    problem = f"{path} is not an osel run; it looks like {_LABELS[found.source]}."
+    if found.fixes:
+        problem += f"\n  First fix the file: {'; '.join(found.fixes)}."
+    name = path_argument(str(path))
     # The output keeps the full input name, so two inputs never share an output and none is overwritten.
-    return (
-        f"{problem} Import it, then use the new file:\n"
-        f"  osel import {source} {_quote(name)}{options} -o {_quote(f'{name}.run.json')}{note}"
-    )
+    line = command(["osel", "import", found.source, name, *found.options, "-o", f"{name}.run.json"])
+    if line is None:
+        return (
+            f"{problem}\n  Its path or a key contains a character that a shell may change, such as $, ` "
+            f"or %. Rename the file, then import it with `osel import {found.source}`{found.note}"
+        )
+    return f"{problem} Import it, then use the new file:\n  {line}{found.note}"

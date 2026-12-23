@@ -41,6 +41,8 @@ from osel.report import (
 )
 from osel.runner import run_evaluation
 
+DEFAULT_STORE = ".osel/runs"
+
 
 def _out(text: str) -> None:
     print(text)
@@ -188,20 +190,55 @@ def cmd_import_lighteval(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _parse_where(items: Sequence[str]) -> dict[str, str]:
+    where: dict[str, str] = {}
+    for item in items:
+        column, sep, value = item.partition("=")
+        if not sep or not column:
+            raise InvalidInputError(f"--where expects COLUMN=VALUE, got {item!r}")
+        if where.setdefault(column, value) != value:
+            raise InvalidInputError(f"--where gives two values for {column!r}; no row can match both")
+    return where
+
+
+def _scores_command(args: argparse.Namespace, rows: str) -> str | None:
+    """The command the user typed, with ``--rows`` added."""
+    from osel.importers import _detect
+
+    options: list[tuple[str, str]] = [("--rows", rows)]
+    options += [("--id", v) for v in args.id or ()]
+    options += [("--score", v) for v in args.score or ()]
+    options += [("--lower-is-better", v) for v in args.lower_is_better or ()]
+    options += [("--where", v) for v in args.where]
+    options += [("--name", args.name)] if args.name else []
+    options += [("-o", _detect.path_argument(args.output))] if args.output else []
+    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else [])]
+    words += ["import", "scores", _detect.path_argument(args.file)]
+    for flag, value in options:
+        words += [f"{flag}={value}"] if value.startswith("-") else [flag, value]
+    return _detect.command(words + (["--json"] if args.json else []))
+
+
 def cmd_import_scores(args: argparse.Namespace) -> int:
     from osel.importers import import_scores
-    from osel.importers.scores import render_summary, summary
+    from osel.importers.scores import RowsNeededError, render_summary, summary
 
     if args.output and Path(args.output).exists() and Path(args.file).exists():
         if Path(args.output).samefile(args.file):
             raise InvalidInputError(f"--output {args.output} is the scores file itself; choose another name")
-    record = import_scores(
-        args.file,
-        id_column=args.id,
-        score_columns=args.score or ("score",),
-        lower_is_better=args.lower_is_better or (),
-        name=args.name,
-    )
+    try:
+        record = import_scores(
+            args.file,
+            id_columns=args.id or "id",
+            score_columns=args.score or "score",
+            lower_is_better=args.lower_is_better or (),
+            rows=args.rows,
+            where=_parse_where(args.where),
+            name=args.name,
+        )
+    except RowsNeededError as exc:
+        line = _scores_command(args, exc.paths[0]) if len(exc.paths) == 1 else None
+        raise InvalidInputError(exc.message + (f":\n  {line}" if line else "")) from None
     path = RunStore(args.store).save(record)
     if args.output:
         save_run(record, args.output)
@@ -513,7 +550,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--version", action="version", version=f"osel {__version__}")
     p.add_argument(
-        "--store", default=".osel/runs", help="run store directory (default: .osel/runs)"
+        "--store", default=DEFAULT_STORE, help="run store directory (default: .osel/runs)"
     )
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
@@ -612,16 +649,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     sc = im.add_parser(
         "scores",
-        help="import your own scores: a CSV, TSV or JSON Lines file with one row per question",
+        help="import your own scores: a CSV, TSV, JSON Lines or JSON file with one row per question",
     )
-    sc.add_argument("file", help="CSV, TSV or JSON Lines file with an id and a score on each row")
     sc.add_argument(
-        "--id", default="id", metavar="COL",
-        help="column that identifies the question (default: id); rows are never paired by row order",
+        "file", help="CSV, TSV, JSON Lines or JSON file (or .gz of one) with an id and a score on each row"
+    )
+    sc.add_argument(
+        "--id", action="append", metavar="COL",
+        help="column that identifies the question (default: id); repeat if it takes several columns; "
+        "rows are never paired by row order",
     )
     sc.add_argument(
         "--score", action="append", metavar="COL",
-        help="column with the score (default: score); repeat for several metrics",
+        help="column with the score (default: score); repeat for several metrics; in JSON a column may be "
+        "a dotted path such as metrics.recall",
+    )
+    sc.add_argument(
+        "--rows", metavar="KEY",
+        help="for a JSON object: key or dotted path of the array that holds the rows",
+    )
+    sc.add_argument(
+        "--where", action="append", default=[], metavar="COL=VALUE",
+        help="keep only rows where COL is exactly VALUE (repeatable; all must match)",
     )
     sc.add_argument(
         "--lower-is-better", action="append", metavar="COL",

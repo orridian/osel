@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import math
 import shlex
@@ -70,12 +71,12 @@ def test_formats_give_the_same_run(tmp_path: Path, name: str, text: str):
 def test_named_columns_several_metrics_and_direction(tmp_path: Path):
     p = _file(tmp_path, "qid,ok,latency,note\n1,1,3.5,x\n2,0,2.5,y\n")
     rec = osel.import_scores(
-        p, id_column="qid", score_columns=["latency", "ok", "ok"], lower_is_better=["latency"], name="v2"
+        p, id_columns="qid", score_columns=["latency", "ok", "ok"], lower_is_better=["latency"], name="v2"
     )
     assert rec.name == "v2"
     assert {m: v["higher_is_better"] for m, v in rec.metrics.items()} == {"latency": False, "ok": True}
     assert _scores(rec, "latency") == {"1": 3.5, "2": 2.5}
-    assert osel.import_scores(p, id_column="qid", score_columns="ok").aggregates["ok"]["mean"] == 0.5
+    assert osel.import_scores(p, id_columns="qid", score_columns="ok").aggregates["ok"]["mean"] == 0.5
 
 
 def test_quoted_newlines_commas_and_very_large_fields(tmp_path: Path):
@@ -175,7 +176,7 @@ def test_missing_score_column_lists_the_columns(tmp_path: Path, capsys):
 
 def test_duplicate_ids(tmp_path: Path, capsys):
     err = _refused(tmp_path, capsys, "id,score\nq1,1\nq2,1\nq1,0\n")
-    assert "'q1'" in err and "lines 2 and 4" in err and "average" in err and "keep one" in err
+    assert "'q1'" in err and "line 2 and line 4" in err and "average" in err and "keep one" in err
     err = _refused(tmp_path, capsys, '{"id": 1, "score": 1}\n{"id": "1", "score": 0}\n', name="s.jsonl")
     assert "'1'" in err
 
@@ -224,7 +225,13 @@ def test_a_column_without_any_score(tmp_path: Path, capsys):
         ("s.csv", b"\x00\x01PAR1\x00", ""),
         ("s.jsonl", '{"id": "q1", "score": 1}\n{oops\n', "line 2"),
         ("s.jsonl", "[1]\n", "line 1"),
-        ("s.json", '[\n{"id": "q1", "score": 1}\n]\n', "one object per line"),
+        ("s.jsonl", '[\n{"id": "q1", "score": 1}\n]\n', "one object per line"),
+        ("s.json", '[{"id": "q1", "score": 1}, 5]', "row 2"),
+        ("s.json", "[]", "no rows"),
+        ("s.json", "5", "array"),
+        ("s.json", '[\n{"id": "q1" "score": 1}]', "line 2"),
+        ("s.json", '[{"id": "q1", "score": 1, "score": 0}]', "more than one"),
+        ("s.json", "[" * 100_000, "nested"),
         ("s.jsonl", '{"id": "q1", "score": 1, "score": 0}\n', "more than one"),
         ("s.jsonl", '{"id": null, "score": 1}\n', "id"),
         ("s.jsonl", '{"id": 1.5, "score": 1}\n', "id"),
@@ -273,7 +280,7 @@ def test_cli_states_what_it_assumed(tmp_path: Path, capsys):
     assert osel.load_run(tmp_path / "old.json").config["importer"] == "scores"
     assert main([*args, "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
-    assert data["import"]["rows"] == 2 and data["import"]["id_column"] == "id"
+    assert data["import"]["rows"] == 2 and data["import"]["id_columns"] == ["id"]
     assert [c["unscored"] for c in data["import"]["score_columns"]] == [0, 1]
 
 
@@ -353,6 +360,180 @@ def test_row_number_ids_get_one_note(tmp_path: Path, capsys, ids: list[str]):
 def test_other_ids_get_no_row_number_note(tmp_path: Path, ids: list[str]):
     rec = osel.import_scores(_file(tmp_path, "id,score\n" + "".join(f"{i},1\n" for i in ids)))
     assert not any("row numbers" in w for w in rec.warnings)
+
+
+# --- JSON documents, dotted paths and several id columns -------------------------------------------
+
+ROWS = [{"id": "q1", "score": 1}, {"id": "q2", "score": 0.25}]
+
+
+@pytest.mark.parametrize("indent", [None, 2])
+@pytest.mark.parametrize(
+    ("data", "rows"),
+    [
+        (ROWS, None),
+        ({"meta": {"n": 2}, "rows": ROWS}, "rows"),
+        ({"results": {"rows": ROWS}, "other": [1]}, "results.rows"),
+        ({"a.b": ROWS, "a": {"b": [{"id": "x", "score": 0}]}}, "a.b"),  # a literal key wins
+    ],
+)
+def test_json_documents(tmp_path: Path, data, rows, indent):
+    rec = osel.import_scores(_file(tmp_path, json.dumps(data, indent=indent), "s.json"), rows=rows)
+    assert _scores(rec) == {"q1": 1.0, "q2": 0.25}
+    assert rec.config["format"] == "JSON" and rec.config["rows_path"] == rows
+
+
+def test_json_lines_named_json_still_work(tmp_path: Path):
+    for text in ("\n".join(map(json.dumps, ROWS)), json.dumps(ROWS[0])):
+        rec = osel.import_scores(_file(tmp_path, text, "s.json"))
+        assert _scores(rec)["q1"] == 1.0
+
+
+def test_missing_rows_prints_a_command_that_works(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    rows = [{"qid": "a", "arm": "x y", "ok": True}, {"qid": "a", "arm": "z", "ok": False}]
+    _file(tmp_path, json.dumps({"meta": {}, "my rows": rows}), "-r.json")
+    args = ["import", "scores", "--id", "qid", "--score", "ok", "--where", "arm=x y", "-o", "o.json"]
+    assert main([*args, "--", "-r.json"]) == 2
+    err = capsys.readouterr().err
+    assert "one JSON object" in err
+    (command,) = _commands(err)
+    assert command[command.index("--rows") + 1] == "my rows"
+    assert main(command) == 0
+    assert _scores(osel.load_run(tmp_path / "o.json"), "ok") == {"a": 1.0}
+
+
+def test_rows_errors(tmp_path: Path, capsys):
+    two = json.dumps({"a": ROWS, "b": ROWS})
+    err = _refused(tmp_path, capsys, two, name="s.json")
+    assert "'a', 'b'" in err and "osel import" not in err
+    err = _refused(tmp_path, capsys, two, "--rows", "c", name="s.json")
+    assert "'c'" in err and "'a', 'b'" in err
+    assert "not an array" in _refused(tmp_path, capsys, '{"a": 5}', "--rows", "a", name="s.json")
+    assert "--rows" in _refused(tmp_path, capsys, json.dumps(ROWS), "--rows", "a", name="s.json")
+    assert "--rows" in _refused(tmp_path, capsys, "id,score\nq1,1\n", "--rows", "a")
+    lines = "\n".join(map(json.dumps, ROWS))
+    for name in ("s.jsonl", "s.json"):
+        assert "--rows" in _refused(tmp_path, capsys, lines, "--rows", "a", name=name)
+    # A key from the file is never printed inside a command that a shell could expand.
+    err = _refused(tmp_path, capsys, json.dumps({'x" & $(calc)': ROWS}), name="s.json")
+    assert "osel import" not in err
+
+
+def test_dotted_columns_follow_nested_objects(tmp_path: Path):
+    rows = [
+        {"q": {"id": 1}, "metrics": {"recall": 0.5}, "ok.now": True, "ok": {"now": False}},
+        {"q": {"id": 2}, "metrics": {"recall": None}, "ok": {"now": True}},
+        {"q": {"id": 3}, "metrics": 7, "ok.now": False},
+        {"q": {"id": 4}, "metrics": {"recall": 0}},
+    ]
+    rec = osel.import_scores(
+        _file(tmp_path, json.dumps(rows), "s.json"),
+        id_columns="q.id", score_columns=["metrics.recall", "ok.now"],
+    )
+    assert _scores(rec, "metrics.recall") == {"1": 0.5, "4": 0.0}
+    # "ok.now" is a literal key in some row, so it is the literal key in every row.
+    assert _scores(rec, "ok.now") == {"1": 1.0, "3": 0.0}
+
+
+def test_dots_in_a_csv_header_are_literal(tmp_path: Path, capsys):
+    p = _file(tmp_path, "id,m.r\nq1,1\n")
+    assert _scores(osel.import_scores(p, score_columns="m.r"), "m.r") == {"q1": 1.0}
+    err = _refused(tmp_path, capsys, '[{"id": "q1", "m": {"r": 1, "s": 2}}]', "--score", "m.x", name="s.json")
+    assert "'m.r', 'm.s'" in err
+
+
+def test_several_id_columns(tmp_path: Path, capsys):
+    text = "conv,turn,score\na,1,1\na,2,0\nb,1,1\n"
+    rec = osel.import_scores(_file(tmp_path, text), id_columns=["conv", "turn"])
+    assert _scores(rec) == {'["a", "1"]': 1.0, '["a", "2"]': 0.0, '["b", "1"]': 1.0}
+    assert "repeat --id" in _refused(tmp_path, capsys, text, "--id", "conv")
+    split = "x,y,score\na b,c,1\na,b c,0\n"  # joined with a space, these two would be the same
+    assert len(_scores(osel.import_scores(_file(tmp_path, split), id_columns=["x", "y"]))) == 2
+    assert "empty id" in _refused(tmp_path, capsys, "x,y,score\na,,1\n", "--id", "x", "--id", "y")
+
+
+# --- row filter ------------------------------------------------------------------------------------
+
+
+def test_where_keeps_one_variant(tmp_path: Path, capsys):
+    text = "id,arm,split,score\n1,a,t,1\n2,a,t,0\n1,b,t,0\n2,b,t,1\n3,b,u,1\n"
+    p = _file(tmp_path, text)
+    assert "--where" in _refused(tmp_path, capsys, text)
+    args = ["--store", str(tmp_path / "store"), "import", "scores", str(p)]
+    out_file = str(tmp_path / "o.json")
+    assert main([*args, "--where", "arm=b", "--where", "split=t", "-o", out_file]) == 0
+    out = capsys.readouterr().out
+    assert "filter arm = 'b' and split = 't': 2 rows kept, 3 dropped" in out
+    assert "just row numbers" in out  # checked on the rows that were kept
+    rec = osel.load_run(out_file)
+    assert _scores(rec) == {"1": 0.0, "2": 1.0}
+    assert rec.config["where"] == [{"column": "arm", "value": "b"}, {"column": "split", "value": "t"}]
+    assert (rec.config["rows"], rec.config["rows_dropped"]) == (2, 3)
+
+
+@pytest.mark.parametrize(
+    ("value", "kept"),
+    [("true", "a"), ("3", "b"), ("0.5", "c"), ("", "de"), ("x=y", "f"), ("True", "g"), ("3.0", "h")],
+)
+def test_where_compares_json_values_as_text(tmp_path: Path, value: str, kept: str):
+    values = [True, 3, 0.5, None, "", "x=y", "True", 3.0, [1], {"k": 1}]
+    rows = [{"id": i, "v": v, "score": 1} for i, v in zip("abcdefghij", values, strict=True)]
+    p = _file(tmp_path, json.dumps(rows), "s.json")
+    assert "".join(_scores(osel.import_scores(p, where={"v": value}))) == kept
+
+
+def test_where_accepts_python_values(tmp_path: Path):
+    p = _file(tmp_path, '[{"id": "a", "v": {"w": true}, "score": 1}, {"id": "b", "score": 1}]', "s.json")
+    assert list(_scores(osel.import_scores(p, where={"v.w": True}))) == ["a"]
+
+
+def test_where_errors(tmp_path: Path, capsys):
+    text = "id,arm,score\n1,a,1\n2,b,0\n"
+    err = _refused(tmp_path, capsys, text, "--where", "arm=A")
+    assert "no rows left" in err and "'a', 'b'" in err
+    assert "'arm'" in _refused(tmp_path, capsys, text, "--where", "mode=a")
+    assert "COLUMN=VALUE" in _refused(tmp_path, capsys, text, "--where", "arm")
+    assert "two values" in _refused(tmp_path, capsys, text, "--where", "arm=a", "--where", "arm=b")
+
+
+# --- gzip --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "fmt"),
+    [
+        ("s.csv.gz", "id,score\nq1,1\nq2,0.25\n", "CSV"),
+        ("s.tsv.gz", "id\tscore\nq1\t1\nq2\t0.25\n", "TSV"),
+        ("s.jsonl.gz", "\n".join(map(json.dumps, ROWS)), "JSON Lines"),
+        ("s.json.gz", json.dumps(ROWS), "JSON"),
+        ("s.csv", "id,score\nq1,1\nq2,0.25\n", "CSV"),  # compressed without saying so
+    ],
+)
+def test_gzip(tmp_path: Path, name: str, text: str, fmt: str):
+    rec = osel.import_scores(_file(tmp_path, gzip.compress(text.encode()), name))
+    assert _scores(rec) == {"q1": 1.0, "q2": 0.25}
+    assert (rec.name, rec.config["format"]) == ("s", fmt)
+
+
+def test_damaged_gzip_exits_2(tmp_path: Path, capsys):
+    good = gzip.compress(b"id,score\n" + b"".join(b"q%d,1\n" % i for i in range(500)))
+    corrupt = bytearray(good)
+    corrupt[len(good) // 2] ^= 0xFF
+    for data in (good[:-20], good[:12], good[:2], bytes(corrupt), good[:-8] + b"\0" * 8, good + b"junk"):
+        assert "damaged" in _refused(tmp_path, capsys, data, name="s.csv.gz")
+        assert main(["compare", str(tmp_path / "s.csv.gz"), str(tmp_path / "s.csv.gz")]) == 2
+        assert "damaged" in capsys.readouterr().err
+
+
+def test_gzip_bomb_exits_2(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.setattr(scores_module, "MAX_GZIP_BYTES", 1024 * 1024)
+    bomb = gzip.compress(b"id,score\n" + b"\n" * (1024 * 1024))
+    assert len(bomb) < 5_000
+    assert "1 MiB when decompressed" in _refused(tmp_path, capsys, bomb, name="s.csv.gz")
+    p = str(tmp_path / "s.csv.gz")
+    assert main(["compare", p, p]) == 2
+    assert "1 MiB" in capsys.readouterr().err
 
 
 # --- threads ---------------------------------------------------------------------------------------
@@ -523,11 +704,53 @@ def test_parquet_is_recognised_by_its_magic_bytes(tmp_path, capsys):
         ("bin.csv", b"\x80\x81\x00\x01"),
     ],
 )
-def test_unrecognised_files_keep_the_original_error(tmp_path, capsys, name, text):
+def test_unrecognised_files_print_no_command_and_keep_the_original_error(tmp_path, capsys, name, text):
     p = str(_file(tmp_path, text, name))
     assert main(["compare", p, p]) == 2
     err = capsys.readouterr().err
     assert err.startswith("error: ") and "osel import" not in err
+
+
+def test_true_and_false_in_a_csv_are_shown_as_1_and_0(tmp_path, capsys):
+    p = _file(tmp_path, "id,score\na,True\nb,False\nc,True\nd,True\n")
+    assert main(["--store", str(tmp_path / "store"), "import", "scores", str(p)]) == 0
+    out = capsys.readouterr().out
+    assert "true/false or pass/fail read as 1/0" in out and "0.7500" in out
+
+
+@pytest.mark.parametrize(
+    ("data", "name", "options"),
+    [
+        ({"meta": {}, "rows": [{"id": "a", "score": 1}]}, "r.json", "--rows rows -o"),
+        ({"out": {"rows": [{"id": "a", "score": 1}]}}, "r.json", "--rows out.rows -o"),
+        ([{"id": "a", "score": 1}], "r.json", "r.json -o"),
+        ({"rows": [{"qid": "a", "m": {"f1": 0.5}}]}, "r.json.gz", "--rows rows --id COLUMN --score COLUMN"),
+        ({"a": [{"id": "a", "score": 1}], "b": [{"id": "a", "ok": True}]}, "r.json", "--rows KEY"),
+        ([{"input": "x", "output": "y", "passed": True}], "r.json", "--id COLUMN --score COLUMN"),
+    ],
+)
+def test_other_json_results_get_a_scores_command(tmp_path, capsys, data, name, options):
+    text = json.dumps(data).encode()
+    p = str(_file(tmp_path, gzip.compress(text) if name.endswith(".gz") else text, name))
+    assert main(["compare", p, p]) == 2
+    err = capsys.readouterr().err
+    assert "not an osel run" in err and "osel import scores" in err and options in err.replace('"', "")
+    assert "schema_version" not in err
+
+
+@pytest.mark.parametrize("text", ["{}", '{"accuracy": 0.7}', "[1, 2]", '[{"id": "a", "input": "x"}]'])
+def test_json_without_rows_points_to_the_docs(tmp_path, capsys, text):
+    p = str(_file(tmp_path, text, "x.json"))
+    assert main(["compare", p, p]) == 2
+    err = capsys.readouterr().err
+    assert "not an osel run" in err and "docs/compare-scores/" in err and "schema_version" not in err
+
+
+def test_a_compressed_file_of_another_tool_says_to_decompress(tmp_path, capsys):
+    raw = (FIX / "promptfoo/results_baseline.json").read_bytes()
+    p = str(_file(tmp_path, gzip.compress(raw), "r.json.gz"))
+    assert main(["compare", p, p]) == 2
+    assert "decompress" in capsys.readouterr().err
 
 
 def test_a_good_run_is_not_inspected(tmp_path, monkeypatch, capsys):

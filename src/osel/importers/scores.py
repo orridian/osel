@@ -1,14 +1,25 @@
 """Import a file with one row per question and the score(s) your own script gave it.
 
-Reads CSV, TSV and JSON Lines. The format comes from the file name (``.csv``, ``.tsv``/``.tab``,
-``.jsonl``/``.ndjson``/``.json``), or from the content for any other name.
+Reads CSV, TSV, JSON Lines and JSON, plain or gzip-compressed. The format comes from the file name
+(``.csv``, ``.tsv``/``.tab``, ``.jsonl``/``.ndjson``, ``.json``, each with an optional ``.gz``), or from the
+content for any other name. A JSON file holds an array of objects, or an object with that array under the
+key given as ``rows``.
 
-Pairing key. Each row becomes one example whose ID is the text of its id column. Rows are never paired by
-position: a file without the id column is refused. The dataset identity is built from the set of IDs
-only, because that is all such a file says about its questions: files with different IDs are
-incompatible, but osel cannot see that the same ID stands for a different question. IDs that are only row
-numbers (0, 1, 2, ... or 1, 2, 3, ... in file order) get a warning. Examples are stored
-in ID order, so the row order of the file has no effect on any number.
+Column names. In a table a column is a header name. In JSON it is a key, or a dotted path through nested
+objects (``metrics.recall``). If any row has a top-level key spelled exactly like the name, dots included,
+that key is used in every row; otherwise the name is split at every dot. ``rows`` follows the same rule.
+
+Pairing key. Each row becomes one example whose ID is the text of its id column, or the JSON array of the
+texts when there are several id columns. Rows are never paired by position: a file without the id column is
+refused. The dataset identity is built from the set of IDs only, because that is all such a file says about
+its questions: files with different IDs are incompatible, but osel cannot see that the same ID stands for a
+different question. IDs that are only row numbers (0, 1, 2, ... or 1, 2, 3, ... in the order of the rows
+kept) get a warning. Examples are stored in ID order, so the row order of the file has no effect on any
+number.
+
+Filter. ``where`` keeps the rows whose column has exactly the given text. JSON ``true``/``false`` have the
+text ``true``/``false``, a JSON number its shortest Python form (``3``, ``0.5``), and ``null`` or a missing
+key the empty text. A JSON array or object never matches.
 
 osel does not grade anything. A number is taken as it is; ``true``/``false`` and ``pass``/``fail`` become
 1/0 only if every non-empty value of the column is one of those words. An empty cell, a JSON ``null`` or
@@ -18,12 +29,15 @@ a missing JSON key is an unscored example (a per-example error), never 0.
 from __future__ import annotations
 
 import csv
+import gzip
 import io
+import json
 import math
 import re
 import threading
+import zlib
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +55,9 @@ _NON_FINITE = re.compile(r"[+-]?(?:nan|inf|infinity)", re.IGNORECASE)
 MAX_ABS_SCORE = 1e100
 # csv.field_size_limit is one setting for the whole process, so only one thread may change it at a time.
 _FIELD_LIMIT_LOCK = threading.Lock()
-_JSON_SUFFIXES = (".jsonl", ".ndjson", ".json")
+# A gzip file can expand about 1,000 times, so reading stops here instead of filling the memory.
+MAX_GZIP_BYTES = 256 * 1024 * 1024
+_GZIP_MAGIC = b"\x1f\x8b"
 _TSV_SUFFIXES = (".tsv", ".tab")
 
 
@@ -86,40 +102,96 @@ def show(value: Any) -> str:
     return text if len(text) <= 80 else text[:80] + "..."
 
 
+def leaves(row: Mapping[str, Any], depth: int = 4) -> dict[str, Any]:
+    """The row's values by column name: its own keys, then nested objects as dotted paths."""
+    out: dict[str, Any] = {}
+    for key, value in row.items():
+        if isinstance(value, dict) and value and depth > 1 and "." not in key:
+            nested = leaves(value, depth - 1)
+            out.update((f"{key}.{k}", v) for k, v in nested.items() if "." not in k or k not in value)
+        else:
+            out[key] = value
+    return dict(sorted(out.items(), key=lambda item: "." in item[0]))
+
+
+def row_paths(data: Mapping[str, Any]) -> list[str]:
+    """Where a JSON object holds arrays of objects: top-level keys, or else nested dotted paths."""
+
+    def is_rows(value: Any) -> bool:
+        return isinstance(value, list) and bool(value) and all(isinstance(v, dict) for v in value)
+
+    top = [k for k, v in data.items() if is_rows(v)]
+    return top or [k for k, v in leaves(data).items() if is_rows(v)]
+
+
 def show_columns(columns: list[str]) -> str:
     shown = ", ".join(show(c) for c in columns[:20])
     return shown + (f" and {len(columns) - 20} more" if len(columns) > 20 else "")
 
 
+def _plain_name(path: Path) -> Path:
+    return path.with_suffix("") if path.suffix.lower() == ".gz" else path
+
+
 def file_format(path: Path, text: str) -> str:
-    """``"JSON Lines"``, ``"TSV"`` or ``"CSV"``, from the file name or else the content."""
-    suffix = path.suffix.lower()
-    if suffix in _JSON_SUFFIXES:
+    """``"JSON"``, ``"JSON Lines"``, ``"TSV"`` or ``"CSV"``, from the file name or else the content.
+
+    ``"JSON"`` may still turn out to be JSON Lines: the two cannot be told apart without parsing.
+    """
+    suffix = _plain_name(path).suffix.lower()
+    if suffix in (".jsonl", ".ndjson"):
         return "JSON Lines"
+    if suffix == ".json":
+        return "JSON"
     if suffix in _TSV_SUFFIXES:
         return "TSV"
     if suffix == ".csv":
         return "CSV"
     start = text.lstrip()
     if start.startswith(("{", "[")):
-        return "JSON Lines"
+        return "JSON"
     return "TSV" if "\t" in start.partition("\n")[0] else "CSV"
 
 
-def _read_text(path: Path, encoding: str) -> str:
+def read_bytes(path: Path) -> tuple[bytes, bool]:
+    """The file's content, decompressed if it is gzip, and whether it was."""
     try:
-        text = path.read_text(encoding=encoding)
+        with path.open("rb") as fh:
+            if fh.read(2) != _GZIP_MAGIC:
+                fh.seek(0)
+                return fh.read(), False
+            fh.seek(0)
+            with gzip.GzipFile(fileobj=fh) as gz:
+                data = gz.read(MAX_GZIP_BYTES + 1)
     except FileNotFoundError:
         raise InvalidInputError(f"file not found: {path}") from None
+    except (EOFError, zlib.error, gzip.BadGzipFile) as exc:
+        raise InvalidInputError(f"{path}: the gzip file is damaged or incomplete ({exc})") from None
+    except (OSError, ValueError) as exc:
+        raise InvalidInputError(f"cannot read {path}: {exc}") from exc
+    if len(data) > MAX_GZIP_BYTES:
+        raise InvalidInputError(
+            f"{path}: more than {MAX_GZIP_BYTES // (1024 * 1024)} MiB when decompressed, which is osel's "
+            "limit for gzip files; decompress it yourself if you trust it"
+        )
+    return data, True
+
+
+def decode(data: bytes, encoding: str) -> str:
+    """Text with ``\\n`` line ends and no byte-order mark."""
+    return io.TextIOWrapper(io.BytesIO(data), encoding=encoding).read().removeprefix("\ufeff")
+
+
+def _read_text(path: Path, encoding: str) -> str:
+    data, _ = read_bytes(path)
+    try:
+        return decode(data, encoding)
     except UnicodeDecodeError as exc:
         raise InvalidInputError(
             f"cannot read {path} as {encoding}: {exc.reason} at byte {exc.start}; save the file as UTF-8"
         ) from None
     except LookupError:
         raise InvalidInputError(f"unknown encoding: {encoding}") from None
-    except (OSError, ValueError) as exc:
-        raise InvalidInputError(f"cannot read {path}: {exc}") from exc
-    return text.removeprefix("\ufeff")
 
 
 def wrong_separator(header: list[str], delimiter: str) -> str | None:
@@ -137,11 +209,19 @@ def separator_advice(separator: str) -> str:
     )
 
 
-_Rows = list[tuple[int, dict[str, Any]]]
+class RowsNeededError(InvalidInputError):
+    """A JSON object without ``rows``; ``paths`` are the places that hold an array of objects."""
+
+    def __init__(self, message: str, paths: list[str]) -> None:
+        super().__init__(message)
+        self.paths = paths
 
 
-def _read_table(path: Path, text: str, delimiter: str) -> tuple[list[str], _Rows, frozenset[str]]:
-    """Header, ``(line number, row)`` pairs and the header names that occur more than once."""
+# (where the row is, for messages: "line 3" or "row 3"; the row)
+_Rows = list[tuple[str, dict[str, Any]]]
+
+
+def _read_table(path: Path, text: str, delimiter: str) -> tuple[list[str], _Rows]:
     header: list[str] = []
     rows: _Rows = []
     # The default limit (131,072 characters) is smaller than a long model answer.
@@ -166,24 +246,23 @@ def _read_table(path: Path, text: str, delimiter: str) -> tuple[list[str], _Rows
                         f"{path}: line {start} has {len(fields)} field{'s' * (len(fields) != 1)} "
                         f"but the header has {len(header)}; quote any value that contains the separator"
                     )
-                rows.append((start, dict(zip(header, fields, strict=True))))
+                rows.append((f"line {start}", dict(zip(header, fields, strict=True))))
         except csv.Error as exc:
             raise InvalidInputError(f"{path}: line {line} is not valid CSV ({exc})") from None
         finally:
             csv.field_size_limit(old_limit)
-    return header, rows, _repeated(header)
+    return header, rows
 
 
-def _read_json_lines(path: Path, text: str) -> tuple[list[str], _Rows, frozenset[str]]:
-    columns: dict[str, None] = {}
+def _read_json_lines(path: Path, text: str) -> _Rows:
     rows: _Rows = []
-    repeated: frozenset[str] = frozenset()
     for lineno, line in _jsonio.json_lines(text):
         if not line.strip():
             continue
         if not rows and line.lstrip().startswith("["):
             raise InvalidInputError(
-                f"{path}: line {lineno} starts a JSON array; write one object per line (JSON Lines)"
+                f"{path}: line {lineno} starts a JSON array; name the file .json, "
+                "or write one object per line"
             )
         try:
             row = _jsonio.loads(line, object_pairs_hook=_json_row)
@@ -194,10 +273,88 @@ def _read_json_lines(path: Path, text: str) -> tuple[list[str], _Rows, frozenset
             ) from None
         if not isinstance(row, _JsonRow):
             raise InvalidInputError(f"{path}: line {lineno} is not a JSON object")
-        columns.update(dict.fromkeys(row))
-        repeated |= row.repeated
-        rows.append((lineno, row))
-    return list(columns), rows, repeated
+        rows.append((f"line {lineno}", row))
+    return rows
+
+
+def _read_json(path: Path, text: str, rows_path: str | None, columns: list[str]) -> tuple[str, _Rows]:
+    """The format found and the rows of a JSON document, or of JSON Lines under another name."""
+    if not text.strip():
+        return "JSON", []
+    try:
+        data = _jsonio.loads(text, object_pairs_hook=_json_row)
+    except ValueError as exc:
+        first = next(line for line in text.split("\n") if line.strip())
+        try:
+            is_lines = isinstance(_jsonio.loads(first), dict)
+        except ValueError:
+            is_lines = False
+        if is_lines and rows_path is None:
+            return "JSON Lines", _read_json_lines(path, text)
+        where = f"line {exc.lineno}: " if isinstance(exc, json.JSONDecodeError) else ""
+        note = "; --rows needs one JSON object, not JSON Lines" if is_lines else ""
+        raise InvalidInputError(
+            f"{path}: {where}not valid JSON ({_jsonio.error_text(exc)}){note}"
+        ) from None
+    if rows_path is not None:
+        if not isinstance(data, _JsonRow):
+            raise InvalidInputError(f"{path}: --rows is only for a JSON object, and this file is not one")
+        found = _get(data, rows_path, rows_path in data, str(path))
+        paths = row_paths(data)
+        if not isinstance(found, list):
+            other = f"; arrays of objects are at {show_columns(paths)}" if paths else ""
+            raise InvalidInputError(f"{path}: --rows {rows_path!r} is not an array in this file{other}")
+        data = found
+    elif isinstance(data, _JsonRow):
+        paths = row_paths(data)
+        if not paths or all(_get(data, c, c in data, str(path)) is not None for c in columns):
+            return "JSON", [("row 1", data)]
+        raise RowsNeededError(
+            f"{path}: this is one JSON object, not one row per question; it holds arrays of objects at "
+            f"{show_columns(paths)}. Name the one with the rows with --rows",
+            paths,
+        )
+    if not isinstance(data, list):
+        raise InvalidInputError(f"{path}: expected a JSON array of objects, one per question")
+    rows: _Rows = []
+    for i, row in enumerate(data, start=1):
+        if not isinstance(row, _JsonRow):
+            raise InvalidInputError(f"{path}: row {i} is not a JSON object")
+        rows.append((f"row {i}", row))
+    return "JSON", rows
+
+
+def _get(row: Mapping[str, Any], column: str, literal: bool, where: str) -> Any:
+    """The value of a key or dotted path, or None if it is not there."""
+    value: Any = row
+    for key in [column] if literal else column.split("."):
+        if not isinstance(value, dict) or key not in value:
+            return None
+        if isinstance(value, _JsonRow) and key in value.repeated:
+            raise InvalidInputError(f"{where}: more than one {show(key)} key; rename or remove one")
+        value = value[key]
+    return value
+
+
+def _has(row: Mapping[str, Any], column: str) -> bool:
+    value: Any = row
+    for key in column.split("."):
+        if not isinstance(value, dict) or key not in value:
+            return False
+        value = value[key]
+    return True
+
+
+def _select(path: Path, rows: _Rows, wanted: list[str], header: list[str] | None) -> tuple[_Rows, list[str]]:
+    """The rows with only the wanted columns, and which of those the file does not have."""
+    literal = {c: header is not None or any(c in row for _, row in rows) for c in wanted}
+    if header is not None:
+        missing = [c for c in wanted if c not in header]
+    else:
+        missing = [c for c in wanted if not literal[c] and not any(_has(row, c) for _, row in rows)]
+    return [
+        (where, {c: _get(row, c, literal[c], f"{path}: {where}") for c in wanted}) for where, row in rows
+    ], missing
 
 
 def _row_id(value: Any, where: str, column: str) -> str:
@@ -257,8 +414,8 @@ def _column(path: Path, rows: _Rows, column: str) -> tuple[list[float | None], b
     if words and len(words) != len(filled):
         other_line, other = next((n, v) for n, v in filled if _word(v) is None)
         raise InvalidInputError(
-            f"{path}: column {column!r} mixes {show(words[0][1])} (line {words[0][0]}) with "
-            f"{show(other)} (line {other_line}); use only true/false or pass/fail, or only numbers"
+            f"{path}: column {column!r} mixes {show(words[0][1])} ({words[0][0]}) with "
+            f"{show(other)} ({other_line}); use only true/false or pass/fail, or only numbers"
         )
     scores: list[float | None] = []
     for line, row in rows:
@@ -268,8 +425,32 @@ def _column(path: Path, rows: _Rows, column: str) -> tuple[list[float | None], b
         elif words:
             scores.append(_word(value))
         else:
-            scores.append(_number(value, f"{path}: line {line} column {column!r}"))
+            scores.append(_number(value, f"{path}: {line} column {column!r}"))
     return scores, bool(words)
+
+
+def cell_text(value: Any) -> str | None:
+    """The text ``where`` compares: see the module docstring. None for a JSON array or object."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (str, int, float)):
+        return str(value)
+    return None
+
+
+def _filter(path: Path, rows: _Rows, where: Mapping[str, str]) -> _Rows:
+    kept = rows
+    for column, wanted in where.items():
+        before, kept = kept, [(n, row) for n, row in kept if cell_text(row[column]) == wanted]
+        if not kept:
+            values = list(dict.fromkeys(t for _, row in before if (t := cell_text(row[column])) is not None))
+            raise InvalidInputError(
+                f"{path}: no rows left with {column} = {show(wanted)}; values there: "
+                f"{', '.join(show(v) for v in values[:10]) or 'none'}{', ...' if len(values) > 10 else ''}"
+            )
+    return kept
 
 
 def _names(value: Iterable[str]) -> list[str]:
@@ -280,34 +461,47 @@ def _names(value: Iterable[str]) -> list[str]:
 def import_scores(
     path: str | Path,
     *,
-    id_column: str = "id",
-    score_columns: Iterable[str] = ("score",),
-    lower_is_better: Iterable[str] = (),
+    id_columns: str | Iterable[str] = "id",
+    score_columns: str | Iterable[str] = "score",
+    lower_is_better: str | Iterable[str] = (),
+    rows: str | None = None,
+    where: Mapping[str, Any] | None = None,
     name: str | None = None,
     encoding: str = "utf-8",
 ) -> RunRecord:
-    """Build a run record from a CSV, TSV or JSON Lines file with one row per question (not saved).
+    """Build a run record from a CSV, TSV, JSON Lines or JSON file, one row per question (not saved).
 
-    ``id_column``: the column that names the question; two files are paired by it, never by row order.
+    ``id_columns``: the column(s) that name the question; two files are paired by them, never by row order.
     ``score_columns``: the column(s) to import; each becomes one metric with the column's name.
     ``lower_is_better``: imported columns where a lower value is better (default: higher is better).
+    ``rows``: for a JSON object, the key or dotted path of the array that holds the rows.
+    ``where``: keep only the rows where every named column has this value, compared as text.
 
-    What was read and assumed is recorded in the run's ``config`` (``source``, ``format``, ``rows``,
-    ``id_column``, ``score_columns``).
+    In JSON a column may be a dotted path such as ``metrics.recall``. What was read and assumed is recorded
+    in the run's ``config`` (``source``, ``format``, ``rows_path``, ``rows``, ``rows_dropped``, ``where``,
+    ``id_columns``, ``score_columns``).
     """
     from osel.runner import evaluate
 
     src = Path(path)
+    ids = _names(id_columns)
     wanted = _names(score_columns)
     lower = _names(lower_is_better)
-    if not wanted:
-        raise InvalidInputError("give at least one score column")
-    if "" in (id_column, *wanted):
+    keep: dict[str, str] = {}
+    for column, value in (where or {}).items():
+        text_value = cell_text(value)
+        if text_value is None:
+            raise InvalidInputError(f"the value for {column!r} in the row filter must be text or a number")
+        keep[column] = text_value
+    if not ids or not wanted:
+        raise InvalidInputError("give at least one id column and one score column")
+    if "" in (*ids, *wanted, *keep):
         raise InvalidInputError(
             "a column with no name cannot be used (it often holds row numbers); name it in the file's header"
         )
-    if id_column in wanted:
-        raise InvalidInputError(f"column {id_column!r} cannot be both the id and a score")
+    both = [c for c in ids if c in wanted]
+    if both:
+        raise InvalidInputError(f"column {both[0]!r} cannot be both the id and a score")
     stray = [c for c in lower if c not in wanted]
     if stray:
         raise InvalidInputError(
@@ -316,52 +510,70 @@ def import_scores(
 
     text = _read_text(src, encoding)
     fmt = file_format(src, text)
-    if fmt == "JSON Lines":
-        columns, rows, repeated = _read_json_lines(src, text)
+    header: list[str] | None = None
+    if fmt == "JSON":
+        fmt, table = _read_json(src, text, rows, [*ids, *wanted])
+    elif rows is not None:
+        raise InvalidInputError(f"{src}: --rows is only for a .json file that holds one object, not {fmt}")
+    elif fmt == "JSON Lines":
+        table = _read_json_lines(src, text)
     else:
-        columns, rows, repeated = _read_table(src, text, "\t" if fmt == "TSV" else ",")
-    if not rows:
+        header, table = _read_table(src, text, "\t" if fmt == "TSV" else ",")
+    del text
+    if not table:
         raise InvalidInputError(f"{src}: no rows found; expected one row per question")
-    if id_column not in columns:
-        raise InvalidInputError(
-            f"{src}: no {id_column!r} column; the columns are {show_columns(columns)}. Name the column "
-            "that identifies each question with --id COLUMN. osel does not pair rows by row order"
-        )
-    missing = [c for c in wanted if c not in columns]
+    used = list(dict.fromkeys([*ids, *wanted, *keep]))
+    selected, missing = _select(src, table, used, header)
     if missing:
-        raise InvalidInputError(
-            f"{src}: no {show(missing[0])} column; the columns are {show_columns(columns)}. "
-            "Name the score column with --score COLUMN"
-        )
-    clash = [c for c in (id_column, *wanted) if c in repeated]
+        names = header if header is not None else list(dict.fromkeys(k for _, r in table for k in leaves(r)))
+        problem = f"{src}: no {show(missing[0])} column; the columns are {show_columns(names)}. "
+        if missing[0] in ids:
+            problem += (
+                "Name the column that identifies each question with --id COLUMN. osel does not pair rows "
+                "by row order"
+            )
+        elif missing[0] in wanted:
+            problem += "Name the score column with --score COLUMN"
+        else:
+            problem += "--where needs one of them"
+        raise InvalidInputError(problem)
+    clash = [c for c in used if c in _repeated(header or [])]
     if clash:
         raise InvalidInputError(f"{src}: more than one {show(clash[0])} column; rename or remove one")
+    total = len(selected)
+    kept = _filter(src, selected, keep)
 
-    lines: dict[str, int] = {}
-    for line, row in rows:
-        ex_id = _row_id(row.get(id_column), f"{src}: line {line}", id_column)
-        if ex_id in lines:
+    places: dict[str, str] = {}
+    for place, row in kept:
+        parts = [_row_id(row[c], f"{src}: {place}", c) for c in ids]
+        ex_id = parts[0] if len(parts) == 1 else json.dumps(parts, ensure_ascii=False)
+        if ex_id in places:
             raise InvalidInputError(
-                f"{src}: id {show(ex_id)} appears more than once (lines {lines[ex_id]} and {line}); each "
-                "question needs one row. If these are repeated runs, average them or keep one run"
+                f"{src}: id {show(ex_id)} appears more than once ({places[ex_id]} and {place}); each "
+                "question needs one row. If the file holds several variants, keep one with --where "
+                "COLUMN=VALUE. If one column does not identify a "
+                "question, repeat --id. If these are repeated runs, average them or keep one run"
             )
-        lines[ex_id] = line
+        places[ex_id] = place
 
-    read = {c: _column(src, rows, c) for c in wanted}
-    predictions = {ex_id: {c: read[c][0][i] for c in wanted} for i, ex_id in enumerate(lines)}
+    read = {c: _column(src, kept, c) for c in wanted}
+    predictions = {ex_id: {c: read[c][0][i] for c in wanted} for i, ex_id in enumerate(places)}
     specs: list[str | dict[str, Any]] = [
         {"use": _METRIC_REF, "params": {"name": c, "higher_is_better": c not in lower}} for c in wanted
     ]
     record = evaluate(
-        [{"id": ex_id, "input": ex_id} for ex_id in sorted(lines)],
-        metrics=specs, predictions=predictions, name=name or src.stem, record_predictions=False,
+        [{"id": ex_id, "input": ex_id} for ex_id in sorted(places)],
+        metrics=specs, predictions=predictions, name=name or _plain_name(src).stem, record_predictions=False,
     )
     source = src.name.encode("utf-8", "replace").decode("utf-8")
     record.config["importer"] = "scores"
     record.config["source"] = source
     record.config["format"] = fmt
-    record.config["rows"] = len(rows)
-    record.config["id_column"] = id_column
+    record.config["rows_path"] = rows
+    record.config["rows"] = len(kept)
+    record.config["rows_dropped"] = total - len(kept)
+    record.config["where"] = [{"column": c, "value": v} for c, v in keep.items()]
+    record.config["id_columns"] = ids
     record.config["score_columns"] = [
         {
             "name": c,
@@ -373,8 +585,8 @@ def import_scores(
         for c in wanted
     ]
     record.dataset["path"] = source
-    ids = list(lines)
-    if len(ids) > 1 and any(ids == [str(i) for i in range(k, k + len(ids))] for k in (0, 1)):
+    order = list(places)
+    if len(order) > 1 and any(order == [str(i) for i in range(k, k + len(order))] for k in (0, 1)):
         record.warnings.insert(
             0,
             "the ids are just row numbers, so a comparison is only valid if both files list the same "
@@ -385,16 +597,23 @@ def import_scores(
 
 def summary(record: RunRecord) -> dict[str, Any]:
     """What :func:`import_scores` read and assumed, for display."""
-    keys = ("source", "format", "rows", "id_column", "score_columns")
+    keys = (
+        "source", "format", "rows_path", "rows", "rows_dropped", "where", "id_columns", "score_columns",
+    )
     return {k: record.config[k] for k in keys}
 
 
 def render_summary(record: RunRecord) -> str:
     s = summary(record)
+    ids = s["id_columns"]
+    under = f" under {s['rows_path']!r}" if s["rows_path"] is not None else ""
     out = [
-        f"Read {s['source']} as {s['format']}: {s['rows']} row{'s' * (s['rows'] != 1)}, one per question, "
-        f"ids from column {s['id_column']!r}"
+        f"Read {s['source']} as {s['format']}: {s['rows']} row{'s' * (s['rows'] != 1)}{under}, one per "
+        f"question, ids from column{'s' * (len(ids) != 1)} {' + '.join(repr(c) for c in ids)}"
     ]
+    if s["where"]:
+        rule = " and ".join(f"{w['column']} = {w['value']!r}" for w in s["where"])
+        out.append(f"  filter {rule}: {s['rows']} rows kept, {s['rows_dropped']} dropped")
     for c in s["score_columns"]:
         out.append(
             f"  {c['name']!r}: {c['scored']} scored, {c['unscored']} unscored; "

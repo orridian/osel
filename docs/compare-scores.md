@@ -26,7 +26,9 @@ q003,1
 ```
 
 - Both files must contain the same questions with the same ids. The order does not matter.
-- CSV, TSV and JSON Lines (`{"id": "q001", "score": 1}` on each line) work.
+- CSV, TSV, JSON Lines (`{"id": "q001", "score": 1}` on each line) and [JSON](#results-in-a-json-file)
+  work. A gzip-compressed file (`.csv.gz`, `.jsonl.gz` and so on) works as it is, up to 256 MiB of
+  decompressed text.
 - A score is any number. A column that holds only `true`/`false` or `pass`/`fail` is read as 1 and 0.
 - Leave the cell empty if a question was not scored. osel counts it as unscored, never as 0.
 
@@ -51,6 +53,50 @@ cost or a latency, add `--lower-is-better` so that a drop counts as an improveme
 ```bash
 osel import scores old.csv --id question --score correct --score seconds --lower-is-better seconds -o old.json
 ```
+
+### Results in a JSON file
+
+A JSON file can be an array of rows. If the rows are inside an object, name their key with `--rows`. If a
+score is inside a nested object, join the keys with dots. If one file holds several variants, keep one with
+`--where`. For a file like this:
+
+```json
+{
+  "model": "invented-1",
+  "rows": [
+    {"question_id": "q001", "mode": "fast", "metrics": {"recall": 0.5}},
+    {"question_id": "q001", "mode": "full", "metrics": {"recall": 1.0}},
+    {"question_id": "q002", "mode": "fast", "metrics": {"recall": 0.5}},
+    {"question_id": "q002", "mode": "full", "metrics": {"recall": 0.5}}
+  ]
+}
+```
+
+import each variant into its own run:
+
+```bash
+osel import scores results.json --rows rows --id question_id --score metrics.recall --where mode=fast -o fast.json
+osel import scores results.json --rows rows --id question_id --score metrics.recall --where mode=full -o full.json
+```
+
+The output says how many rows were kept:
+
+```text
+Read results.json as JSON: 2 rows under 'rows', one per question, ids from column 'question_id'
+  filter mode = 'fast': 2 rows kept, 2 dropped
+  'metrics.recall': 2 scored, 0 unscored; higher is better
+```
+
+- **`--where COLUMN=VALUE`** works for every format. Repeat it to add conditions; all must match. The text
+  must be exactly the same, including capitals. In JSON, write `true` or `false` for a boolean, the number as
+  Python prints it (`3`, `0.5`), and nothing after `=` for `null` or a missing key.
+- **Dots:** if any row has a key that is literally `metrics.recall`, osel uses that key in every row.
+  Otherwise it follows the path. `--rows` works the same way.
+- **Several id columns:** if a question needs, say, a conversation and a turn number, repeat the option:
+  `--id conversation --id turn`.
+
+osel reads scores that are in the file. If your file holds only the parts of a score, such as a list of
+retrieved ids and a list of correct ones, compute the score in your script first.
 
 ## 3. Compare
 
@@ -96,7 +142,9 @@ The same commands work. osel then uses a bootstrap interval, and there are no fl
 |---|---|
 | `no 'id' column` | Name the column that identifies the question with `--id`. If there is none, make your script write one: osel never pairs rows by their order |
 | `runs are not comparable` and `dataset changed` | The two files do not contain the same ids. Score both versions on the same questions |
-| `id 'q001' appears more than once` | You have several rows per question, for example repeated runs. Average them first, or keep one run |
+| `id 'q001' appears more than once` | If the file holds several variants, keep one with `--where`. If they are repeated runs, average them first or keep one |
+| `this is one JSON object, not one row per question` | Add `--rows` as the message shows |
+| `no rows left with mode = 'Fast'` | No row has exactly that text. The message lists some values that exist |
 | `column 'score' mixes 'true' (line 2) with '0' (line 3)` | Use one style in the whole column |
 | `not a number` | Write a plain number such as `0.85` (not `85%`), or leave the cell empty if it was not scored |
 | `line 2 has 3 fields but the header has 2` | A value contains a comma. Write decimals with a point (`0.85`, not `0,85`) and put quotes around text that contains commas |
