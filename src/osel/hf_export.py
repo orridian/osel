@@ -37,7 +37,6 @@ _DATE = re.compile(
 _HARMLESS_WARNINGS = (
     "have ids not in the dataset and were ignored",
     "were not JSON-serializable and were stored as repr() text",
-    "so this run only compares with runs keyed the same way",
 )
 _MAX_WARNING_CHARS = 2_000
 
@@ -92,18 +91,38 @@ def _finite(value: Any) -> bool:
 
 def _caveats(record: RunRecord, metric: str) -> list[str]:
     """Run warnings that bear on this metric and that the export does not already state."""
-    skip = tuple(f"metric {m!r}:" for m in record.aggregates if m != metric)
+    skip = tuple(f"metric {m!r}{end}" for m in record.aggregates if m != metric for end in (":", " ("))
     restated = re.compile(
         rf"metric {re.escape(repr(metric))}: "
         r"(\d+ example\(s\) could not be scored|only \d+ scored examples; .*)"
     )
-    return [
+    kept = [
         w
         for w in record.warnings
         if not w.startswith(skip)
         and not restated.fullmatch(w)
         and not any(text in w for text in _HARMLESS_WARNINGS)
     ]
+    # DeepEval direction warnings can be long and only confirm the user's own choice, so they go last.
+    return sorted(kept, key=lambda w: "DeepEval's verdicts do not follow" in w)
+
+
+def _join_caveats(caveats: list[str]) -> str:
+    """One line for the notes: whole warnings while they fit, then how many were dropped."""
+    shown: list[str] = []
+    for warning in caveats:
+        if len(" | ".join([*shown, warning])) > _MAX_WARNING_CHARS:
+            break
+        shown.append(warning)
+    cut = not shown  # even the first is too long: show its start
+    if cut:
+        shown = [caveats[0][:_MAX_WARNING_CHARS]]
+    dropped = len(caveats) - len(shown)
+    text = " | ".join(shown)
+    if cut or dropped:
+        reason = "warning cut short, " if cut else ""
+        text += f"... ({reason}{dropped} more run warning(s) dropped; see the run)"
+    return text
 
 
 def _pick_metric(record: RunRecord, metric: str | None) -> str:
@@ -213,12 +232,7 @@ def export_hf_eval_results(
     unit = "0-100 scale" if scale == "percent" else "metric's own scale"
     direction = "" if agg.get("higher_is_better", True) else ", lower is better"
     caveats = _caveats(record, name)
-    warned = ""
-    if caveats:
-        joined = " | ".join(caveats)
-        if len(joined) > _MAX_WARNING_CHARS:
-            joined = joined[:_MAX_WARNING_CHARS] + "... (cut; see the run)"
-        warned = f"; run warning: {joined}"
+    warned = f"; run warning: {_join_caveats(caveats)}" if caveats else ""
     facts = (
         f"{interval}; {scored}{warned}; metric {name} ({unit}{direction}); "
         f"self-reported, osel {record.osel_version}"

@@ -300,8 +300,63 @@ def test_only_warnings_that_matter_go_in_the_notes():
     out = export_hf_eval_results(rec, **IDS, metric="exact_match")
     assert "run warning: something osel does not know; metric" in out.entries[0]["notes"]
     assert "other" not in out.entries[0]["notes"] and "ignored" not in out.entries[0]["notes"]
-    rec.warnings = ["w" * 20_000]
-    _check_format(export_hf_eval_results(rec, **IDS, metric="exact_match").yaml_text)
+
+
+def test_long_warnings_are_cut_with_a_count():
+    rec = _run()
+    rec.warnings = [f"{c}: " + c * 900 for c in "abcde"]
+    out = export_hf_eval_results(rec, **IDS)
+    notes = _check_format(out.yaml_text)[0]["notes"]
+    assert "a: a" in notes and "b: b" in notes and "c: c" not in notes
+    assert "... (3 more run warning(s) dropped; see the run); metric" in notes
+    assert all(w in out.card for w in rec.warnings)  # the card has room for all of them
+    rec.warnings = ["w" * 20_000, "x"]
+    notes = _check_format(export_hf_eval_results(rec, **IDS).yaml_text)[0]["notes"]
+    assert "... (warning cut short, 1 more run warning(s) dropped; see the run); metric" in notes
+    rec.warnings = ["short", "also short"]
+    assert "dropped" not in export_hf_eval_results(rec, **IDS).entries[0]["notes"]
+
+
+def test_deepeval_direction_warnings_come_last_and_only_for_their_metric(fixtures: Path):
+    path = fixtures / "deepeval" / "latest_test_run_mixed.json"
+    with pytest.raises(InvalidInputError, match="contradict") as exc:
+        osel.import_deepeval(path)
+    assert "'Toxicity' (" in str(exc.value)
+    rec = osel.import_deepeval(path, higher_is_better=["Toxicity"])
+    direction = [w for w in rec.warnings if "verdicts do not follow" in w]
+    assert len(direction) == 1
+    rec.warnings = [*direction, "matters more"]
+
+    def notes(metric: str) -> str:
+        out = export_hf_eval_results(
+            rec, **{**IDS, "scale": "as-is"}, metric=metric, allow_errors=True
+        )
+        assert ("verdicts do not follow" in out.card) == (metric == "Toxicity")
+        return out.entries[0]["notes"]
+
+    own = notes("Toxicity")
+    assert own.index("matters more") < own.index("verdicts do not follow")
+    for other in ("pass", "Toxicity [pass]"):
+        assert "matters more" in notes(other)
+        assert "verdicts do not follow" not in notes(other)
+
+
+def test_pooled_lighteval_splits_are_stated(tmp_path: Path, fixtures: Path):
+    source = fixtures / "lighteval" / "details_toy_mc_2026-12-21T10-00-00.000000.jsonl"
+    rows = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]
+    second = copy.deepcopy(rows)  # another split: same doc.ids, different questions
+    for row in second:
+        row["doc"]["query"] = "Second split. " + row["doc"]["query"]
+        row["metric"] = {name: 1 for name in row["metric"]}
+    for name, data, n, value in (("one", rows, 3, 66.67), ("two", rows + second, 6, 83.33)):
+        path = tmp_path / f"{name}.jsonl"
+        path.write_text("".join(json.dumps(row) + "\n" for row in data), encoding="utf-8")
+        rec = osel.import_lighteval(path, metrics=["acc"])
+        out = export_hf_eval_results(rec, **IDS)
+        assert rec.aggregates["acc"]["n"] == n
+        assert out.entries[0]["value"] == pytest.approx(value, abs=0.01)
+        assert ("several splits" in out.entries[0]["notes"]) == (name == "two")
+        assert ("several splits" in out.card) == (name == "two")
 
 
 @pytest.mark.parametrize(
