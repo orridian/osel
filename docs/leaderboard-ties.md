@@ -1,3 +1,8 @@
+---
+title: "Is the #1 model really the best? Statistical ties on 27 benchmarks"
+description: "Which models are statistically tied with #1 on 27 public benchmarks, from question-by-question paired tests on published results."
+---
+
 # Leaderboard ties: who is statistically tied with #1?
 
 For each public benchmark below, the #1 model was compared question by question with every other model, using osel's exact paired test (McNemar plus Newcombe's paired interval). A model is **tied with #1** when the published per-question results cannot separate the two at the 5% level.

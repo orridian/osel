@@ -1,11 +1,12 @@
 site_name: OSEL documentation
-site_description: Reproducible, local-first evaluation runs.
+site_description: "Compare two evaluation runs question by question and see whether the difference is larger than the noise."
 # Set by the Pages workflow (e.g. https://org.github.io/osel/docs/) so absolute links work under a sub-path.
 site_url: !ENV [OSEL_DOCS_URL, "https://osel.example/docs/"]
 repo_url: https://github.com/orridian/osel
 edit_uri: edit/main/docs/
 theme:
   name: material
+  custom_dir: overrides
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -21,6 +22,7 @@ markdown_extensions:
   - tables
   - toc: { permalink: true }
   - pymdownx.superfences
+  - pymdownx.details
   - pymdownx.highlight
 nav:
   - Home: index.md
@@ -35,8 +37,11 @@ nav:
       - Metrics & custom metrics: metrics.md
       - Evaluate a scikit-learn classifier: howto-sklearn.md
       - Add OSEL to an existing project: howto-existing-project.md
+      - Compare two files of scores (CSV or JSONL): compare-scores.md
+      - "Is my prompt better? 42 of 50 against 38": is-my-prompt-better.md
       - Compare two lm-evaluation-harness runs: howto-lm-eval.md
       - Compare two promptfoo runs: howto-promptfoo.md
+      - Compare two DeepEval runs: howto-deepeval.md
       - Compare two lighteval runs: howto-lighteval.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
@@ -47,6 +52,7 @@ nav:
       - "Benchmark power table: how big a gap can each benchmark detect?": benchmark-power.md
       - Copy one file instead of adding a dependency: vendor.md
       - CI integration: ci-integration.md
+      - Upstream compatibility: compatibility.md
       - "Teaching: class notebook": teaching.md
       - "Workshop: 90-minute hands-on kit": workshop.md
   - Reference:

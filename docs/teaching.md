@@ -1,3 +1,8 @@
+---
+title: "Teach model comparison: a 45-minute class notebook"
+description: "A free class notebook on comparing two models: paired tests, McNemar, statistical power and multiple comparisons. Runs in Colab."
+---
+
 # Teaching: "Is my model really better?"
 
 A free, self-contained 45-minute class notebook for university ML/NLP courses. It runs in
