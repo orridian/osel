@@ -15,6 +15,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) · `--version` �
 | `osel import lighteval DETAILS.parquet` | Import a Hugging Face lighteval `--save-details` file (`details_<task>_<time>.parquet`, needs `osel[lighteval]`; or a JSON Lines export) as a run; saves it to the store ([guide](howto-lighteval.md)) | `--metric M` (repeatable), `--lower-is-better M`, `--name`, `--output/-o FILE`, `--json` |
 | `osel import promptfoo RESULTS.json` | Import one (prompt, provider) column of a promptfoo `eval -o results.json` file as a run; saves it to the store ([guide](howto-promptfoo.md)) | `--prompt LABEL`, `--provider ID`, `--column N`, `--name`, `--output/-o FILE`, `--json` |
 | `osel import deepeval RESULTS.json` | Import a DeepEval test run (`test_run_<time>.json` from `DEEPEVAL_RESULTS_FOLDER`, or `.deepeval/.latest_run_full.json`) as a run with per-case `pass` and per-metric score and `[pass]` metrics; saves it to the store ([guide](howto-deepeval.md)) | `--lower-is-better M`, `--higher-is-better M` (repeatable), `--name`, `--output/-o FILE`, `--json` |
+| `osel import scores FILE` | Import your own scores as a run: a CSV, TSV or JSON Lines file with one row per question. Prints which columns were read, how many rows and how many are unscored; saves the run to the store ([guide](compare-scores.md)) | `--id COL` (default `id`), `--score COL` (default `score`; repeatable, one metric each), `--lower-is-better COL` (repeatable), `--name`, `--output/-o FILE`, `--json` |
 | `osel run show RUN` | Show a run summary | `--json` |
 | `osel run list [--json]` | List stored run IDs (oldest first), or a machine-readable run list | `--json` |
 | `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json` |
@@ -23,7 +24,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) · `--version` �
 | `osel agreement A B` | Agreement between two raters' labels keyed by example ID, e.g. human vs LLM judge: raw agreement, Cohen's kappa, confusion matrix, weighted kappa and correlations for scores, sensitivity/specificity against a reference, all with intervals ([guide](judge-agreement.md)) | `--metric M`, `--field F`, `--kind auto\|categorical\|ordinal\|numeric`, `--reference a\|b`, `--positive LABEL`, `--names A B`, `--confidence`, `--resamples`, `--seed`, `--json` |
 | `osel check --baseline B --current C` | Regression gate | `--tolerance`, `--max-drop M=X`, `--max-new-errors N`, `--require-ci`, `--p-adjust none\|holm`, `--paired-method bootstrap\|auto`, `--missing-baseline fail\|warn`, `--json` |
 
-`RUN`, `BASELINE` and `CURRENT` accept a file path, a full run ID, a unique run-ID prefix, or `latest`.
+`RUN`, `BASELINE` and `CURRENT` accept a file path, a full run ID, a unique run-ID prefix, or `latest`. If `osel compare` or `osel check` is given a promptfoo, lm-eval, DeepEval, lighteval or scores file instead of a run, it exits 2 and prints the `osel import` command for that file. It does not import it for you.
 
 `osel eval run CONFIG --quiet` prints only `Saved run <id> -> <path>` — no results table and no "Also written to" line — while still saving the run and returning the same exit code. `--quiet` takes precedence over `--json` for this command.
 

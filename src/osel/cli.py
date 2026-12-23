@@ -29,7 +29,7 @@ from osel.errors import (
     InvalidInputError,
     OselError,
 )
-from osel.record import RunStore, save_run
+from osel.record import RunRecord, RunStore, load_run, save_run
 from osel.report import (
     render_check,
     render_comparison,
@@ -187,6 +187,34 @@ def cmd_import_lighteval(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_import_scores(args: argparse.Namespace) -> int:
+    from osel.importers import import_scores
+    from osel.importers.scores import render_summary, summary
+
+    if args.output and Path(args.output).exists() and Path(args.file).exists():
+        if Path(args.output).samefile(args.file):
+            raise InvalidInputError(f"--output {args.output} is the scores file itself; choose another name")
+    record = import_scores(
+        args.file,
+        id_column=args.id,
+        score_columns=args.score or ("score",),
+        lower_is_better=args.lower_is_better or (),
+        name=args.name,
+    )
+    path = RunStore(args.store).save(record)
+    if args.output:
+        save_run(record, args.output)
+    if args.json:
+        _out(to_json({**run_summary(record), "import": summary(record)}))
+    else:
+        _out(render_summary(record) + "\n")
+        _out(render_run(record))
+        _out(f"\nSaved run {record.run_id} -> {path}")
+        if args.output:
+            _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
 def cmd_run_show(args: argparse.Namespace) -> int:
     record = RunStore(args.store).load(args.run)
     _out(to_json(run_summary(record)) if args.json else render_run(record))
@@ -216,10 +244,35 @@ def cmd_run_list(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _load_pair(store: RunStore, baseline: str, current: str) -> tuple[RunRecord, RunRecord]:
+    """Load two runs; for another tool's results file, say how to import it (both files at once)."""
+    from osel.importers import _detect
+
+    runs: list[RunRecord] = []
+    hints: list[str] = []
+    for ref in (baseline, current):
+        path: Path | None = None
+        try:
+            path = store.resolve(ref)
+            runs.append(load_run(path))
+            continue
+        except InvalidInputError as exc:
+            # A copy without the traceback, which would keep the parsed file in memory.
+            problem = InvalidInputError(exc.message, exc.details)
+        hint = _detect.import_hint(path) if path is not None else None
+        if hint is not None:
+            hints.append(hint)
+        elif not hints:
+            raise problem
+    if hints:
+        raise InvalidInputError("\n".join(dict.fromkeys(hints)))
+    return runs[0], runs[1]
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
-    store = RunStore(args.store)
+    baseline, current = _load_pair(RunStore(args.store), args.baseline, args.current)
     cmp = compare_runs(
-        store.load(args.baseline), store.load(args.current),
+        baseline, current,
         allow_incompatible=args.allow_incompatible,
         paired_method=args.paired_method,
     )
@@ -279,8 +332,7 @@ def cmd_check(args: argparse.Namespace) -> int:
             f"baseline not found: {args.baseline}. Create one with `osel eval run "
             "CONFIG --output baseline.json`, or pass --missing-baseline warn."
         ) from exc
-    baseline = store.load(str(baseline_path))
-    current = store.load(args.current)
+    baseline, current = _load_pair(store, str(baseline_path), args.current)
     cmp = compare_runs(baseline, current, paired_method=args.paired_method)
     regressions = find_regressions(
         cmp,
@@ -552,6 +604,28 @@ def build_parser() -> argparse.ArgumentParser:
     lv.add_argument("-o", "--output", help="also write the run record to this path")
     lv.add_argument("--json", action="store_true", help="print a JSON summary")
     lv.set_defaults(func=cmd_import_lighteval)
+
+    sc = im.add_parser(
+        "scores",
+        help="import your own scores: a CSV, TSV or JSON Lines file with one row per question",
+    )
+    sc.add_argument("file", help="CSV, TSV or JSON Lines file with an id and a score on each row")
+    sc.add_argument(
+        "--id", default="id", metavar="COL",
+        help="column that identifies the question (default: id); rows are never paired by row order",
+    )
+    sc.add_argument(
+        "--score", action="append", metavar="COL",
+        help="column with the score (default: score); repeat for several metrics",
+    )
+    sc.add_argument(
+        "--lower-is-better", action="append", metavar="COL",
+        help="imported score column where lower is better, such as an error or a cost (repeatable)",
+    )
+    sc.add_argument("--name", help="run name (default: the file name)")
+    sc.add_argument("-o", "--output", help="also write the run record to this path")
+    sc.add_argument("--json", action="store_true", help="print a JSON summary")
+    sc.set_defaults(func=cmd_import_scores)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"

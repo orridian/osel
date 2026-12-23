@@ -1,6 +1,6 @@
 ---
 title: "Compare two CSV files of eval scores: is the difference real?"
-description: "You have a score per question for two models or prompts, in CSV or JSONL. One short Python script tells you whether the difference is larger than the noise."
+description: "You have a score per question for two models or prompts, in CSV, TSV or JSONL. Three commands tell you whether the difference is larger than the noise."
 ---
 
 # Compare two files of scores from your own script
@@ -8,6 +8,11 @@ description: "You have a score per question for two models or prompts, in CSV or
 Your script already grades each question and writes a score. You have one file for the old version
 and one for the new version, and the averages differ. This page tells you whether that difference
 is larger than the noise. You do not need a dataset file, a config or a new grader.
+
+!!! note
+    `osel import scores` is newer than the PyPI release (0.1.0a6). Install it from source:
+    `pip install "git+https://github.com/orridian/osel.git"`. Or use
+    [the script below](#without-the-import-command), which works with the PyPI release.
 
 ## 1. Check your two files
 
@@ -21,16 +26,107 @@ q003,1
 ```
 
 - Both files must contain the same questions with the same ids. The order does not matter.
-- Write pass/fail as `1` and `0`. Any other number works too, such as a 0-1 judge score.
-- JSON Lines works as well: `{"id": "q001", "score": 1}` on each line.
+- CSV, TSV and JSON Lines (`{"id": "q001", "score": 1}` on each line) work.
+- A score is any number. A column that holds only `true`/`false` or `pass`/`fail` is read as 1 and 0.
+- Leave the cell empty if a question was not scored. osel counts it as unscored, never as 0.
 
-If your columns have other names, change `row["id"]` and `row["score"]` in the script below.
-
-## 2. Save this script as `compare_scores.py`
+## 2. Import both files
 
 ```bash
-pip install osel
+osel import scores old.csv -o old.json
+osel import scores new.csv -o new.json
 ```
+
+Nothing is graded again. osel first says what it read. With the 120 invented pass/fail scores in
+[`examples/compare-scores`](https://github.com/orridian/osel/tree/main/examples/compare-scores):
+
+```text
+Read old.csv as CSV: 120 rows, one per question, ids from column 'id'
+  'score': 120 scored, 0 unscored; higher is better
+```
+
+If your columns have other names, or you have several scores per question, name them. For an error, a
+cost or a latency, add `--lower-is-better` so that a drop counts as an improvement:
+
+```bash
+osel import scores old.csv --id question --score correct --score seconds --lower-is-better seconds -o old.json
+```
+
+## 3. Compare
+
+```bash
+osel compare old.json new.json --paired-method auto
+```
+
+It prints a line naming the two runs, then:
+
+```text
+  metric            baseline   current     delta      n             paired 95% CI  result
+  score               0.7750    0.7333   -0.0417    120         [-0.1038, 0.0197]  DEGRADED (CI includes 0)
+  score: exact paired interval (Newcombe score); flips 9 worse, 4 better; McNemar exact p = 0.2668
+```
+
+## 4. Read the answer
+
+- **`delta`** is new minus old. Here the new version scores 4.2 points lower.
+- **`paired 95% CI`** is the range of true differences that fits this data: from 10.4 points worse
+  to 2.0 points better.
+- **`CI includes 0`** means these questions cannot tell the two versions apart. It does not prove
+  that they are equally good.
+- **`flips 9 worse, 4 better`** counts the questions whose result changed. Only these carry
+  information about which version is better.
+
+If the interval does not include 0, the difference is larger than the noise from which questions
+you happened to pick. If you tried ten variants and kept the best one, expect some of its lead to
+be luck.
+
+### Scores that are not 0 or 1
+
+The same commands work. osel then uses a bootstrap interval, and there are no flips to count. For
+`old_judge.csv` and `new_judge.csv` in the same folder:
+
+```text
+  metric            baseline   current     delta      n             paired 95% CI  result
+  score               0.6375    0.6508   +0.0133    120         [-0.0085, 0.0333]  IMPROVED (CI includes 0)
+```
+
+## If something goes wrong
+
+| You see | What to do |
+|---|---|
+| `no 'id' column` | Name the column that identifies the question with `--id`. If there is none, make your script write one: osel never pairs rows by their order |
+| `runs are not comparable` and `dataset changed` | The two files do not contain the same ids. Score both versions on the same questions |
+| `id 'q001' appears more than once` | You have several rows per question, for example repeated runs. Average them first, or keep one run |
+| `column 'score' mixes 'true' (line 2) with '0' (line 3)` | Use one style in the whole column |
+| `not a number` | Write a plain number such as `0.85` (not `85%` or `0,85`), or leave the cell empty if it was not scored |
+| `failed examples 0 -> 1` in the comparison | The new file has one more unscored question. The means cover scored questions only |
+| `is not an osel run; it looks like a file of scores` | You gave the file straight to `osel compare`. Run the import command it prints |
+
+osel sees only the ids. If `q001` is a different question in the two files, osel cannot know. Do not use
+a row number as the id unless both files list the same questions in the same order.
+
+## Next steps
+
+- **Would more questions help?** `osel power --from-runs old.json new.json` prints, for the files
+  above:
+
+    ```text
+    With 120 questions and 10.8% disagreement, the exact McNemar test detects a gap of 8.5 points or more with 80% power (alpha=0.05). Smaller true gaps will often look like ties.
+    (Estimated from runs: metric score, 13 of 120 questions differ; observed gap -4.2 points.)
+    ```
+
+    This works for pass/fail scores only. See [Power](power.md).
+
+- **Fail a build when the new version is worse.** `osel check --baseline old.json --current
+  new.json --require-ci --paired-method auto` exits 1 when the drop is larger than the noise, or when
+  more questions are unscored than before. See [CI integration](ci-integration.md).
+- **From Python:** `osel.import_scores("old.csv")` returns the same run. See the [API](api.md).
+- **You can't add a dependency?** [Copy one file](vendor.md) with the same statistics.
+
+## Without the import command
+
+This script does the same comparison with the PyPI release, for CSV and JSON Lines files with `id` and
+`score` columns. It is stricter about pass/fail: write `1` and `0`. Save it as `compare_scores.py`:
 
 ```python
 import csv
@@ -82,76 +178,11 @@ osel.save_run(new_run, "new_run.json")
 print(render_comparison(osel.compare_runs(old_run, new_run, paired_method="auto")))
 ```
 
-## 3. Run it
-
 ```bash
+pip install osel
 python compare_scores.py old.csv new.csv
 ```
 
-With the 120 invented pass/fail scores in
-[`examples/compare-scores`](https://github.com/orridian/osel/tree/main/examples/compare-scores),
-it prints a line naming the two runs, then:
-
-```text
-  metric            baseline   current     delta      n             paired 95% CI  result
-  score               0.7750    0.7333   -0.0417    120         [-0.1038, 0.0197]  DEGRADED (CI includes 0)
-  score: exact paired interval (Newcombe score); flips 9 worse, 4 better; McNemar exact p = 0.2668
-```
-
-## 4. Read the answer
-
-- **`delta`** is new minus old. Here the new version scores 4.2 points lower.
-- **`paired 95% CI`** is the range of true differences that fits this data: from 10.4 points worse
-  to 2.0 points better.
-- **`CI includes 0`** means these questions cannot tell the two versions apart. It does not prove
-  that they are equally good.
-- **`flips 9 worse, 4 better`** counts the questions whose result changed. Only these carry
-  information about which version is better.
-
-If the interval does not include 0, the difference is larger than the noise from which questions
-you happened to pick. If you tried ten variants and kept the best one, expect some of its lead to
-be luck.
-
-### Scores that are not 0 or 1
-
-The same command works. osel then uses a bootstrap interval, and there are no flips to count:
-
-```bash
-python compare_scores.py old_judge.csv new_judge.csv
-```
-
-```text
-  metric            baseline   current     delta      n             paired 95% CI  result
-  score               0.6375    0.6508   +0.0133    120         [-0.0085, 0.0333]  IMPROVED (CI includes 0)
-```
-
-For an error, a cost or a latency, set `higher_is_better = False` so that a drop counts as an
-improvement.
-
-## If something goes wrong
-
-| You see | What to do |
-|---|---|
-| `these ids are in only one file: [...]` | The two files cover different questions. Score both versions on the same ones |
-| `id q001 appears twice` | You have several rows per question, for example repeated runs. Average them first, or keep one run |
-| `failed examples 0 -> 1` in the output | A score was empty or not a number, for example `True` or `pass` in a CSV. Write `1` and `0` |
-| `KeyError: 'score'` | Your column has another name. Change it in `load` |
-
-## Next steps
-
-The script also saves `old_run.json` and `new_run.json`, which the `osel` command can read.
-
-- **Would more questions help?** `osel power --from-runs old_run.json new_run.json` prints, for
-  the files above:
-
-    ```text
-    With 120 questions and 10.8% disagreement, the exact McNemar test detects a gap of 8.5 points or more with 80% power (alpha=0.05). Smaller true gaps will often look like ties.
-    (Estimated from runs: metric score, 13 of 120 questions differ; observed gap -4.2 points.)
-    ```
-
-    This works for pass/fail scores only. See [Power](power.md).
-
-- **Fail a build when the new version is worse.** `osel check --baseline old_run.json --current
-  new_run.json --require-ci --paired-method auto` exits 1 only when the drop is larger than the
-  noise. See [CI integration](ci-integration.md).
-- **You can't add a dependency?** [Copy one file](vendor.md) with the same statistics.
+It prints the same table and saves `old_run.json` and `new_run.json`, which the `osel` commands above
+can read. If your columns have other names, change `row["id"]` and `row["score"]`. For an error, a cost
+or a latency, set `higher_is_better = False`.
