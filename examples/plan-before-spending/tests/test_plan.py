@@ -1,6 +1,7 @@
 """The example's own checks: python -m pytest"""
 
 import json
+import shutil
 from pathlib import Path
 
 import decide
@@ -13,13 +14,21 @@ import osel
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.fixture
-def runs(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+@pytest.fixture(scope="module")
+def scored(tmp_path_factory):
+    """All four runs, scored once for the whole file."""
+    folder_with_runs = tmp_path_factory.mktemp("scored")
     for folder in ("pilot", "full"):
         for version in ("v1", "v2"):
             run = osel.run_evaluation(osel.load_config(ROOT / folder / f"prompt_{version}.yaml"))
-            osel.save_run(run, f"runs/{folder}_{version}.json")
+            osel.save_run(run, folder_with_runs / "runs" / f"{folder}_{version}.json")
+    return folder_with_runs
+
+
+@pytest.fixture
+def runs(scored, tmp_path, monkeypatch):
+    shutil.copytree(scored, tmp_path, dirs_exist_ok=True)
+    monkeypatch.chdir(tmp_path)
 
 
 def test_committed_data_is_what_make_data_writes(tmp_path):

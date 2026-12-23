@@ -32,10 +32,11 @@ python -m pytest -q --app-version v1 --record-baseline
 ```text
 ============================ osel regression gate =============================
 Recorded 120 scores for v1 in baseline.json, average 0.8000.
-131 passed in 1.35s
+140 passed in 1.35s
 ```
 
-Check that the average is what you expect. The baseline is saved only if every case has a number as its score.
+Check that the average is what you expect. The baseline is saved only if every case has a number as its score
+and the scores are not all 0.
 
 **2. Test version 2.** Its average is lower, 77.5% against 80%, but the run passes (exit code 0):
 
@@ -50,7 +51,7 @@ Compare baseline 20261223T014615Z-562c80e0  ->  current 20261223T014619Z-c3d6f2c
   metric            baseline   current     delta      n             paired 95% CI  result
   score               0.8000    0.7750   -0.0250    120         [-0.0880, 0.0372]  DEGRADED (CI includes 0)
   score: exact paired interval (Newcombe score); flips 8 worse, 5 better; McNemar exact p = 0.5811
-131 passed in 1.18s
+140 passed in 1.18s
 ```
 
 Eight cases got worse and five got better. A split like that is common when nothing really changed. The interval
@@ -73,14 +74,15 @@ Compare baseline 20261223T014615Z-562c80e0  ->  current 20261223T014621Z-2bce7e9
   score               0.8000    0.6750   -0.1250    120        [-0.1987, -0.0514]  DEGRADED
   score: exact paired interval (Newcombe score); flips 18 worse, 3 better; McNemar exact p = 0.00149
 ...
-1 failed, 130 passed in 1.03s
+1 failed, 139 passed in 1.03s
 ```
 
 Eighteen cases got worse and only three got better. The whole interval is below 0.
 
 **In CI, test the new version, not the baseline.** Without `--app-version`, pytest tests `CURRENT_VERSION` from
-`support_bot.py`, the version under development (here v2). `.github/workflows/tests.yml` does that on every pull
-request. If it tested v1, it would compare the baseline with itself and always pass.
+`conftest.py`, the version under development (here v2). `.github/workflows/tests.yml` does that on every pull
+request. If it tested v1, it would compare the baseline with itself and always pass. So when v2 is released and
+becomes the new baseline, raise `CURRENT_VERSION` to v3.
 
 (The blocks leave out pytest's progress dots. Your run IDs and times will differ.)
 
@@ -96,9 +98,21 @@ request. If it tested v1, it would compare the baseline with itself and always p
 4. In your scoring test, ask for the `scores` fixture and write `scores[case_id] = score` instead of
    `assert score`. Use 1 and 0 for pass and fail, or any number where higher is better. Keep plain `assert` for
    things that must never happen.
-5. Copy `test_no_real_regression`, and replace `support_bot.py` with your app. `--app-version` exists because this
-   example replays recorded answers. If your tests call the code in the current branch, the version is only a name.
+5. Copy `tests/test_no_real_regression.py` into your tests folder. Leave out `support_bot.py`: your tests call your own
+   app. `--app-version` exists because this example replays recorded answers. If your tests call the code in the
+   current branch, the version is only a name.
 6. Record a baseline on your main branch and commit it.
+
+**Record one score per case.** If a second test scores the same case, that test and the gate both fail. Otherwise the
+second score would silently replace the first. If you check several things, choose one:
+
+- Combine them in one test, for example `scores[case_id] = 1 if right and polite else 0`, or an average.
+- Give each score its own gate. For a "tone" score, add a `tone_scores` fixture to `conftest.py` that also returns
+  `Scores()`. Copy `test_no_real_regression.py` to `test_no_real_regression_tone.py`. In the copy, rename the test to
+  `test_no_real_regression_tone`, use `tone_scores` instead of `scores`, and give `BASELINE` and `CURRENT` new file
+  names. Every extra gate is another chance to fail by luck.
+
+If your lowest possible score is not 0, for example on a 1-5 scale, change `worst` in `regression_gate.py`.
 
 **If you change a case or how you score**, record a new baseline. For edited cases osel notices and the gate says
 so. For scoring changes it cannot notice, so raise `version` in `regression_gate.py`.
@@ -113,7 +127,8 @@ so. For scoring changes it cannot notice, so raise `version` in `regression_gate
 - After a failed gate, `pytest --lf` runs only the gate, with no scores, so it fails again even if you fixed the
   problem. Run the whole suite.
 - **Use at least 30 cases, and preferably many more.** With pass/fail scores and fewer than 5 passing cases in the
-  baseline, the gate can pass even if every one of them breaks.
+  baseline, the gate can pass even if every one of them breaks. With 30 cases, even if no case gets better, it fails
+  only from 5 broken cases on: a drop of 16.7 points.
 - **Review changes to `baseline.json` like code.** A pull request that replaces the baseline also changes what counts
   as a regression.
 - **Do not refresh the baseline after every merge.** Several small drops, each too small to notice, can add up.
@@ -123,8 +138,8 @@ so. For scoring changes it cannot notice, so raise `version` in `regression_gate
   too narrow with few cases, so use more cases.
 - One run per version does not measure how much your model varies between identical runs.
 - Cases are treated as independent. Near-copies of one question make the result look more certain than it is.
-- Run the suite in one process. With `pytest-xdist`, the workers do not share scores, so the gate fails because
-  cases are missing.
+- Run the suite in one process. With `pytest-xdist`, the workers do not share scores, so the gate normally
+  fails because cases are missing, and its report is not shown.
 
 ## Read more
 

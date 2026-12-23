@@ -8,16 +8,13 @@ from functools import cache
 from pathlib import Path
 
 HERE = Path(__file__).parent
-CURRENT_VERSION = "v2"  # the version under development; pytest tests this one by default
-
-
-def read_jsonl(path):
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
 @cache
 def _recorded(version):
-    return {row["id"]: row["answer"] for row in read_jsonl(HERE / "answers" / f"{version}.jsonl")}
+    with open(HERE / "answers" / f"{version}.jsonl", encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f]
+    return {row["id"]: row["answer"] for row in rows}
 
 
 def answer(case, version):
