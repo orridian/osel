@@ -1,0 +1,67 @@
+# Two read-only helpers. Tests run in ci.yml and new issues are labelled in triage.yml; this file repeats neither.
+#   docs-with-code: on a pull request, notes when a command, statistic or importer changed without docs.
+#   weekly-report:  every Sunday, lists what is waiting. It is written to the run's summary page only.
+# No secrets, no write access, and no code from a pull request is run.
+name: Project helpers
+
+on:
+  pull_request:
+    paths: ["src/osel/**"]
+  schedule:
+    - cron: "17 0 * * 0" # Sunday 00:17 UTC; the full hour is when GitHub delays scheduled runs most
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-with-code:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare changed files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE...HEAD")
+          if grep -qE '^src/osel/((cli|compare|stats|repeated|agreement|metrics|report|record|config)\.py|importers/[a-z])' <<<"$changed" \
+             && ! grep -q '^docs/' <<<"$changed"; then
+            echo "::warning title=Docs::This changes what osel does or prints, but nothing in docs/. If users will notice, please update the docs too. A maintainer can help."
+          fi
+
+  weekly-report:
+    if: github.event_name != 'pull_request' && github.repository == 'orridian/osel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Write the report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          week=$(date -u -d '7 days ago' +%F)
+          count() { gh api -X GET search/issues -f q="repo:$GH_REPO $1" --jq .total_count; }
+          {
+            echo "# Week from $week"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Pull requests merged | $(count "is:pr is:merged merged:>=$week") |"
+            echo "| Issues closed | $(count "is:issue is:closed closed:>=$week") |"
+            echo "| Issues opened | $(count "is:issue created:>=$week") |"
+            echo
+            echo "## Ready pull requests, longest without an update first"
+            gh pr list --limit 50 --json number,updatedAt,isDraft --jq 'map(select(.isDraft | not)) | sort_by(.updatedAt) | .[] | "- #\(.number), last updated \(.updatedAt[0:10])"'
+            echo
+            echo "## Issues waiting for a first look"
+            gh issue list --label needs-triage --limit 50 --json number,createdAt --jq '.[] | "- #\(.number), opened \(.createdAt[0:10])"'
+          } >> "$GITHUB_STEP_SUMMARY"
