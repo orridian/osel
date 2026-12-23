@@ -263,7 +263,8 @@ def test_gate_readme_steps_work_for_another_app(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     recorded = _run("python -m pytest -q --record-baseline", cwd)
-    assert "in baseline.json, average 1.0000" in recorded and "in baseline_tone.json, average 1.0000" in recorded
+    assert "in baseline.json, average 1.0000" in recorded
+    assert "in baseline_tone.json, average 1.0000" in recorded
     (cwd / "myapp.py").write_text(
         "def ask(i):\n    return str(i + 1) if i > 15 else 'about ' + str(i + 1)\n",
         encoding="utf-8",

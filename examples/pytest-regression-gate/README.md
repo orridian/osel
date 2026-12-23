@@ -138,8 +138,8 @@ so. For scoring changes it cannot notice, so raise `version` in `regression_gate
   too narrow with few cases, so use more cases.
 - One run per version does not measure how much your model varies between identical runs.
 - Cases are treated as independent. Near-copies of one question make the result look more certain than it is.
-- Run the suite in one process. With `pytest-xdist`, the workers do not share scores, so the gate normally
-  fails because cases are missing, and its report is not shown.
+- Run the suite in one process. With `pytest-xdist`, the workers do not share scores. The gate then fails
+  because cases are missing, unless one worker happened to run them all, and its report is not shown.
 
 ## Read more
 
