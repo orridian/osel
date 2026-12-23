@@ -29,7 +29,7 @@ from osel.errors import (
     InvalidInputError,
     OselError,
 )
-from osel.record import RunStore, save_run
+from osel.record import RunStore, load_run, save_run
 from osel.report import (
     render_check,
     render_comparison,
@@ -184,6 +184,92 @@ def cmd_import_lighteval(args: argparse.Namespace) -> int:
         _out(f"\nSaved run {record.run_id} -> {path}")
         if args.output:
             _out(f"Also written to {args.output}")
+    return EXIT_OK
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    """True for the same file under any name: links, relative paths, or a different case."""
+    if a.exists() and b.exists():
+        return a.samefile(b)
+    return str(a.resolve()).casefold() == str(b.resolve()).casefold()
+
+
+def _write_all(files: list[tuple[Path, str]]) -> None:
+    """Write every file with LF line ends, or put everything back and raise."""
+    before: list[tuple[Path, bytes | None]] = []
+    try:
+        for path, _ in files:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        for path, text in files:
+            before.append((path, path.read_bytes() if path.exists() else None))
+            path.write_bytes(text.encode("utf-8"))
+    except OSError:
+        for path, old in before:
+            try:
+                if old is not None:
+                    path.write_bytes(old)
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError:
+                _err(f"warning: could not restore {path}")
+        raise
+
+
+def cmd_export_hf(args: argparse.Namespace) -> int:
+    from osel.hf_export import export_hf_eval_results
+
+    run_path = RunStore(args.store).resolve(args.run)
+    record = load_run(run_path)
+    export = export_hf_eval_results(
+        record,
+        model_id=args.model,
+        dataset_id=args.dataset,
+        task_id=args.task,
+        scale=args.scale,
+        metric=args.metric,
+        dataset_revision=args.dataset_revision,
+        date=args.date,
+        source_url=args.source_url,
+        source_name=args.source_name,
+        notes=args.notes,
+        allow_errors=args.allow_errors,
+    )
+    out = Path(args.output)
+    if out.suffix != ".yaml":
+        raise InvalidInputError(f"--output must end in .yaml (the Hub reads *.yaml), got {out}")
+    files = [(out, export.yaml_text)]
+    if args.card:
+        files.append((Path(args.card), export.card))
+    try:
+        if args.card and _same_file(out, Path(args.card)):
+            raise InvalidInputError("--output and --card must be different files")
+        for path, _ in files:
+            if path.is_dir():
+                raise InvalidInputError(f"cannot write {path}: it is a directory")
+            if _same_file(path, run_path):
+                raise InvalidInputError(
+                    f"refusing to write {path}: it is the run being exported, even with --force"
+                )
+        existing = [str(p) for p, _ in files if p.exists()]
+        if existing and not args.force:
+            raise InvalidInputError("file already exists; pass --force to replace it", existing)
+        _write_all(files)
+    except OSError as exc:
+        raise InvalidInputError(f"cannot write the export: {exc}") from exc
+    for path, _ in files:
+        _out(f"Wrote {path}")
+    for warning in record.warnings:
+        _err(f"run warning: {warning}")
+    agg = record.aggregates[args.metric or next(iter(record.aggregates))]
+    scores = [v for v in (agg.get("min"), agg.get("max"), agg["mean"]) if v is not None]
+    if args.scale == "as-is" and min(scores) >= 0 and max(scores) <= 1:
+        _err("hint: all scores are between 0 and 1; for a 0-100 leaderboard use --scale percent")
+    _out(f"Nothing was uploaded. To publish, add the .yaml to .eval_results/ in {args.model}.")
+    if "date" not in export.entries[0]:
+        _out("No date written: this run does not record when the model was evaluated (use --date).")
+    if not args.card:
+        _out("\nModel card block (--card FILE writes it to a file):\n")
+        _out(export.card)
     return EXIT_OK
 
 
@@ -552,6 +638,34 @@ def build_parser() -> argparse.ArgumentParser:
     lv.add_argument("-o", "--output", help="also write the run record to this path")
     lv.add_argument("--json", action="store_true", help="print a JSON summary")
     lv.set_defaults(func=cmd_import_lighteval)
+
+    ex = sub.add_parser("export", help="write a run in another tool's format").add_subparsers(
+        dest="export_command", required=True, metavar="FORMAT"
+    )
+    hf = ex.add_parser(
+        "hf-eval-results",
+        help="write a Hugging Face .eval_results YAML file locally (never uploads)",
+    )
+    hf.add_argument("run", help="run ID, prefix, 'latest' or file path")
+    hf.add_argument("--model", required=True, metavar="ORG/NAME", help="Hub id of the model evaluated")
+    hf.add_argument("--dataset", required=True, metavar="ORG/NAME",
+                    help="Hub id of the benchmark dataset")
+    hf.add_argument("--task", required=True, metavar="ID",
+                    help="task id, as defined in the benchmark's eval.yaml")
+    hf.add_argument("--scale", required=True, choices=["percent", "as-is"],
+                    help="percent: multiply a 0-1 score by 100; as-is: leave it. Match the leaderboard")
+    hf.add_argument("--output", "-o", required=True, metavar="FILE.yaml", help="file to write")
+    hf.add_argument("--metric", help="metric to export; optional if the run has exactly one")
+    hf.add_argument("--dataset-revision", metavar="SHA", help="git SHA of the benchmark dataset used")
+    hf.add_argument("--date", help="when the model was evaluated: 2026-01-15 or 2026-01-15T10:30:00Z")
+    hf.add_argument("--source-url", metavar="URL", help="link to logs, a paper or the full run")
+    hf.add_argument("--source-name", metavar="TEXT", help="display name for --source-url")
+    hf.add_argument("--notes", help="evaluation setup, e.g. '5-shot, no tools'; put before osel's notes")
+    hf.add_argument("--card", metavar="FILE.md", help="write the model card block here, not to stdout")
+    hf.add_argument("--allow-errors", action="store_true",
+                    help="export even if some examples could not be scored (stated in the notes)")
+    hf.add_argument("--force", action="store_true", help="replace existing files")
+    hf.set_defaults(func=cmd_export_hf)
 
     rn = sub.add_parser("run", help="inspect stored runs").add_subparsers(
         dest="sub", required=True, metavar="SUBCOMMAND"

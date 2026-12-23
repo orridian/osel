@@ -42,6 +42,7 @@ nav:
       - Compare two promptfoo runs: howto-promptfoo.md
       - Compare two DeepEval runs: howto-deepeval.md
       - Compare two lighteval runs: howto-lighteval.md
+      - Publish a result to Hugging Face: howto-huggingface.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
