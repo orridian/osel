@@ -6,6 +6,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `osel demo` shows two example comparisons, one that could be luck and one that probably is not, without any files of your own.
 - **GitHub Action:** the job summary now has a results table with the paired interval and an exact McNemar p-value.
   `comment: true` keeps the same table in one pull request comment.
 - Leaderboard audit and **Leaderboard ties** page now include BigCodeBench (`complete` and `instruct`, 1,140 questions each, from `bigcode/bigcodebench-perf`): 29 benchmarks, #1 tied with at least one other model on 16 of them. New `research/leaderboard-audit/bigcodebench_to_jsonl.py` converts the parquet files; the raw data is not committed because the dataset states no licence.

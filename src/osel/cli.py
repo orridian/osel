@@ -373,6 +373,13 @@ def _load_pair(store: RunStore, baseline: str, current: str) -> tuple[RunRecord,
     return runs[0], runs[1]
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    from osel.demo import render_demo
+
+    _out(render_demo())
+    return EXIT_OK
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
     baseline, current = _load_pair(RunStore(args.store), args.baseline, args.current)
     cmp = compare_runs(
@@ -761,6 +768,9 @@ def build_parser() -> argparse.ArgumentParser:
     ls = rn.add_parser("list", help="list stored run IDs")
     ls.add_argument("--json", action="store_true", help="machine-readable run list")
     ls.set_defaults(func=cmd_run_list)
+
+    dm = sub.add_parser("demo", help="see two example comparisons; needs no files")
+    dm.set_defaults(func=cmd_demo)
 
     c = sub.add_parser("compare", help="compare two compatible runs")
     c.add_argument("baseline", help="run ID, prefix, 'latest' or file path")
