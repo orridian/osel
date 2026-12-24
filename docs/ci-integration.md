@@ -18,6 +18,9 @@ description: "Block a pull request when an evaluation gets worse by more than th
 ```
 
 The action writes the check output to the job summary and sets the `exit-code` output.
+From the first release after 0.1.0a7 the summary also has a results table, and `comment: true` keeps one comment
+with that table on the pull request. The job then needs `pull-requests: write`; pull requests from forks get the
+job summary only.
 
 ## Any CI system
 
