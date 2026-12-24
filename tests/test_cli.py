@@ -277,3 +277,34 @@ def test_compare_shows_paired_sample_count(capsys, quickstart: Path, monkeypatch
     assert any(line.split()[:5] == headings for line in out.splitlines())
     metric_row = next(line for line in out.splitlines() if line.strip().startswith("exact_match "))
     assert metric_row.split()[4] == "8"
+
+
+def test_compare_markdown_snapshot(capsys, quickstart: Path, monkeypatch) -> None:
+    """`osel compare A B --format markdown`: table for PR comments; --json unchanged."""
+    monkeypatch.chdir(quickstart)
+    assert run(["eval", "run", "config.yaml", "-o", "baseline.json"], capsys)[0] == 0
+    assert run(["eval", "run", "config_v2.yaml", "-o", "current.json"], capsys)[0] == 0
+    base = json.loads(Path("baseline.json").read_text(encoding="utf-8"))
+    cur = json.loads(Path("current.json").read_text(encoding="utf-8"))
+
+    code, out, _ = run(
+        ["compare", "baseline.json", "current.json", "--format", "markdown"], capsys
+    )
+    assert code == 0
+    lines = out.strip().splitlines()
+    assert lines[0] == f"## Compare baseline {base['run_id']} -> current {cur['run_id']}"
+    assert lines[2] == (
+        "| metric | baseline | current | difference | paired 95% interval | method | result |"
+    )
+    rows = {
+        ln.split("|")[1].strip(): ln
+        for ln in lines
+        if ln.startswith("| ") and "metric |" not in ln
+    }
+    assert rows["exact_match"].startswith("| exact_match | 0.8000 | 0.6000 | -0.2000 |")
+    assert rows["exact_match"].endswith("| bootstrap | degraded |")
+
+    code, text_default, _ = run(["compare", "baseline.json", "current.json"], capsys)
+    assert code == 0 and "DEGRADED" in text_default and "|" not in text_default
+    code, js, _ = run(["compare", "baseline.json", "current.json", "--json"], capsys)
+    assert code == 0 and json.loads(js)["baseline_run"] == base["run_id"]

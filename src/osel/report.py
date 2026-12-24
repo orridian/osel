@@ -193,6 +193,57 @@ def render_comparison(cmp: Comparison) -> str:
     return "\n".join(lines)
 
 
+def render_comparison_markdown(cmp: Comparison) -> str:
+    """Markdown comparison table, for pasting into a pull request or issue."""
+    conf = int(round(cmp.confidence * 100))
+    lines = [
+        f"## Compare baseline {_md_cell(cmp.baseline_run)} -> current {_md_cell(cmp.current_run)}",
+        "",
+    ]
+    if cmp.issues:
+        lines.append(
+            "**Incompatible**: showing aggregate deltas only, no paired statistics:"
+        )
+        lines += [f"- {_md_cell(i)}" for i in cmp.issues]
+        lines.append("")
+    lines += [
+        f"| metric | baseline | current | difference | paired {conf}% interval | method | result |",
+        "| --- | ---: | ---: | ---: | ---: | --- | --- |",
+    ]
+    for mc in cmp.metrics:
+        ci = (
+            f"[{_fmt(mc.paired_ci_low)}, {_fmt(mc.paired_ci_high)}]"
+            if mc.paired_ci_low is not None
+            else "n/a"
+        )
+        delta = f"{mc.delta:+.4f}" if mc.delta is not None else "n/a"
+        lines.append(
+            f"| {_md_cell(mc.metric)} | {_fmt(mc.baseline_mean)} | {_fmt(mc.current_mean)} | "
+            f"{delta} | {ci} | {mc.paired_method or 'n/a'} | {mc.direction} |"
+        )
+    notes: list[str] = []
+    for mc in cmp.metrics:
+        if mc.current_n_errors != mc.baseline_n_errors:
+            notes.append(
+                f"{_md_cell(mc.metric)}: failed examples {mc.baseline_n_errors} -> "
+                f"{mc.current_n_errors}"
+            )
+    for mc in cmp.metrics:
+        if mc.paired_method == "exact-binary" and mc.mcnemar_p is not None:
+            notes.append(
+                f"{_md_cell(mc.metric)}: flips {mc.discordant_b} worse, {mc.discordant_c} better; "
+                f"McNemar exact p = {mc.mcnemar_p:.4g}"
+            )
+    if cmp.missing_in_current:
+        notes.append("missing in current: " + ", ".join(_md_cell(m) for m in cmp.missing_in_current))
+    if cmp.new_in_current:
+        notes.append("new in current: " + ", ".join(_md_cell(m) for m in cmp.new_in_current))
+    notes += [_md_cell(w) for w in cmp.warnings]
+    if notes:
+        lines += [""] + [f"- {n}" for n in notes]
+    return "\n".join(lines)
+
+
 def render_check(cmp: Comparison, regressions: list[Regression]) -> str:
     head = render_comparison(cmp)
     if not regressions:

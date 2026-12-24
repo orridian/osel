@@ -73,3 +73,13 @@ A PR can change the evaluation config or your system code, and osel will execute
 - Commit `baseline.json` and refresh it **deliberately** in a PR that explains why.
 - If the dataset or a metric version changes, `check` exits 2. Regenerate the baseline in the same PR.
 - `--missing-baseline warn` is useful for the first PR that introduces evaluation.
+
+## Markdown comparison for pull request comments
+
+`osel compare BASELINE CURRENT --format markdown` prints a Markdown table (metric, baseline, current, difference, paired interval, method, result) that can be pasted into a pull request comment:
+
+```bash
+osel compare evals/baseline.json current.json --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+`--json` output is unchanged, and the default text output stays the same.
