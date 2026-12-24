@@ -77,6 +77,10 @@ The shared examples are not a random sample: a system often fails on its hardest
 
 **Up to 0.1.0a6**, `delta` and the label compared the two runs' own means. They could say "improved" while the interval was entirely on the worse side.
 
+## Wilson intervals for single-run pass rates (`osel run show`)
+
+When a metric's per-example scores in a run are all 0/1 (pass/fail), `osel run show` displays the pass rate together with its closed-form Wilson score interval (e.g. `0.800` with `[0.490, 0.943]` for 8/10 at 95% confidence) instead of the bootstrap interval. Non-binary (graded) metrics continue to display their bootstrap confidence interval unchanged.
+
 ## Exact intervals for pass/fail metrics (`--paired-method auto`)
 
 The default paired interval is a percentile bootstrap. For **pass/fail metrics** (every paired score is 0 or 1, such as `exact_match` or `contains`) on small eval sets, that interval is too narrow. In our simulation it contained the true difference as rarely as 51% of the time at n = 10 and 75% at n = 20, against a nominal 95% (see `operations/acceleration/statistics/coverage-exact.md` in the repository).
