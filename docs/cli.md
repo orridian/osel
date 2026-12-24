@@ -9,6 +9,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 
 | Command | Description | Key options |
 |---|---|---|
+| `osel demo` | See two example comparisons with made-up scores; needs no files (0.1.0a8 or newer) | |
 | `osel dataset validate PATH` | Validate a dataset; prints identity | `--encoding`, `--json` |
 | `osel eval run CONFIG` | Run an evaluation; saves it to the store | `--output/-o FILE`, `--name`, `--json`, `--quiet` |
 | `osel import lm-eval SAMPLES.jsonl` | Import an lm-evaluation-harness `--log_samples` file as a run; saves it to the store ([guide](howto-lm-eval.md)) | `--metric M` (repeatable), `--filter F`, `--lower-is-better M`, `--name`, `--output/-o FILE`, `--json` |
