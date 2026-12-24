@@ -5,7 +5,7 @@
 | Step | You are here when | What you can do | How the next step starts |
 |---|---|---|---|
 | Explorer | You use osel, open an issue or ask a question | Report, suggest, claim an issue | Pick a [good first issue](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) |
-| First contributor | Your first pull request is merged | You are named in the changelog | Take another issue that interests you |
+| First contributor | Your first pull request is merged | You can be named in the changelog, if you agree | Take another issue that interests you |
 | Regular contributor | About 3 substantial contributions, and you want to continue | Look after a small area | You ask, or we invite you |
 | Reviewer | Your reviews help others and you know an area well | Review pull requests; triage permission | A maintainer pairs with you |
 | Maintainer | You have shown good judgment over time | Merge and help decide, as in [GOVERNANCE.md](../GOVERNANCE.md) | By invitation, with your agreement |

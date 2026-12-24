@@ -31,6 +31,7 @@
 | `agreement.py` | Agreement between two raters, such as people and an LLM judge |
 | `importers/` | Turn results of promptfoo, lm-evaluation-harness, DeepEval, lighteval or a score file into run records |
 | `importers/_detect.py` | Recognise another tool's file given by mistake, and name the right import command |
+| `errors.py` | Error types, each with its exit code |
 | `_jsonio.py` | Read untrusted JSON safely |
 | `_outputs.py` | Guard for commands that write to a path the user chose |
 | `report.py` | Terminal and JSON rendering |

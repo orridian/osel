@@ -48,7 +48,7 @@ Results from [promptfoo](howto-promptfoo.md), [lm-evaluation-harness](howto-lm-e
 
 ## How many flips do you need?
 
-With the usual 5% limit, at least **6** questions must change, all in the same direction: 2 × 0.5⁶ = 0.031. With 5 it is 0.0625, whatever the size of the test set. To plan the number of questions, see [power](power.md).
+With the usual 5% limit, at least **6** questions must change, and if only 6 change, all must go the same way: 2 × 0.5⁶ = 0.031. With 5 it is 0.0625, whatever the size of the test set. To plan the number of questions, see [power](power.md).
 
 ## Common mistakes
 
