@@ -218,41 +218,30 @@ def test_run_list_json_two_runs_oldest_first(capsys, quickstart: Path, monkeypat
         assert row["created_at"] == record["created_at"]
     assert [row["created_at"] for row in rows] == sorted(row["created_at"] for row in rows)
 
-
-
-def test_run_list_shows_name_date_and_unreadable(capsys, tmp_path: Path) -> None:
-    """`osel run list` shows id, created_at and name in store order (#25)."""
-    store = tmp_path / "runs"
-    store.mkdir()
-    (store / "20260101T000000-aaaa.json").write_text(
-        json.dumps({"run_id": "20260101T000000-aaaa", "created_at": "2026-01-01T00:00:00",
-                    "name": "first-run"}), encoding="utf-8")
-    (store / "20260102T000000-bbbb.json").write_text(
-        json.dumps({"run_id": "20260102T000000-bbbb", "created_at": "2026-01-02T00:00:00",
-                    "name": "second-run"}), encoding="utf-8")
-    (store / "broken.json").write_text("{not json", encoding="utf-8")
-    code, out, _ = run(["--store", str(store), "run", "list"], capsys)
+    code, out, _ = run(["run", "list"], capsys)
     assert code == 0
-    lines = out.strip().splitlines()
-    readable = [line for line in lines if "(unreadable)" not in line]
-    assert len(readable) == 2
-    assert readable[0].startswith("20260101T000000-aaaa") and "first-run" in readable[0]
-    assert "2026-01-01T00:00:00" in readable[0]
-    assert readable[1].startswith("20260102T000000-bbbb") and "second-run" in readable[1]
-    assert any("broken" in line and "(unreadable)" in line for line in lines)
+    assert out.splitlines() == [
+        f"{row['run_id']}  {row['created_at']}  {row['name']}" for row in rows
+    ]
 
-    # --json keeps the same information: a row per run, and an unreadable one
-    # is marked instead of being dropped (#25).
-    code, out, _ = run(["--store", str(store), "run", "list", "--json"], capsys)
+
+def test_run_list_marks_invalid_records_unreadable_in_both_formats(capsys, tmp_path: Path) -> None:
+    """Valid JSON without a run schema must not look like a readable run (#161)."""
+    (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")
+    (tmp_path / "incomplete.json").write_text(
+        json.dumps({"run_id": "incomplete", "created_at": "2026-01-01", "name": "partial"}),
+        encoding="utf-8",
+    )
+    args = ["--store", str(tmp_path), "run", "list"]
+    code, out, _ = run(args, capsys)
     assert code == 0
-    rows = json.loads(out)
-    # The store validates the schema, so both hand-written files (which lack
-    # it) are marked unreadable rather than crashing the listing.
-    # store order: the broken file has no created_at, so it sorts first
-    assert rows == [
+    assert out.splitlines() == ["broken  (unreadable)", "incomplete  (unreadable)"]
+
+    code, out, _ = run([*args, "--json"], capsys)
+    assert code == 0
+    assert json.loads(out) == [
         {"run_id": "broken", "unreadable": True},
-        {"run_id": "20260101T000000-aaaa", "unreadable": True},
-        {"run_id": "20260102T000000-bbbb", "unreadable": True},
+        {"run_id": "incomplete", "unreadable": True},
     ]
 
 
