@@ -128,13 +128,15 @@ New here? Start with the tutorial [Did your model actually improve?](https://orr
 
 Thank you to everyone who has improved OSEL:
 
-- [@henrivalle](https://github.com/henrivalle): scikit-learn how-to guide ([#20](https://github.com/orridian/osel/pull/20)), paired sample counts in `osel compare` ([#21](https://github.com/orridian/osel/pull/21))
+- [@henrivalle](https://github.com/henrivalle): scikit-learn how-to guide ([#20](https://github.com/orridian/osel/pull/20)), paired sample counts in `osel compare` ([#21](https://github.com/orridian/osel/pull/21)), a clearer YAML tab error ([#32](https://github.com/orridian/osel/pull/32))
 - [@MudassarGill](https://github.com/MudassarGill): "Add OSEL to an existing project" guide ([#31](https://github.com/orridian/osel/pull/31))
 - [@shengwen0928](https://github.com/shengwen0928): Markdown output for `osel report` ([#33](https://github.com/orridian/osel/pull/33))
-- [@Beehtrix](https://github.com/Beehtrix): installation, PowerShell and prediction-id docs ([#58](https://github.com/orridian/osel/pull/58), [#59](https://github.com/orridian/osel/pull/59), [#60](https://github.com/orridian/osel/pull/60))
+- [@Beehtrix](https://github.com/Beehtrix): installation, PowerShell and prediction-id docs ([#58](https://github.com/orridian/osel/pull/58), [#59](https://github.com/orridian/osel/pull/59), [#60](https://github.com/orridian/osel/pull/60)), BigCodeBench in the leaderboard audit ([#167](https://github.com/orridian/osel/pull/167))
 - [@suirindo](https://github.com/suirindo): tests that the quickstart output in the docs is real ([#57](https://github.com/orridian/osel/pull/57))
 - [@Iamgs05](https://github.com/Iamgs05): GitLab CI example ([#61](https://github.com/orridian/osel/pull/61))
-- [@lumen482](https://github.com/lumen482): dataset identity tests, `run list --json`, `eval run --quiet`, `regex_match` ([#56](https://github.com/orridian/osel/pull/56), [#63](https://github.com/orridian/osel/pull/63), [#64](https://github.com/orridian/osel/pull/64), [#66](https://github.com/orridian/osel/pull/66))
+- [@lumen482](https://github.com/lumen482): dataset identity tests, `run list --json`, `eval run --quiet`, `regex_match` ([#56](https://github.com/orridian/osel/pull/56), [#63](https://github.com/orridian/osel/pull/63), [#64](https://github.com/orridian/osel/pull/64), [#66](https://github.com/orridian/osel/pull/66)), run names and dates in `run list` ([#67](https://github.com/orridian/osel/pull/67))
+- [@takaokensei](https://github.com/takaokensei): built-in metrics in the config docs ([#154](https://github.com/orridian/osel/pull/154))
+- [@zakehowell](https://github.com/zakehowell): consistent handling of unreadable runs in `run list` ([#168](https://github.com/orridian/osel/pull/168))
 
 ## Help wanted
 
