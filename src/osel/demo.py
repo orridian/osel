@@ -16,6 +16,13 @@ from osel.report import render_comparison
 QUESTIONS = 100
 BASELINE_CORRECT = 72
 
+CANT_TELL = "Can't tell. 13 questions got better, but 10 got worse. Luck alone often does that."
+CI_NOTE = '"IMPROVED (CI includes 0)" means the score went up, but the true change could be zero or a drop.'
+WORSE = (
+    "Yes, the evidence says so. 18 questions got worse and only 4 got better. "
+    "Luck alone rarely does that."
+)
+
 
 def demo_scores(better: int, worse: int) -> tuple[list[int], list[int]]:
     """Old and new pass/fail scores for 100 questions; the old version gets 72 right."""
@@ -51,13 +58,14 @@ def render_demo() -> str:
         "",
         _verdict_lines(demo_comparison(better=13, worse=10)),
         "",
-        "   Can't tell. 13 questions got better, but 10 got worse. Luck alone often does that.",
+        "   " + CANT_TELL,
+        "   " + CI_NOTE,
         "",
         "2. A cheaper model: 72% -> 58%. Is it worse?",
         "",
         _verdict_lines(demo_comparison(better=4, worse=18)),
         "",
-        "   Very likely. 18 questions got worse and only 4 got better. Luck rarely does that.",
+        "   " + WORSE,
         "",
         "Now try your own scores: two CSV files with the columns id and score.",
         "  osel import scores old.csv -o old.json",

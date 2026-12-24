@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from osel.cli import main
-from osel.demo import demo_comparison, demo_scores
+from osel.demo import demo_comparison, demo_scores, render_demo
 
 
 def test_demo_needs_no_files_and_leaves_none(capsys, tmp_path: Path, monkeypatch) -> None:
@@ -30,9 +30,13 @@ def test_demo_words_match_the_statistics(better: int, worse: int, new_correct: i
     assert (low > 0 or high < 0) is resolved
 
 
-def test_demo_shows_both_verdicts(capsys) -> None:
-    main(["demo"])
-    out = capsys.readouterr().out
-    assert "flips 10 worse, 13 better" in out
-    assert "flips 18 worse, 4 better" in out
-    assert "DEGRADED" in out
+def test_each_verdict_stands_under_its_own_numbers() -> None:
+    first, second = render_demo().split("2. A cheaper model")
+    assert "flips 10 worse, 13 better; McNemar exact p = 0.6776" in first
+    assert "IMPROVED (CI includes 0)" in first
+    assert "Can't tell. 13 questions got better, but 10 got worse. Luck alone often does that." in first
+    assert "means the score went up, but the true change could be zero or a drop." in first
+    assert "flips 18 worse, 4 better; McNemar exact p = 0.004344" in second
+    assert "DEGRADED" in second
+    assert ("Yes, the evidence says so. 18 questions got worse and only 4 got better. "
+            "Luck alone rarely does that.") in second
