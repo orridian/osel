@@ -7,7 +7,7 @@ description: "A GitHub Actions workflow that runs promptfoo on each pull request
 
 By default, `promptfoo eval` ends with an error as soon as one test fails, and a [pass rate threshold](https://www.promptfoo.dev/docs/usage/command-line/) looks at one run only. Neither answers the question in a pull request: *is this version worse than the one we have?*
 
-This page adds that check. It keeps your baseline in the repository, runs the same tests on the pull request, and fails when the pass rate or the score drops **and** the paired 95% interval of that drop excludes 0. It also fails when more tests end in an error than before.
+This page adds that check. It keeps your baseline in the repository, runs the same tests on the pull request, and fails when the pass rate or the score drops **and** the paired 95% interval of that drop excludes 0. A separate step stops the job when a test could not run at all, for example because the provider timed out.
 
 To compare two runs by hand, or to read about files with several prompts, see [Compare two promptfoo runs](howto-promptfoo.md).
 
@@ -38,6 +38,8 @@ permissions:
 
 jobs:
   check:
+    # Pull requests from forks get no secrets, so the tests cannot run there.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,6 +55,9 @@ jobs:
         run: |
           # promptfoo ends with 100 when a test fails. That is a result, not a crash.
           npx promptfoo@0.128.0 eval -o results.json --no-cache || [ $? -eq 100 ]
+      - name: Stop if a test could not run
+        run: |
+          python -c "import json, sys; n = json.load(open('results.json', encoding='utf-8'))['results']['stats']['errors']; sys.exit(f'{n} tests could not run' if n else 0)"
       - name: Compare with the baseline
         run: |
           python -m pip install "osel==0.1.0a7"
@@ -90,7 +95,8 @@ CHECK PASSED: no metric degraded beyond its tolerance.
 - **A pass does not prove that nothing got worse.** With 20 tests, only large drops are visible. To estimate how large, run `osel power --from-runs evals/baseline.json current.json --metric pass`; see [power](power.md).
 - **Changed tests need a new baseline.** If you add, remove or edit tests, osel stops with "dataset changed" (exit code 2) instead of comparing different tests. Run step 1 again in the same pull request.
 - **Models vary between runs.** One run per version does not measure that. If a result is close, repeat both sides and use `osel compare-repeated`.
-- **Pull requests from forks do not get your secrets**, so the tests cannot call a paid model there. Do not switch to `pull_request_target` to get around this: it would give a stranger's code access to your key.
+- **Pull requests from forks do not get your secrets**, so this workflow skips them. Run the check yourself before you merge one. Do not switch to `pull_request_target` to get around this: it would give a stranger's code access to your key.
+- **A provider error is not a wrong answer**, but osel reads it as a failed test (score 0). That is why the workflow stops first. Do the same when you save a baseline.
 - **Some tests must never fail**, for example safety tests. Keep those in a separate promptfoo config and let promptfoo's own exit code fail the build.
 
 A complete example repository: [osel-promptfoo-demo](https://github.com/orridian/osel-promptfoo-demo).
