@@ -13,7 +13,7 @@ synthetic**: it shows how the method works, not how any real model performs.
 
 | Your problem | Project | osel version |
 |---|---|---|
-| pytest scores my LLM app, and I want it to fail only on a real drop | [pytest-regression-gate](https://github.com/orridian/osel/tree/main/examples/pytest-regression-gate) | 0.1.0a6 or newer |
+| pytest scores my LLM app, and I want it to ignore small score drops that could be luck | [pytest-regression-gate](https://github.com/orridian/osel/tree/main/examples/pytest-regression-gate) | 0.1.0a6 or newer |
 | I have two LLM judge prompts and some human labels. Which judge should I use? | [choose-a-judge](https://github.com/orridian/osel/tree/main/examples/choose-a-judge) | 0.1.0a7 or newer |
 | I ran a small pilot. How many questions should I pay for? | [plan-before-spending](https://github.com/orridian/osel/tree/main/examples/plan-before-spending) | 0.1.0a6 or newer |
 

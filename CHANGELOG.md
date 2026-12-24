@@ -20,7 +20,7 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ### Docs
 - The README starts with `osel demo`, shows it in a short recording, and says when another tool is the better choice.
-- New page: **promptfoo in CI**, with a workflow that fails only on a drop larger than chance.
+- New page: **promptfoo in CI**, with a workflow that ignores score drops the paired interval cannot separate from zero.
 - New page: **McNemar's test for LLM evals**, with a worked example. The architecture page names every module, and the
   contributor programs show the path from explorer to maintainer.
 - **SWE-bench Verified ties** is a new page: which public entries cannot be separated from the first one. A weekly
