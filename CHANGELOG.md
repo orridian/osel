@@ -20,6 +20,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - **SWE-bench Verified ties** is a new page: which public entries cannot be separated from the first one. A weekly
   workflow checks it against new entries (`programs/leaderboard-auditor/`).
 - **Evaluation config** lists every built-in metric, and **Metrics** has a `regex_match` example (#106).
+- **Leaderboard ties** now says that the 27 benchmarks are not independent: some share questions, which leaves 19 families. Counting each family once, #1 is tied on 9.25 of 19 (49%), against 14 of 27 (52%). No earlier number changed. Also cites two related papers.
 
 ## [0.1.0a7] — 2026-12-23
 

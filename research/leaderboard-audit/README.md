@@ -1,6 +1,6 @@
 # Leaderboard audit: how many adjacent ranks are actually resolved?
 
-**Result.** Across 27 public benchmarks and 1,016 adjacent leaderboard pairs, **854 (84%) are not statistically resolved** at the 5% level by an exact paired test. On **14 of 27** benchmarks, the #1 model is not statistically distinguishable from #2.
+**Result.** Across 27 public benchmarks and 1,016 adjacent leaderboard pairs, **854 (84%) are not statistically resolved** at the 5% level by an exact paired test. On **14 of 27** benchmarks, the #1 model is not statistically distinguishable from #2. Some of these benchmarks share questions, so they are not 27 independent results; see [Overlapping benchmarks](#overlapping-benchmarks).
 
 This does not mean the leaderboards are wrong. It means that, for most adjacent pairs, the published data cannot tell which of the two models is better. A rank difference alone is not evidence of a better model.
 
@@ -53,6 +53,21 @@ Other findings:
 - Restricting to commonly answered questions and to binary scores changes some leaderboards from their published form. Ranks here are ranks *on that subset*.
 - "Unresolved" is not "equal". It means the data cannot distinguish the pair at this level.
 
+## Overlapping benchmarks
+
+**Family rule.** Two benchmarks that share at least one question id are in the same family, directly or through a third benchmark. The 27 benchmarks form 19 families, four of them with more than one benchmark:
+
+| Family | Shared questions | #1 tied |
+|---|---|---:|
+| humaneval, humaneval+, humaneval_hf | the same 164 | 3 of 3 |
+| mbpp, mbpp+ | the same 378 | 1 of 2 |
+| lcb_codegen_v5, lcb_codegen_v6, lcb_codegen_v6_080124 | v6 contains all of both others | 0 of 3 |
+| swebench-test, swebench-verified, swebench-bash-only, swebench-lite | test contains all of the others; verified and bash-only are the same 500 | 3 of 4 |
+
+**Sensitivity check.** Each family counts once, scored by the share of its benchmarks where #1 is tied. #1 is then tied on 9.25 of 19 (49%), against 14 of 27 (52%). At least one benchmark is tied in 10 of 19 families, and every benchmark is tied in 8 of 19. The rule was fixed before this figure was computed, but after the results for each benchmark were public.
+
+The rule looks only at question ids. SWE-bench Multimodal shares no ids with the other SWE-bench sets, so it stays separate. The two CRUXEval sets use different ids for the same 800 functions, so this rule keeps them separate; merging them gives 9.25 of 18 (51%). Families can also share models: 29 models appear in all 10 `_hf` benchmarks. The 84% of adjacent pairs has the same overlap and was not recomputed per family.
+
 ## Reproduce
 
 ```bash
@@ -66,4 +81,6 @@ The run is deterministic (seeded bootstrap) and takes about 2–3 minutes in pur
 
 ## Tied with #1
 
-`tied_groups.py DATA_DIR results docs/leaderboard-ties.md` compares each benchmark's #1 with every other model (same filters and the same exact test) and writes `results/tied_with_top.csv` and the docs page [Leaderboard ties](../../docs/leaderboard-ties.md). On 14 of 27 benchmarks, #1 is statistically tied with at least one other model.
+`tied_groups.py DATA_DIR results docs/leaderboard-ties.md` compares each benchmark's #1 with every other model (same filters and the same exact test) and writes `results/tied_with_top.csv` and the docs page [Leaderboard ties](../../docs/leaderboard-ties.md). On 14 of 27 benchmarks, #1 is statistically tied with at least one other model. By family, see [Overlapping benchmarks](#overlapping-benchmarks).
+
+Related work, read 2026-12-23: [The Leaderboard Lottery](https://icml.cc/virtual/2026/80012) (Jain, ICML 2026 Hypothesis Testing Workshop; abstract only) and [Liu et al.](https://arxiv.org/abs/2609.17394) (arXiv 2609.17394, abstract and section 5). The docs page says what each one found.

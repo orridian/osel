@@ -5,13 +5,24 @@ description: "Which models are statistically tied with #1 on 27 public benchmark
 
 # Leaderboard ties: who is statistically tied with #1?
 
-For each public benchmark below, the #1 model was compared question by question with every other model, using osel's exact paired test (McNemar plus Newcombe's paired interval). A model is **tied with #1** when the published per-question results cannot separate the two at the 5% level.
+For each public benchmark below, the #1 model was compared question by question with every other model, using osel's exact McNemar test plus Newcombe's paired interval. A model is **tied with #1** when the published per-question results cannot separate the two at the 5% level.
 
 On **14 of 27** benchmarks, #1 is statistically tied with at least one other model.
+
+These are not 27 independent results, because some benchmarks share questions. Grouping benchmarks that share any question leaves **19 families**. The families with more than one benchmark are:
+
+- humaneval, humaneval+, humaneval_hf: #1 is tied on 3 of 3
+- lcb_codegen_v5, lcb_codegen_v6, lcb_codegen_v6_080124: #1 is tied on 0 of 3
+- mbpp, mbpp+: #1 is tied on 1 of 2
+- swebench-bash-only, swebench-lite, swebench-test, swebench-verified: #1 is tied on 3 of 4
+
+As a check, count each family once, scored by the share of its benchmarks where #1 is tied. That gives 9.25 of 19 (49%), against 14 of 27 (52%) when every benchmark counts. #1 is tied on at least one benchmark in 10 of 19 families, and on every benchmark in 8 of 19. Families can still share models (29 models appear in all 10 `_hf` benchmarks), and the two CRUXEval sets test the same 800 functions under different ids, so the families are not fully independent either. Merging those two gives 9.25 of 18 (51%).
 
 Tied does not mean equally good. It means this data cannot tell which is better. Each model is tested separately against #1 without a multiple-comparison correction, so the tied groups are, if anything, slightly too small.
 
 Data: per-question pass/fail results from the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Wang, arXiv 2512.21326), release `data-12-25-25`, filtered as in the [leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit): pass/fail models only, questions every model answered. Reproduce with `research/leaderboard-audit/tied_groups.py`.
+
+Related work: [The Leaderboard Lottery](https://icml.cc/virtual/2026/80012) (Jain, ICML 2026 Hypothesis Testing Workshop) builds a set of models that could plausibly be the best, corrected for comparing many models; its abstract reports 95% sets of 8–35 models. [Liu et al.](https://arxiv.org/abs/2609.17394) (arXiv 2609.17394) find that exact McNemar tests separate none of the 29 adjacent pairs in the SWE-bench Verified top thirty.
 
 | Benchmark | Questions | Models | #1 (accuracy) | Tied with #1 |
 |---|---:|---:|---|---:|
