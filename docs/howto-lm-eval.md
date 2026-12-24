@@ -1,6 +1,6 @@
 ---
 title: "Is the gap between two models real? Compare two lm-eval runs"
-description: "Compare two lm-evaluation-harness models from their --log_samples files, with a paired confidence interval and an exact McNemar test."
+description: "Compare two lm-evaluation-harness models question by question, with a paired interval and an exact McNemar test, and fail CI on an lm-eval regression."
 ---
 
 # Compare two lm-evaluation-harness runs

@@ -42,8 +42,10 @@ nav:
       - "Is my prompt better? 42 of 50 against 38": is-my-prompt-better.md
       - Compare two lm-evaluation-harness runs: howto-lm-eval.md
       - Compare two promptfoo runs: howto-promptfoo.md
+      - "promptfoo in CI: fail only on a real drop": promptfoo-ci.md
       - Compare two DeepEval runs: howto-deepeval.md
       - Compare two lighteval runs: howto-lighteval.md
+      - "McNemar's test for LLM evals": mcnemar-test-llm-evals.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
