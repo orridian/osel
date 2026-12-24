@@ -13,6 +13,7 @@ import argparse
 import os
 import sys
 import traceback
+import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -306,6 +307,17 @@ def cmd_run_show(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _printable(text: str) -> str:
+    """Escape control characters (and line or paragraph separators) in text
+    read from a stored file, so a name cannot break up a listing or send
+    terminal escape sequences (#160). Other characters print unchanged."""
+    return "".join(
+        ch.encode("unicode_escape").decode("ascii")
+        if unicodedata.category(ch) in ("Cc", "Zl", "Zp") else ch
+        for ch in text
+    )
+
+
 def cmd_run_list(args: argparse.Namespace) -> int:
     store = RunStore(args.store)
     runs = store.list()
@@ -322,7 +334,7 @@ def cmd_run_list(args: argparse.Namespace) -> int:
             if args.json:
                 rows.append({"run_id": path.stem, "unreadable": True})
             else:
-                _out(f"{path.stem}  (unreadable)")
+                _out(f"{_printable(path.stem)}  (unreadable)")
             continue
 
         if args.json:
@@ -335,7 +347,7 @@ def cmd_run_list(args: argparse.Namespace) -> int:
         else:
             created_at = record.created_at if isinstance(record.created_at, str) else ""
             name = record.name if isinstance(record.name, str) else ""
-            _out(f"{path.stem}  {created_at}  {name}".rstrip())
+            _out(f"{_printable(path.stem)}  {_printable(created_at)}  {_printable(name)}".rstrip())
     if args.json:
         _out(to_json(rows))
     return EXIT_OK

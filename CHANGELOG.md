@@ -13,6 +13,7 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ### Fixed
 - `osel run list` now marks invalid run records as unreadable in text output, matching `--json` (#161).
+- `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 - YAML config parse errors explain that indentation must use spaces when a line is indented with a tab.
 
 ### Docs
