@@ -5,6 +5,9 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Docs
+- The website has an `llms.txt`, a short map of the documentation for AI assistants.
+
 ## [0.1.0a8] — 2026-12-24
 
 ### Added

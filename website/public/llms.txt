@@ -1,0 +1,35 @@
+# osel
+
+> osel is a free, open-source Python command-line tool that compares two LLM or machine learning evaluation runs question by question. It shows whether luck alone could explain the difference, using paired 95% intervals and exact McNemar p-values. It runs locally, with no account, API key or telemetry.
+
+Install with `pip install osel` (Python 3.10 or newer), then run `osel demo` to see two example comparisons without any files.
+
+osel mainly reads the result files that tools such as promptfoo and lm-evaluation-harness already wrote; it does not replace them. It is alpha software, so commands may change before 1.0. It is not a sandbox: an evaluation config can name Python code to run, so only run configs you trust.
+
+## Start here
+- [Quick start](https://orridian.github.io/osel/docs/quickstart/): first comparison and first regression check
+- [Installation](https://orridian.github.io/osel/docs/installation/): versions, pre-releases and pinning
+- [Command reference](https://orridian.github.io/osel/docs/cli/): every command, option and exit code
+- [Known limitations](https://orridian.github.io/osel/docs/known-limitations/): what osel cannot tell you
+
+## Compare results you already have
+- [Any scores, from CSV or JSON](https://orridian.github.io/osel/docs/compare-scores/)
+- [promptfoo](https://orridian.github.io/osel/docs/howto-promptfoo/)
+- [lm-evaluation-harness](https://orridian.github.io/osel/docs/howto-lm-eval/)
+- [lighteval](https://orridian.github.io/osel/docs/howto-lighteval/)
+- [DeepEval](https://orridian.github.io/osel/docs/howto-deepeval/)
+
+## Use it in CI
+- [CI integration](https://orridian.github.io/osel/docs/ci-integration/): GitHub Action and other systems. For 0/1 scores, use `--require-ci --paired-method auto` together
+- [promptfoo in CI](https://orridian.github.io/osel/docs/promptfoo-ci/)
+
+## Statistics
+- [How osel compares runs](https://orridian.github.io/osel/docs/statistics/)
+- [McNemar's test for LLM evals](https://orridian.github.io/osel/docs/mcnemar-test-llm-evals/)
+- [Calculator: is this difference real?](https://orridian.github.io/osel/docs/calculator/)
+- [Leaderboard ties](https://orridian.github.io/osel/docs/leaderboard-ties/): public benchmarks where the top models cannot be told apart
+- [Benchmark power](https://orridian.github.io/osel/docs/benchmark-power/): how small a gap each benchmark can detect
+
+## Project
+- [Source code](https://github.com/orridian/osel)
+- [Changelog](https://github.com/orridian/osel/blob/main/CHANGELOG.md)
