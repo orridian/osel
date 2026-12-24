@@ -50,6 +50,7 @@ nav:
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
       - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
+      - "SWE-bench Verified: who is tied with #1?": swe-bench-ties.md
       - "Power: how big a gap can you detect?": power.md
       - "Is your LLM judge reliable?": judge-agreement.md
       - "Benchmark power table: how big a gap can each benchmark detect?": benchmark-power.md
