@@ -14,7 +14,7 @@ is optional), and every simulation is seeded so the whole class sees the same nu
 
 The Colab link pattern is
 `https://colab.research.google.com/github/orridian/osel/blob/main/<path-to-notebook>`; replace
-`main` with a tag (for example `v0.1.0a7`) to pin a version for a semester.
+`main` with a tag (for example `v0.1.0a8`) to pin a version for a semester.
 
 ## Learning goals
 

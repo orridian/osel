@@ -8,7 +8,7 @@ description: "Block a pull request when an evaluation gets worse by more than th
 ## GitHub Actions (composite action)
 
 ```yaml
-- uses: orridian/osel/integrations/github-action@v0.1.0a7
+- uses: orridian/osel/integrations/github-action@v0.1.0a8
   with:
     config: evals/config.yaml
     baseline: evals/baseline.json
@@ -18,7 +18,7 @@ description: "Block a pull request when an evaluation gets worse by more than th
 ```
 
 The action writes the check output to the job summary and sets the `exit-code` output.
-From the first release after 0.1.0a7 the summary also has a results table, and `comment: true` keeps one comment
+From 0.1.0a8 the summary also has a results table, and `comment: true` keeps one comment
 with that table on the pull request. The job then needs `pull-requests: write`; pull requests from forks get the
 job summary only.
 
@@ -47,7 +47,7 @@ osel-check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    - python -m pip install "osel==0.1.0a7"   # pin the version you tested with
+    - python -m pip install "osel==0.1.0a8"   # pin the version you tested with
     - osel eval run evals/config.yaml --output current.json
     - osel check --baseline evals/baseline.json --current current.json --max-drop exact_match=0.01
   artifacts:

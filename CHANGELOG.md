@@ -5,6 +5,8 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+## [0.1.0a8] — 2026-12-24
+
 ### Added
 - `osel demo` shows two example comparisons, one that could be luck and one that luck rarely produces, without any files of your own.
 - **GitHub Action:** the job summary now has a results table with the paired interval and an exact McNemar p-value.
@@ -17,7 +19,8 @@ Versioning: see [policies/release.md](policies/release.md).
 - YAML config parse errors explain that indentation must use spaces when a line is indented with a tab.
 
 ### Docs
-- New page: **promptfoo in CI**, with a workflow that fails only on a drop larger than chance.
+- The README starts with `osel demo`, shows it in a short recording, and says when another tool is the better choice.
+- New page: **promptfoo in CI**, with a workflow that ignores score drops the paired interval cannot separate from zero.
 - New page: **McNemar's test for LLM evals**, with a worked example. The architecture page names every module, and the
   contributor programs show the path from explorer to maintainer.
 - **SWE-bench Verified ties** is a new page: which public entries cannot be separated from the first one. A weekly

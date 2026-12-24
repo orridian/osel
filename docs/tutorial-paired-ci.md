@@ -68,7 +68,7 @@ CHECK FAILED: 1 regression(s)
   - exact_match: mean degraded by 0.05 (allowed 0)
 ```
 
-`--require-ci` fails the check only when the paired interval excludes 0, so a regression that is just noise doesn't block the merge. See [CI integration](ci-integration.md) for the GitHub Action.
+`--require-ci` fails the check only when the paired interval excludes 0, so most noise-level drops don't block the merge. For 0/1 scores, add `--paired-method auto`: the default bootstrap interval can exclude 0 after only a few one-way flips. See [CI integration](ci-integration.md) for the GitHub Action.
 
 ## When paired intervals can't help you
 

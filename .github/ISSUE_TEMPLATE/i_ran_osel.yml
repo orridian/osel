@@ -33,7 +33,7 @@ body:
     id: version
     attributes:
       label: osel version (optional)
-      placeholder: "0.1.0a7"
+      placeholder: "0.1.0a8"
   - type: textarea
     id: note
     attributes:
