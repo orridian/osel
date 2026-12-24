@@ -1,6 +1,6 @@
 ---
 title: "SWE-bench Verified: who is statistically tied with #1?"
-description: "Every public SWE-bench Verified entry compared task by task with the first one, using an exact paired test."
+description: "173 public SWE-bench Verified entries compared task by task with the first one, using an exact paired test."
 ---
 
 # SWE-bench Verified: who is tied with #1?
@@ -25,6 +25,7 @@ Tied does not mean equally good. It means that these results cannot tell which o
 
 - Each entry is compared with #1 on the same 500 tasks, with an exact McNemar test.
 - The tests are not corrected for the number of comparisons. #1 was also picked because it scored highest, which makes it look a little better than it is. Both make the tied group, if anything, too small.
+- 2 entries share the highest score. The one submitted first is used as #1.
 - An entry is a model together with its agent, so this does not rank models alone.
 - One run per entry. Running the same system again would change its score, and this table does not include that.
 - A task that an entry does not list as solved counts as not solved, also when it crashed.

@@ -72,8 +72,16 @@ def entry(commit: str, folder: str) -> dict[str, Any]:
     base = f"https://raw.githubusercontent.com/{REPO}/{commit}/{FOLDER}/{folder}"
     solved = solved_tasks(base)
     try:
-        info = yaml.safe_load(get(f"{base}/metadata.yaml")).get("info") or {}
-    except (OSError, ValueError, AttributeError, yaml.YAMLError):
+        meta = yaml.safe_load(get(f"{base}/metadata.yaml"))
+    except urllib.error.HTTPError as e:
+        e.close()
+        if e.code != 404:
+            raise
+        meta = None
+    except (ValueError, yaml.YAMLError):
+        meta = None
+    info = meta.get("info") if isinstance(meta, dict) else None
+    if not isinstance(info, dict):
         info = {}
     stated = info.get("resolved")
     if isinstance(stated, (int, float)) and abs(stated - 100 * len(solved) / TASKS) > 0.25:
@@ -95,7 +103,11 @@ def fetch(commit: str | None) -> tuple[str, list[dict[str, Any]], dict[str, str]
         for f, job in jobs.items():
             try:
                 good.append(job.result())
-            except (OSError, ValueError, KeyError, TypeError) as e:
+            except urllib.error.HTTPError as e:
+                if e.code != 404:  # a network problem must stop the run, not look like missing data
+                    raise
+                skipped[f] = "it has no results file"
+            except (ValueError, KeyError, TypeError) as e:
                 skipped[f] = f"{type(e).__name__}: {e}"[:120]
     return commit, good, skipped
 
@@ -128,10 +140,11 @@ def compare(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def page(rows: list[dict[str, Any]], commit: str, skipped: dict[str, str]) -> str:
     tied = [r for r in rows if r["tied"]]
     others = len(tied) - 1
+    same = sum(r["solved"] == rows[0]["solved"] for r in rows)
     lines = [
         "---",
         'title: "SWE-bench Verified: who is statistically tied with #1?"',
-        'description: "Every public SWE-bench Verified entry compared task by task with the first one, '
+        f'description: "{len(rows)} public SWE-bench Verified entries compared task by task with the first one, '
         'using an exact paired test."',
         "---",
         "",
@@ -161,6 +174,7 @@ def page(rows: list[dict[str, Any]], commit: str, skipped: dict[str, str]) -> st
         "- Each entry is compared with #1 on the same 500 tasks, with an exact McNemar test.",
         "- The tests are not corrected for the number of comparisons. #1 was also picked because it scored highest, "
         "which makes it look a little better than it is. Both make the tied group, if anything, too small.",
+        *([f"- {same} entries share the highest score. The one submitted first is used as #1."] if same > 1 else []),
         "- An entry is a model together with its agent, so this does not rank models alone.",
         "- One run per entry. Running the same system again would change its score, and this table does not include that.",
         "- A task that an entry does not list as solved counts as not solved, also when it crashed.",

@@ -1,6 +1,6 @@
 # Leaderboard auditor
 
-Compares every public [SWE-bench Verified](https://github.com/SWE-bench/experiments) entry with the first one, task by task, and lists those that are statistically tied with it. The result is [this page](../../docs/swe-bench-ties.md).
+Compares every readable public [SWE-bench Verified](https://github.com/SWE-bench/experiments) entry with the first one, task by task, and lists those that are statistically tied with it. The result is [this page](../../docs/swe-bench-ties.md).
 
 ```bash
 pip install -e .

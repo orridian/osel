@@ -97,3 +97,24 @@ def test_too_little_data_writes_nothing(monkeypatch: pytest.MonkeyPatch, tmp_pat
     fake(monkeypatch, {f"ref={SHA}": [{"name": "20250101_a", "type": "dir"}]})
     assert audit.main(["--commit", SHA, "--out", str(tmp_path)]) == 1
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("code,stops", [(404, False), (503, True)])
+def test_only_missing_files_are_skipped(monkeypatch: pytest.MonkeyPatch, code: int, stops: bool) -> None:
+    def get(url: str) -> bytes:
+        if "/contents/" in url:
+            return json.dumps([{"name": "20250101_a", "type": "dir"}]).encode()
+        raise urllib.error.HTTPError(url, code, "no", None, io.BytesIO())  # type: ignore[arg-type]
+
+    monkeypatch.setattr(audit, "get", get)
+    if stops:
+        with pytest.raises(urllib.error.HTTPError):
+            audit.fetch("a" * 40)
+    else:
+        assert audit.fetch("a" * 40)[2] == {"20250101_a": "it has no results file"}
+
+
+def test_odd_metadata_falls_back_to_the_folder_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(audit, "solved_tasks", lambda base: ["t"])
+    monkeypatch.setattr(audit, "get", lambda url: b"info: hello")
+    assert audit.entry("a" * 40, "20250101_a")["name"] == "20250101_a"
