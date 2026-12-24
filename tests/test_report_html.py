@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -144,8 +145,9 @@ def test_uninformative_interval() -> None:
 
 def test_flips_and_changes_respect_lower_is_better() -> None:
     a, b = binary("a", "1110" * 10, lower=("acc",)), binary("b", "0010" * 10, lower=("acc",))
-    _, page, _ = render(a, b)
+    _, page, cmp = render(a, b)
     assert page.row("acc")[7] == "0 worse, 20 better"
+    assert_same_as_text(page, cmp)
     assert page.row("q0") == ["q0", "acc", "1", "0", "better"]
 
 
@@ -153,72 +155,93 @@ def partial(name: str, scores: list[float | None]) -> RunRecord:
     return make(name, [{} if s is None else {"acc": s} for s in scores])
 
 
-def test_conflicting_delta_and_interval_are_not_conclusive() -> None:
+def assert_same_as_text(page: Page, cmp) -> None:
+    """Every row and its failed-examples note say what `osel compare` prints."""
+    lines = render_comparison(cmp).splitlines()
+    for mc in cmp.metrics:
+        row = page.row(mc.metric)
+        line = next(ln for ln in lines if ln.startswith(f"  {mc.metric} "))
+        assert line.split()[1:5] == [row[1], row[2], row[3], row[5]]
+        assert row[4] in line and line.endswith(f"  {row[-1]}")
+        for note in (ln.strip() for ln in lines if ln.startswith(f"  {mc.metric}: ")):
+            if "failed examples" in note:
+                assert note.split(": ", 1)[1].removeprefix("failed examples") in page.text
+            else:
+                assert f"flips {row[7]}; " in note and note.endswith(f"p = {row[6]}")
+
+
+def test_different_scored_sets_show_the_shared_means() -> None:
+    """The runs' own means fall by 0.125 while the shared examples rise by 0.25."""
     a = partial("a", [0.0] * 30 + [1.0] * 30 + [None] * 60)
     b = partial("b", [1.0] * 15 + [0.0] * 15 + [1.0] * 30 + [0.0] * 60)
     text, page, cmp = render(a, b)
-    mc = cmp.metrics[0]
-    assert (mc.delta, mc.paired_mean_diff, mc.ci_excludes_zero) == (-0.125, 0.25, True)
+    assert cmp.metrics[0].scored_sets_differ
     row = page.row("acc")
-    assert row[3:5] == ["-0.1250", "[0.1324, 0.3566]"] and row[7] == "0 worse, 15 better"
-    assert row[-1] == "DEGRADED (conflicts with paired examples)"
-    assert "word worse" not in text and "word better" not in text
-    assert "The interval excludes 0." not in page.text
-    assert "delta is -0.1250 over every scored example" in page.text
-    assert "+0.2500 over the 60 examples scored in both runs" in page.text
-    assert "different sets of examples" in page.text
+    assert row[1:6] == ["0.5000", "0.7500", "+0.2500", "[0.1324, 0.3566]", "60"]
+    assert (row[7], row[-1]) == ("0 worse, 15 better", "IMPROVED")
+    assert 'class="word better"' in text and "word worse" not in text
+    assert (
+        "Failed examples 60 -> 0; compared on the 60 scored in both runs "
+        "(each run's own mean: 0.5000 over 60 -> 0.3750 over 120)."
+    ) in page.text
+    assert "do not match" not in page.text
+    assert_same_as_text(page, cmp)
 
 
-def test_unchanged_delta_with_conclusive_interval_is_a_conflict() -> None:
-    a = partial("a", [0.0] * 20 + [1.0] * 20)
-    b = partial("b", [1.0] * 20 + [None] * 20)
-    a.aggregates["acc"]["mean"] = b.aggregates["acc"]["mean"] = 1.0
-    _, page, _ = render(a, b)
-    assert page.row("acc")[-1] == "UNCHANGED (conflicts with paired examples)"
-    assert "Conflicting evidence" in page.text and "some examples were scored in only one run" in page.text
-
-
-def test_rounding_noise_is_not_a_conflict() -> None:
-    a, b = make("a", [{"m": 0.3}] * 10), make("b", [{"m": 0.1 + 0.2}] * 10)
-    _, page, cmp = render(a, b, method="bootstrap")
-    mc = cmp.metrics[0]
-    assert mc.direction == "unchanged" and mc.paired_mean_diff != 0  # noise is present
-    assert page.row("m")[-1] == "UNCHANGED"
-    assert "onflict" not in page.text and "some examples were scored in only one run" not in page.text
-
-
-def test_conflict_does_not_invent_unpaired_examples() -> None:
-    """Hand-edited means: every example is paired, so that cannot be the explanation."""
-    a, b = binary("a", "0" * 20 + "1" * 20), binary("b", "1" * 40)
-    a.aggregates["acc"]["mean"] = 1.0
-    _, page, _ = render(a, b)
-    assert "Conflicting evidence" in page.text
-    assert "some examples were scored in only one run" not in page.text
-    assert "do not match their per-example scores" in page.text
-
-
-def test_conflict_with_inconclusive_interval_keeps_both_notes() -> None:
-    a = partial("a", [1.0] * 20 + [0.0] * 20 + [None] * 20)
-    b = partial("b", [1.0] * 20 + [1.0] + [0.0] * 19 + [0.0] * 20)
-    _, page, _ = render(a, b)
-    assert page.row("acc")[-1] == "DEGRADED (CI includes 0) (conflicts with paired examples)"
-    assert "which includes 0" in page.text
-
-
-def test_paired_mean_difference_keeps_its_sign() -> None:
-    a = partial("a", [1.0] * 10 + [0.0] * 10)
-    b = partial("b", [0.0] * 5 + [1.0] * 5 + [0.0] * 5 + [None] * 5)
+def test_equal_counts_of_different_examples_are_explained() -> None:
+    a = partial("a", [1.0, 0.0, 1.0, None])
+    b = partial("b", [None, 0.0, 1.0, 1.0])
     _, page, cmp = render(a, b)
-    assert cmp.metrics[0].delta < 0 and "mean difference is -0.3333;" in page.text
+    assert page.row("acc")[1:4] == ["0.5000", "0.5000", "+0.0000"]
+    assert "Failed examples 1 -> 1; compared on the 2 scored in both runs" in page.text
+    assert_same_as_text(page, cmp)
+
+
+@pytest.mark.parametrize("method", ["auto", "bootstrap"])
+def test_nothing_shared_is_unknown(method: str) -> None:
+    a, b = partial("a", [1.0] * 20 + [None] * 20), partial("b", [None] * 20 + [0.0] * 20)
+    text, page, cmp = render(a, b, method=method)
+    row = page.row("acc")
+    assert row[1:] == ["1.0000", "0.0000", "n/a", "n/a", "0", "n/a", "n/a", "n/a", "UNKNOWN"]
+    assert "word better" not in text and "word worse" not in text
+    assert "No example was scored in both runs, so the metric cannot be compared." in page.text
+    assert "each run's own mean: 1.0000 over 20 -> 0.0000 over 20" in page.text
+    assert_same_as_text(page, cmp)
+
+
+def test_edited_run_file_is_not_conclusive() -> None:
+    """The only way delta and the paired evidence can still disagree: stored means that are wrong."""
+    a, b = binary("a", "0" * 20 + "1" * 20), binary("b", "1" * 40)
+    a.aggregates["acc"]["mean"] = 1.5
+    text, page, cmp = render(a, b)
+    assert cmp.metrics[0].direction == "degraded" and cmp.metrics[0].ci_excludes_zero is True
+    assert page.row("acc")[-1] == "DEGRADED (stored means do not match scores)"
+    assert "word worse" not in text and "word better" not in text
+    assert "give a delta of -0.5000, but the per-example scores in the same files give +0.5000" in page.text
+    assert "The interval excludes 0." not in page.text
+
+
+def test_rounding_noise_is_not_a_mismatch() -> None:
+    a, b = make("a", [{"m": 1e9}] * 40), make("b", [{"m": 1e9 + 1}] * 40)
+    a.aggregates["m"]["mean"] = math.nextafter(1e9, 0)  # the last digit of a large mean
+    _, page, cmp = render(a, b, method="bootstrap")
+    assert abs(cmp.metrics[0].delta - cmp.metrics[0].paired_mean_diff) > 1e-9
+    assert page.row("m")[-1] == "IMPROVED" and "do not match" not in page.text
+
+
+def test_unchanged_despite_rounding_noise() -> None:
+    a, b = make("a", [{"m": 0.3}] * 10), make("b", [{"m": 0.1 + 0.2}] * 10)
+    _, page, _ = render(a, b, method="bootstrap")
+    assert page.row("m")[-1] == "UNCHANGED" and "do not match" not in page.text
 
 
 def test_failed_examples_are_reported() -> None:
     a = make("a", [{"acc": 1.0}, {"acc": 0.0}, {"acc": 1.0}, {"acc": 0.0}])
     b = make("b", [{"acc": 1.0}, {}, {"acc": 1.0}, {"acc": 0.0}])
-    _, page, _ = render(a, b)
+    _, page, cmp = render(a, b)
     assert page.row("q1") == ["q1", "acc", "0", "not scored", "scored in one run only"]
-    assert "Failed examples 0 -> 1 (scored 4 -> 3" in page.text
-    assert "3 examples scored in both runs" in page.text
+    assert "Failed examples 0 -> 1; compared on the 3 scored in both runs" in page.text
+    assert_same_as_text(page, cmp)
 
 
 @pytest.mark.parametrize("evil", EVIL)
@@ -444,7 +467,7 @@ def test_cli_refuses_to_overwrite_an_input_run(tmp_path: Path, capsys, monkeypat
     for argv, target in cases:
         assert main([*argv, "--html", target]) == 2, target
         got = capsys.readouterr()
-        assert "one of the runs being compared" in got.err and got.out == ""
+        assert "refusing to write --html" in got.err and got.out == ""
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
 
 

@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from osel import __version__
-from osel.compare import EPS, Comparison, MetricComparison
+from osel.compare import Comparison, MetricComparison
 from osel.record import RunRecord
 from osel.report import _fmt
 
@@ -119,31 +119,29 @@ def _head(columns: list[str]) -> str:
     return f'<thead role="rowgroup"><tr role="row">{cells}</tr></thead>'
 
 
-def _conflicts(mc: MetricComparison) -> bool:
-    """True if ``delta`` and the paired evidence point different ways.
+def _stored_means_mismatch(mc: MetricComparison) -> bool:
+    """True if ``delta`` is not the mean difference of the per-example scores it should summarise.
 
-    ``delta`` uses every scored example of each run, the interval only examples scored in both, so
-    failed examples can make them disagree.
+    When every scored example is paired, ``delta`` comes from the means stored in the run files. Osel
+    writes means that match the scores, so this happens only for an edited or damaged file. Rounding
+    noise is not a mismatch. (When the runs scored different examples, ``delta`` is paired already.)
     """
     if mc.delta is None or mc.paired_mean_diff is None:
         return False
-    if abs(mc.paired_mean_diff) <= EPS:  # no paired change, or only floating-point noise
-        return False
-    if abs(mc.delta) <= EPS:
-        return mc.ci_excludes_zero is True
-    return (mc.delta > 0) != (mc.paired_mean_diff > 0)
+    scale = max(1.0, abs(mc.baseline_mean or 0.0), abs(mc.current_mean or 0.0))
+    return abs(mc.delta - mc.paired_mean_diff) > 1e-9 * scale
 
 
 def _result(mc: MetricComparison) -> str:
-    """Same words as ``render_comparison``, plus a note if the paired evidence disagrees."""
+    """Same words as ``render_comparison``, plus a note if the run files contradict themselves."""
     note = ""
     if mc.direction in ("improved", "degraded"):
         if mc.ci_excludes_zero is False:
             note = " (CI includes 0)"
         elif mc.ci_note is not None:
             note = " (CI not informative)"
-    if _conflicts(mc):
-        note += " (conflicts with paired examples)"
+    if _stored_means_mismatch(mc):
+        note += " (stored means do not match scores)"
     return mc.direction.upper() + note
 
 
@@ -151,24 +149,16 @@ def _reading(mc: MetricComparison, compatible: bool) -> str:
     """One plain sentence on what the interval does and does not say."""
     if not compatible:
         return "No paired statistics: the runs are incompatible, so this difference may not be meaningful."
+    if mc.paired_n == 0:
+        return "No example was scored in both runs, so the metric cannot be compared."
+    if _stored_means_mismatch(mc):
+        return (
+            f"The means stored in the run files give a delta of {mc.delta:+.4f}, but the per-example "
+            f"scores in the same files give {mc.paired_mean_diff:+.4f}. The files were edited or damaged, "
+            "so do not rely on this result."
+        )
     if mc.ci_note is not None:
         return f"The interval is not informative: {mc.ci_note}."
-    if _conflicts(mc):
-        zero = "excludes" if mc.ci_excludes_zero else "includes"
-        # Every example scored by a run is a paired one only if the counts agree.
-        why = (
-            "The two figures cover different sets of examples, because some examples were scored in "
-            "only one run."
-            if (mc.baseline_n, mc.current_n) != (mc.paired_n, mc.paired_n)
-            else "Every scored example was scored in both runs, so the means stored in the run files do "
-            "not match their per-example scores."
-        )
-        return (
-            f"Conflicting evidence: delta is {mc.delta:+.4f} over every scored example, but the mean "
-            f"difference is {mc.paired_mean_diff:+.4f} over the {mc.paired_n} examples scored in both "
-            f"runs (the interval, which {zero} 0, is for those). {why} Do not conclude that the metric "
-            "improved or degraded from either figure alone."
-        )
     if mc.ci_excludes_zero is None:
         return "No paired interval is available, so chance cannot be judged."
     if mc.ci_excludes_zero:
@@ -210,13 +200,15 @@ def _metrics_section(cmp: Comparison) -> list[str]:
             if mc.paired_ci_low is not None
             else "n/a"
         )
+        # As in the text output: show the means the delta was computed from, so every row adds up.
+        shared = mc.scored_sets_differ and mc.paired_n > 0
         # Colour only conclusive results; the words always carry the meaning.
-        conclusive = mc.ci_excludes_zero is True and not _conflicts(mc)
+        conclusive = mc.ci_excludes_zero is True and not _stored_means_mismatch(mc)
         cls = {"improved": "better", "degraded": "worse"}.get(mc.direction, "") if conclusive else ""
         out.append(
             f'<tr role="row"><th role="rowheader" scope="row">{_e(mc.metric)}</th>'
-            + _cell("baseline", _fmt(mc.baseline_mean))
-            + _cell("current", _fmt(mc.current_mean))
+            + _cell("baseline", _fmt(mc.paired_baseline_mean if shared else mc.baseline_mean))
+            + _cell("current", _fmt(mc.paired_current_mean if shared else mc.current_mean))
             + _cell("delta", f"{mc.delta:+.4f}" if mc.delta is not None else "n/a")
             + _cell(ci_label, ci)
             + _cell("n", str(mc.paired_n))
@@ -229,17 +221,13 @@ def _metrics_section(cmp: Comparison) -> list[str]:
     out += ["</tbody></table></div>", "<h3>How to read each result</h3>", "<ul>"]
     for mc in cmp.metrics:
         text = f"{'higher' if mc.higher_is_better else 'lower'} is better. {_reading(mc, cmp.compatible)}"
-        if (
-            mc.paired_mean_diff is not None
-            and mc.delta is not None
-            and abs(mc.paired_mean_diff - mc.delta) > 1e-9
-            and not _conflicts(mc)
-        ):
+        if mc.scored_sets_differ:
             text += (
-                f" The interval is for the {mc.paired_n} examples scored in both runs, where the mean "
-                f"difference is {mc.paired_mean_diff:+.4f}; delta uses every scored example."
+                f" Failed examples {mc.baseline_n_errors} -> {mc.current_n_errors}; compared on the "
+                f"{mc.paired_n} scored in both runs (each run's own mean: {_fmt(mc.baseline_mean)} over "
+                f"{mc.baseline_n} -> {_fmt(mc.current_mean)} over {mc.current_n})."
             )
-        if mc.current_n_errors != mc.baseline_n_errors:
+        elif mc.current_n_errors != mc.baseline_n_errors:
             text += (
                 f" Failed examples {mc.baseline_n_errors} -> {mc.current_n_errors} (scored "
                 f"{mc.baseline_n} -> {mc.current_n}; means use scored examples only)."
@@ -248,8 +236,9 @@ def _metrics_section(cmp: Comparison) -> list[str]:
     out.append("</ul>")
     out.append(
         '<p class="muted">delta is current minus baseline. n is the number of examples scored in both '
-        "runs. Flips are examples whose pass/fail score changed; flips and p-values exist only for "
-        "pass/fail (0/1) metrics compared with the exact method.</p>"
+        "runs. If the runs scored different examples, baseline, current and delta use only those n. "
+        "Flips are examples whose pass/fail score changed; flips and p-values exist only for pass/fail "
+        "(0/1) metrics compared with the exact method.</p>"
     )
     if cmp.missing_in_current:
         out.append(f"<p>Missing in current: {', '.join(_bdi(m) for m in cmp.missing_in_current)}</p>")

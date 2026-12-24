@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - uses: orridian/osel/integrations/github-action@v0.1.0a4
+      - uses: orridian/osel/integrations/github-action@v0.1.0a8
         with:
           config: evals/config.yaml
           baseline: evals/baseline.json
@@ -21,6 +21,30 @@ jobs:
           mode: fail            # or: warn
           missing-baseline: warn
 ```
+
+## Results on the pull request
+
+Every run writes a table to the job summary: baseline, current, change, the 95% paired interval, and an exact McNemar p-value for metrics scored 0 or 1. This and `comment` need 0.1.0a8 or newer.
+
+To also keep one comment with this table on the pull request, turn it on and allow it:
+
+```yaml
+jobs:
+  eval:
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # checkout and setup-python as above, then in the osel step:
+        with:
+          config: evals/config.yaml
+          baseline: evals/baseline.json
+          comment: true
+```
+
+The comment is updated on every push, not repeated. It is off by default because it needs that extra permission. GitHub does not give it to pull requests from forks, so those get the job summary only. A comment that cannot be posted never changes the result of the check.
+
+Do not switch to `pull_request_target` to get comments on forks: the evaluation runs code from the pull request, which would then have write access to your repository.
 
 ## Behaviour
 

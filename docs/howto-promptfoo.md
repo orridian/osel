@@ -1,9 +1,19 @@
+---
+title: "Did the new prompt really win? Compare two promptfoo runs"
+description: "Compare two prompts, models or promptfoo result files test by test: which tests flipped, a paired confidence interval and an exact McNemar p-value."
+---
+
 # Compare two promptfoo runs
 
 [promptfoo](https://github.com/promptfoo/promptfoo) shows a pass rate for each prompt and provider.
 When a new prompt or model moves that rate by a few tests, the number alone can't tell you whether
 the change is real or noise from which tests happen to be in your suite. osel can import promptfoo's
 results file and compare two runs test by test, with an exact paired interval and McNemar test.
+
+To run this check on every pull request, see [promptfoo in CI](promptfoo-ci.md).
+
+Both prompts in one config, so in one results file? Skip to
+[Files with several prompts or providers](#files-with-several-prompts-or-providers).
 
 ## 1. Write the results to a JSON file
 

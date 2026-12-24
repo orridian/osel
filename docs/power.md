@@ -1,3 +1,8 @@
+---
+title: "How many eval questions do I need to compare two models?"
+description: "Work out how many questions an LLM eval needs to detect a given accuracy gap, or the smallest gap your benchmark can detect, with exact McNemar power."
+---
+
 # How big a gap can your benchmark resolve?
 
 `osel power` answers the question to ask *before* comparing two models: with this many

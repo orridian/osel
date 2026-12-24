@@ -1,3 +1,8 @@
+---
+title: "Teach model comparison: a 45-minute class notebook"
+description: "A free class notebook on comparing two models: paired tests, McNemar, statistical power and multiple comparisons. Runs in Colab."
+---
+
 # Teaching: "Is my model really better?"
 
 A free, self-contained 45-minute class notebook for university ML/NLP courses. It runs in
@@ -9,7 +14,7 @@ is optional), and every simulation is seeded so the whole class sees the same nu
 
 The Colab link pattern is
 `https://colab.research.google.com/github/orridian/osel/blob/main/<path-to-notebook>`; replace
-`main` with a tag (for example `v0.1.0a5`) to pin a version for a semester.
+`main` with a tag (for example `v0.1.0a8`) to pin a version for a semester.
 
 ## Learning goals
 

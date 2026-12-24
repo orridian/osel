@@ -1,3 +1,8 @@
+---
+title: "McNemar test and paired intervals for evals in one Python file"
+description: "Copy one standard-library Python file to compare two systems on the same questions: exact McNemar, Newcombe interval, paired bootstrap, Holm and power."
+---
+
 # Copy one file instead of adding a dependency
 
 Many evaluation projects want osel's paired statistics but not another dependency. For them

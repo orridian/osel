@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {"title": "How osel turns answers into a decision", "locale": "en", "output": "architecture.html", "quality_profile": "standard", "legend": {"mode": "hidden"}},
+  "layout": {"mode": "auto"},
+  "components": [
+    {"id": "inputs", "type": "external", "label": "Your files", "sublabel": "config, data, answers"},
+    {"id": "tools", "type": "external", "label": "Other tools' results", "sublabel": "promptfoo, lm-eval, DeepEval"},
+    {"id": "load", "type": "backend", "label": "Read and check", "sublabel": "config.py, dataset.py"},
+    {"id": "runner", "type": "backend", "label": "Score each example", "sublabel": "runner.py, metrics.py"},
+    {"id": "importers", "type": "backend", "label": "importers/", "sublabel": "read, refuse, convert"},
+    {"id": "record", "type": "database", "label": "Run record", "sublabel": "record.py, JSON files"},
+    {"id": "compare", "type": "backend", "label": "Compare runs", "sublabel": "compare.py, stats.py"},
+    {"id": "decision", "type": "frontend", "label": "Report, exit code", "sublabel": "report.py, cli.py"}
+  ],
+  "boundaries": [
+    {"kind": "region", "label": "osel, on your computer", "wraps": ["load", "runner", "importers", "record", "compare", "decision"]}
+  ],
+  "connections": [
+    {"id": "read", "from": "inputs", "to": "load", "label": "read"},
+    {"id": "score", "from": "load", "to": "runner", "label": "valid rows", "variant": "emphasis"},
+    {"id": "import", "from": "tools", "to": "importers", "label": "osel import"},
+    {"id": "save", "from": "runner", "to": "record", "label": "save", "variant": "emphasis"},
+    {"id": "convert", "from": "importers", "to": "record", "label": "same format"},
+    {"id": "pair", "from": "record", "to": "compare", "label": "two runs", "variant": "emphasis"},
+    {"id": "decide", "from": "compare", "to": "decision", "label": "0 ok, 1 worse, 2 invalid", "variant": "emphasis"}
+  ]
+}

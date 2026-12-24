@@ -1,3 +1,8 @@
+---
+title: "What to report when you compare two models or prompts: a checklist"
+description: "A checklist for reporting that one model, prompt or system beats another on an evaluation: data, metrics, intervals and repeated runs."
+---
+
 # Eval comparison reporting checklist
 
 Use this when you report that one model, prompt or system is better than another on an evaluation. Each item says what to report, why it matters, and how osel provides it.

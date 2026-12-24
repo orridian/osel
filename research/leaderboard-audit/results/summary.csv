@@ -1,6 +1,8 @@
 benchmark,n_questions,n_models,adjacent_pairs,unresolved_exact,bootstrap_only,top1_gap_pts,top1_p,top1_resolved
 agi_english_hf,2546,35,34,28,1,1.53,0.106,False
 arc_challenge_hf,1165,38,37,33,0,0.94,0.4953,False
+bigcodebench-complete,1140,153,152,149,0,0.18,0.9439,False
+bigcodebench-instruct,1140,126,125,124,0,1.05,0.3723,False
 cruxeval_input_T0.2,800,2,1,0,0,9.13,0.0,True
 cruxeval_output_T0.2,800,2,1,0,0,16.25,0.0,True
 ds1000,1000,105,104,103,0,0.3,0.8958,False

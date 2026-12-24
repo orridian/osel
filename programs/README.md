@@ -10,6 +10,7 @@
 | Contributor recognition | [contributor-programs.md](contributor-programs.md#contributor-recognition) | Active |
 | Reproducibility Program | [reproducibility-program.md](reproducibility-program.md) | Designed; first protocol after discovery |
 | University / research engagement | [university-engagement.md](university-engagement.md) | Process ready; needs adult oversight for anything formal |
+| Leaderboard auditor | [leaderboard-auditor/](leaderboard-auditor/) | Active: runs every Monday |
 | Workshop | [workshop/](workshop/) | Materials ready; first delivery on the roadmap |
 | User support | [support.md](support.md) | Active |
 | Products B and C | [product-b-c-gated-specs.md](product-b-c-gated-specs.md) | **Gated.** Not started |

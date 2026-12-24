@@ -1,17 +1,24 @@
+---
+title: "Is the #1 model really the best? Statistical ties on 29 benchmarks"
+description: "Which models are statistically tied with #1 on 29 public benchmarks, from question-by-question paired tests on published results."
+---
+
 # Leaderboard ties: who is statistically tied with #1?
 
 For each public benchmark below, the #1 model was compared question by question with every other model, using osel's exact paired test (McNemar plus Newcombe's paired interval). A model is **tied with #1** when the published per-question results cannot separate the two at the 5% level.
 
-On **14 of 27** benchmarks, #1 is statistically tied with at least one other model.
+On **16 of 29** benchmarks, #1 is statistically tied with at least one other model.
 
 Tied does not mean equally good. It means this data cannot tell which is better. Each model is tested separately against #1 without a multiple-comparison correction, so the tied groups are, if anything, slightly too small.
 
-Data: per-question pass/fail results from the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Wang, arXiv 2512.21326), release `data-12-25-25`, filtered as in the [leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit): pass/fail models only, questions every model answered. Reproduce with `research/leaderboard-audit/tied_groups.py`.
+Data: per-question pass/fail results from the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Wang, arXiv 2512.21326), release `data-12-25-25`, plus the two BigCodeBench splits from [bigcode/bigcodebench-perf](https://huggingface.co/datasets/bigcode/bigcodebench-perf) (converted with `bigcodebench_to_jsonl.py`), filtered as in the [leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit): pass/fail models only, questions every model answered. Reproduce with `research/leaderboard-audit/tied_groups.py`.
 
 | Benchmark | Questions | Models | #1 (accuracy) | Tied with #1 |
 |---|---:|---:|---|---:|
 | humaneval+ | 164 | 49 | claude-3-opus-20240229 (77.4%) | 11 |
 | humaneval | 164 | 49 | claude-3-opus-20240229 (82.9%) | 7 |
+| bigcodebench-instruct | 1140 | 126 | GPT-4o-2024-05-13 (51.0%) | 6 |
+| bigcodebench-complete | 1140 | 153 | Gemini-Exp-1206 (62.4%) | 5 |
 | swebench-verified | 500 | 131 | 20250928_trae_doubao_seed_code (78.8%) | 5 |
 | ds1000 | 1000 | 105 | claude-3-5-sonnet-20240620 (54.3%) | 4 |
 | swebench-multimodal | 510 | 12 | 20250701_GUIRepair_o3 (36.5%) | 4 |
@@ -69,6 +76,29 @@ Data: per-question pass/fail results from the [eval-arena](https://github.com/al
 | 6 | claude-3-haiku-20240307 | 76.8% | 6.10 | 0.0755 |
 | 7 | gpt-3.5-turbo | 76.8% | 6.10 | 0.0872 |
 | 8 | mixtral-8x22b-instruct-v0.1 | 76.2% | 6.71 | 0.0614 |
+
+### bigcodebench-instruct
+
+| Rank | Model | Accuracy | Gap to #1 (pts) | p vs #1 |
+|---:|---|---:|---:|---:|
+| 1 | GPT-4o-2024-05-13 | 51.0% | 0.00 | — |
+| 2 | DeepSeek-V3 | 50.0% | 1.05 | 0.372 |
+| 3 | Llama-4-Maverick | 49.7% | 1.32 | 0.319 |
+| 4 | Quasar-Alpha | 49.6% | 1.49 | 0.242 |
+| 5 | Gemini-Exp-1114 | 49.2% | 1.84 | 0.135 |
+| 7 | DeepSeek-V2-Chat (2024-06-28) | 48.9% | 2.19 | 0.0677 |
+| 8 | GPT-4.1-Mini-2025-04-14 | 48.9% | 2.19 | 0.0709 |
+
+### bigcodebench-complete
+
+| Rank | Model | Accuracy | Gap to #1 (pts) | p vs #1 |
+|---:|---|---:|---:|---:|
+| 1 | Gemini-Exp-1206 | 62.4% | 0.00 | — |
+| 2 | DeepSeek-V3 | 62.2% | 0.18 | 0.944 |
+| 3 | Llama-4-Maverick | 61.4% | 0.96 | 0.503 |
+| 4 | GPT-4o-2024-05-13 | 61.1% | 1.32 | 0.346 |
+| 5 | Quasar-Alpha | 60.6% | 1.75 | 0.206 |
+| 6 | Gemini-2.0-Flash-Exp | 59.9% | 2.46 | 0.0523 |
 
 ### swebench-verified
 
