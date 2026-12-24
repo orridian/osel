@@ -12,6 +12,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - YAML config parse errors explain that indentation must use spaces when a line is indented with a tab.
 
 ### Docs
+- New page: **promptfoo in CI**, with a workflow that fails only on a drop larger than chance.
 - New page: **McNemar's test for LLM evals**, with a worked example. The architecture page names every module, and the
   contributor programs show the path from explorer to maintainer.
 - **Evaluation config** lists every built-in metric, and **Metrics** has a `regex_match` example (#106).

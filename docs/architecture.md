@@ -1,21 +1,11 @@
 # Architecture
 
-```text
-              config.yaml
-                   │
-   data.jsonl ──► dataset.py ──► Dataset (examples + identity)
-                   │
- predictions.jsonl │ or system callable
-                   ▼
-              runner.py ── metrics.py (built-in + custom)
-                   │        stats.py  (bootstrap CIs)
-                   ▼
-              record.py ── RunRecord ──► .osel/runs/<id>.json  (+ --output file)
-                   │
-         compare.py (compatibility, paired stats, regressions)
-                   │
-              report.py (text / JSON)  ◄── cli.py (argparse, exit codes)
-```
+![Your files go through reading and checking, scoring, the run record and the comparison to a report and an exit code. Results of other tools enter at the run record through the importers.](assets/architecture-light.svg#only-light)
+![The same diagram for the dark theme.](assets/architecture-dark.svg#only-dark)
+
+osel makes no network calls of its own. A config can name your own Python code, which osel runs with your permissions and without a sandbox.
+
+The source of the diagram is `docs/diagrams/architecture.json`.
 
 | Module | Responsibility |
 |---|---|
