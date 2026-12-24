@@ -34,6 +34,8 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 
 `osel run list --json` prints a JSON array, oldest run first, of objects with `run_id`, `created_at`, `name`, and `path` (the run file in the store). An empty store prints `[]`. The text form prints one run per line, or a "No runs stored" message.
 
+Both formats use the same run-record validation. For example, a JSON file without `schema_version` is listed as `(unreadable)` in text and with `"unreadable": true` in JSON. Other runs are still listed.
+
 ## Exit codes
 
 | Code | Meaning |

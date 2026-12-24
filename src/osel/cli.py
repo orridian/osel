@@ -10,7 +10,6 @@ Exit codes (stable):
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import traceback
@@ -310,41 +309,35 @@ def cmd_run_show(args: argparse.Namespace) -> int:
 def cmd_run_list(args: argparse.Namespace) -> int:
     store = RunStore(args.store)
     runs = store.list()
-    if args.json:
-        rows = []
-        for path in runs:
-            try:
-                record = store.load(str(path))
-            except (OSError, ValueError, InvalidInputError):
-                # A run file that cannot be read is listed, not fatal: the
-                # store's own error type (InvalidInputError) is not a
-                # ValueError subclass, so it has to be named here (#25).
+    if not runs and not args.json:
+        _out(f"No runs stored in {store.root}")
+        return EXIT_OK
+
+    rows = []
+    for path in runs:
+        try:
+            record = store.load(str(path))
+        except (OSError, ValueError, InvalidInputError):
+            # Keep unreadable files in store order in both output formats.
+            if args.json:
                 rows.append({"run_id": path.stem, "unreadable": True})
-                continue
+            else:
+                _out(f"{path.stem}  (unreadable)")
+            continue
+
+        if args.json:
             rows.append({
                 "run_id": record.run_id,
                 "created_at": record.created_at,
                 "name": record.name,
                 "path": str(path),
             })
+        else:
+            created_at = record.created_at if isinstance(record.created_at, str) else ""
+            name = record.name if isinstance(record.name, str) else ""
+            _out(f"{path.stem}  {created_at}  {name}".rstrip())
+    if args.json:
         _out(to_json(rows))
-        return EXIT_OK
-    if not runs:
-        _out(f"No runs stored in {store.root}")
-        return EXIT_OK
-    for p in runs:
-        # One line per run: `<run id>  <created_at>  <name>` (#25). An
-        # unreadable file still lists its ID instead of crashing the listing.
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            created_at = data.get("created_at", "") if isinstance(data, dict) else ""
-            name = data.get("name", "") if isinstance(data, dict) else ""
-        except (OSError, ValueError):
-            _out(f"{p.stem}  (unreadable)")
-            continue
-        created_at = created_at if isinstance(created_at, str) else ""
-        name = name if isinstance(name, str) else ""
-        _out(f"{p.stem}  {created_at}  {name}".rstrip())
     return EXIT_OK
 
 

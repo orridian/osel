@@ -12,6 +12,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel run list` now prints each run's ID, creation date and name (oldest first, existing order); a run file that cannot be read is listed with its ID and `(unreadable)` instead of crashing the listing (#25).
 
 ### Fixed
+- `osel run list` now marks invalid run records as unreadable in text output, matching `--json` (#161).
 - YAML config parse errors explain that indentation must use spaces when a line is indented with a tab.
 
 ### Docs
