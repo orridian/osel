@@ -18,6 +18,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
 
 ### Fixed
+- A `.yml` config that fails to parse because a line starts with a tab now says `YAML does not allow tab indentation` in the error. The hint is not shown for JSON files or for tabs inside a YAML value.
 - On Windows, saving a run over an existing file no longer fails with an internal error (exit 3) when another program has the file open for a moment: osel waits up to about 2 seconds, then reports a clear error with exit code 2. The old file is kept. Two osel processes saving to the same path no longer share a temporary file, which could corrupt the result.
 - `osel compare` and `osel check` text output with `--paired-method auto` labelled flips the wrong way round for 0/1 metrics where lower is better: an improvement from 1 to 0 was counted as "worse". Only the label changes; counts, intervals, p-values and `--json` are the same.
 - `osel compare` and `osel check` now warn when both sides resolve to the same run; exit codes are unchanged (#103).

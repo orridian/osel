@@ -128,3 +128,18 @@ def test_a_config_with_a_tab_indent_says_yaml_forbids_tabs(tmp_path) -> None:
     with pytest.raises(InvalidInputError) as exc:
         load_config(cfg)
     assert "YAML does not allow tab indentation" in str(exc.value)
+
+
+def test_the_tab_hint_is_only_for_yaml_leading_tabs(tmp_path) -> None:
+    """#6: JSON and a tab inside a YAML value do not get the YAML tab hint."""
+    json_cfg = tmp_path / "config.json"
+    json_cfg.write_text('{"name": "x", "tab": "a\tb", "bad": }')
+    with pytest.raises(InvalidInputError) as exc:
+        load_config(json_cfg)
+    assert "tab indentation" not in str(exc.value)
+
+    yaml_cfg = tmp_path / "config.yml"
+    yaml_cfg.write_text('name: "x\ty"\nmetrics:\n  - exact_match\nbad: [\n')
+    with pytest.raises(InvalidInputError) as exc:
+        load_config(yaml_cfg)
+    assert "tab indentation" not in str(exc.value)

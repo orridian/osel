@@ -66,7 +66,13 @@ def _parse_file(path: Path) -> Any:
     except (ValueError, RecursionError, yaml.YAMLError) as exc:
         # A tab indent is the one YAML failure people hit and pyyaml's
         # scanner text never names: it reports the column, not the cause (#6).
-        hint = " (YAML does not allow tab indentation)" if "\t" in text else ""
+        # Only YAML files get the hint, and only when a line starts with a tab
+        # in its leading whitespace, not when the tab is inside a value.
+        hint = ""
+        if path.suffix.lower() in (".yml", ".yaml") and any(
+            line.lstrip(" ").startswith("\t") for line in text.splitlines()
+        ):
+            hint = " (YAML does not allow tab indentation)"
         raise InvalidInputError(f"cannot parse config {path}: {exc}{hint}") from exc
 
 
