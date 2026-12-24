@@ -43,7 +43,7 @@ class Table(unittest.TestCase):
         )
         row = next(line for line in t.splitlines() if line.startswith("| <code>x"))
         self.assertEqual(row.count("|"), 8)
-        for bad in ("<img", "@me", " #1", "www.", "](", "http:"):
+        for bad in ("<img", "@me", "&#64;m", " #1", "www.", "](", "http:"):
             self.assertNotIn(bad, row)
 
     def test_missing_output_still_gives_a_message(self):

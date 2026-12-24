@@ -40,8 +40,9 @@ def text(value: object) -> str:
     """Metric names come from the pull request, so they may not add Markdown, HTML, links or mentions."""
     clean = html.escape(re.sub(r"[\x00-\x1f\x7f]", " ", str(value))[:80], quote=False)
     # Entities stop Markdown and web addresses. GitHub decodes them before it links @names and #numbers,
-    # but it never links inside <code>.
-    return "<code>" + re.sub(r"([\\`*_\[\]()|~#!@:.])", lambda m: f"&#{ord(m[1])};", clean) + "</code>"
+    # but not inside <code>. The invisible space after @ stops email links.
+    safe = re.sub(r"([\\`*_\[\]()|~#!@:.])", lambda m: f"&#{ord(m[1])};", clean)
+    return "<code>" + safe.replace("&#64;", "&#64;&#8203;") + "</code>"
 
 
 def num(value: object, sign: bool = False) -> str:
