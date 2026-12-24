@@ -21,7 +21,7 @@ from typing import Any
 
 VERDICT = {
     0: "✅ No regression found by the configured rule",
-    1: "❌ Regression",
+    1: "❌ Regression by the configured rule",
     2: "⚠️ The runs could not be compared",
     3: "⚠️ osel stopped with an internal error",
 }
@@ -39,7 +39,9 @@ def load(path: str) -> dict[str, Any]:
 def text(value: object) -> str:
     """Metric names come from the pull request, so they may not add Markdown, HTML, links or mentions."""
     clean = html.escape(re.sub(r"[\x00-\x1f\x7f]", " ", str(value))[:80], quote=False)
-    return re.sub(r"([\\`*_\[\]()|~#!@:])", lambda m: f"&#{ord(m[1])};", clean)
+    # Entities stop Markdown and web addresses. GitHub decodes them before it links @names and #numbers,
+    # but it never links inside <code>.
+    return "<code>" + re.sub(r"([\\`*_\[\]()|~#!@:.])", lambda m: f"&#{ord(m[1])};", clean) + "</code>"
 
 
 def num(value: object, sign: bool = False) -> str:
@@ -55,8 +57,11 @@ def marker(config: str) -> str:
 
 
 def table(check: dict[str, Any], exact: dict[str, Any], code: int, config: str) -> str:
-    out = [marker(config), "### osel regression check", "", f"**{VERDICT.get(code, VERDICT[3])}**", ""]
     metrics = (check.get("comparison") or {}).get("metrics") or []
+    verdict = VERDICT.get(code, VERDICT[3])
+    if code == 0 and not metrics:  # for example, no baseline yet
+        verdict = "⚠️ Nothing was compared"
+    out = [marker(config), "### osel regression check", "", f"**{verdict}**", ""]
     exact_p = {m.get("metric"): m.get("mcnemar_p") for m in exact.get("metrics") or []}
     if metrics:
         out += [
@@ -77,7 +82,9 @@ def table(check: dict[str, Any], exact: dict[str, Any], code: int, config: str) 
         out += [
             "",
             "An interval that includes 0 means that luck could explain the change. It does not prove that nothing changed. "  # noqa: E501
-            "The exact McNemar p-value is shown only for metrics scored 0 or 1.",
+            "The exact McNemar p-value is shown only for metrics scored 0 or 1. "
+            "The interval is a bootstrap and the p-value is a separate exact test, so they can disagree near the borderline. "  # noqa: E501
+            "The check does not use the p-value.",
             "",
             "</details>",
         ]

@@ -63,7 +63,7 @@ runs:
         OSEL_MODE: ${{ inputs.mode }}
         OSEL_CONFIG: ${{ inputs.config }}
         OSEL_COMMENT: ${{ inputs.comment }}
-        OSEL_TOKEN: ${{ inputs.github-token }}
+        OSEL_TOKEN: ${{ inputs.comment == 'true' && inputs.github-token || '' }}
         OSEL_ACTION: ${{ github.action_path }}
       run: |
         args=(--baseline "$OSEL_BASELINE" --current "$RUNNER_TEMP/osel-current.json"
