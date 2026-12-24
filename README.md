@@ -4,6 +4,8 @@ You changed a prompt or a model, and the eval score went from 72% to 75%. Is tha
 **`osel` answers that from the eval results you already have.** It compares two runs question by question, tells you
 whether the difference is real, and can fail your CI when it is a real regression.
 
+![Two score changes checked by osel, with made-up scores. 72% to 75%: 13 questions got better, 10 got worse; luck often does this. 72% to 58%: 4 got better, 18 got worse; luck rarely does this.](https://raw.githubusercontent.com/orridian/osel/main/docs/assets/lucky-or-real.svg)
+
 Works with result files from **promptfoo** and **lm-evaluation-harness**, or any JSONL of predictions. Runs locally: no
 account, no API key, no telemetry.
 
