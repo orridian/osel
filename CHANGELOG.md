@@ -8,6 +8,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Added
 - **GitHub Action:** the job summary now has a results table with the paired interval and an exact McNemar p-value.
   `comment: true` keeps the same table in one pull request comment.
+- Leaderboard audit and **Leaderboard ties** page now include BigCodeBench (`complete` and `instruct`, 1,140 questions each, from `bigcode/bigcodebench-perf`): 29 benchmarks, #1 tied with at least one other model on 16 of them. New `research/leaderboard-audit/bigcodebench_to_jsonl.py` converts the parquet files; the raw data is not committed because the dataset states no licence.
 - `osel run list` now prints each run's ID, creation date and name (oldest first, existing order); a run file that cannot be read is listed with its ID and `(unreadable)` instead of crashing the listing (#25).
 
 ### Fixed

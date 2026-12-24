@@ -2,11 +2,15 @@
 
 **Result.** Across 27 public benchmarks and 1,016 adjacent leaderboard pairs, **854 (84%) are not statistically resolved** at the 5% level by an exact paired test. On **14 of 27** benchmarks, the #1 model is not statistically distinguishable from #2.
 
+These headline numbers are for the 27 benchmarks of the eval-arena release. With the two BigCodeBench splits added, the audit covers 29 benchmarks and 1,293 adjacent pairs, of which 1,127 (87%) are unresolved, and #1 is not distinguishable from #2 on 16 of 29.
+
 This does not mean the leaderboards are wrong. It means that, for most adjacent pairs, the published data cannot tell which of the two models is better. A rank difference alone is not evidence of a better model.
 
 ## Data
 
 Per-question pass/fail results collected by the [eval-arena](https://github.com/all-the-noises/eval-arena) project (Sida I. Wang, *Measuring all the noises of LLM Evals*, arXiv 2512.21326), release [`data-12-25-25`](https://github.com/all-the-noises/eval-arena/releases/tag/data-12-25-25). The raw data is not redistributed here. Download it from that release and run the script.
+
+BigCodeBench ([`bigcode/bigcodebench-perf`](https://huggingface.co/datasets/bigcode/bigcodebench-perf), `complete` and `instruct` splits, 1,140 questions) was added later. The dataset page states no licence, so it is not redistributed either: [`bigcodebench_to_jsonl.py`](bigcodebench_to_jsonl.py) converts the two parquet files to the same JSONL rows.
 
 The benchmarks include HumanEval(+), MBPP(+), SWE-bench (Verified, Lite, full test, bash-only, multimodal), LiveCodeBench, Terminal-Bench 2.0, DS-1000, MMLU, GSM8K, HellaSwag, ARC-Challenge, PIQA, SIQA, NQ, TriviaQA, AGIEval, SAFIM and CRUXEval.
 
@@ -37,8 +41,10 @@ No multiple-comparison correction is applied. A correction would make *more* pai
 | GSM8K | 1319 | 37 | 24 / 36 | 1.36 | 0.25 |
 | MMLU | 14042 | 36 | 15 / 35 | 2.43 | <0.001 |
 | HellaSwag | 10042 | 36 | 18 / 35 | 1.85 | <0.001 |
+| BigCodeBench complete | 1140 | 153 | 149 / 152 | 0.18 | 0.94 |
+| BigCodeBench instruct | 1140 | 126 | 124 / 125 | 1.05 | 0.37 |
 
-All 27 benchmarks are in `summary.csv`.
+All 29 benchmarks are in `summary.csv`.
 
 Other findings:
 
@@ -62,8 +68,14 @@ tar xzf data.tar.gz
 python research/leaderboard-audit/audit.py data results
 ```
 
+To include BigCodeBench, download `data/complete-00000-of-00001.parquet` and `data/instruct-00000-of-00001.parquet` from revision `249b3054d25ae61746e8fbe014782ebe4526f844` of the dataset into one folder, then convert them into the same `data` folder before running `audit.py` (needs `pip install pyarrow`):
+
+```bash
+python research/leaderboard-audit/bigcodebench_to_jsonl.py PARQUET_DIR data
+```
+
 The run is deterministic (seeded bootstrap) and takes about 2–3 minutes in pure Python.
 
 ## Tied with #1
 
-`tied_groups.py DATA_DIR results docs/leaderboard-ties.md` compares each benchmark's #1 with every other model (same filters and the same exact test) and writes `results/tied_with_top.csv` and the docs page [Leaderboard ties](../../docs/leaderboard-ties.md). On 14 of 27 benchmarks, #1 is statistically tied with at least one other model.
+`tied_groups.py DATA_DIR results docs/leaderboard-ties.md` compares each benchmark's #1 with every other model (same filters and the same exact test) and writes `results/tied_with_top.csv` and the docs page [Leaderboard ties](../../docs/leaderboard-ties.md). On 14 of 27 eval-arena benchmarks, and 16 of 29 with BigCodeBench, #1 is statistically tied with at least one other model.
