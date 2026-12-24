@@ -17,7 +17,7 @@ Run this on your main branch:
 
 ```bash
 npx promptfoo@0.128.0 eval -o results.json --no-cache
-pip install "osel==0.1.0a7"
+pip install "osel==0.1.0a8"
 osel import promptfoo results.json -o evals/baseline.json
 ```
 
@@ -60,7 +60,7 @@ jobs:
           python -c "import json, sys; n = json.load(open('results.json', encoding='utf-8'))['results']['stats']['errors']; sys.exit(f'{n} tests could not run' if n else 0)"
       - name: Compare with the baseline
         run: |
-          python -m pip install "osel==0.1.0a7"
+          python -m pip install "osel==0.1.0a8"
           osel import promptfoo results.json -o current.json
           osel check --baseline evals/baseline.json --current current.json --require-ci --paired-method auto
 ```

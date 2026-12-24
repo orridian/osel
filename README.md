@@ -2,19 +2,27 @@
 
 You changed a prompt or a model, and the eval score went from 72% to 75%. Is that an improvement or noise?
 **`osel` answers that from the eval results you already have.** It compares two runs question by question, tells you
-whether the difference is real, and can fail your CI when it is a real regression.
+whether luck alone could explain the difference, and can fail your CI when a drop is larger than chance explains.
 
 ![Two score changes checked by osel, with made-up scores. 72% to 75%: 13 questions got better, 10 got worse; luck often does this. 72% to 58%: 4 got better, 18 got worse; luck rarely does this.](https://raw.githubusercontent.com/orridian/osel/main/docs/assets/lucky-or-real.svg)
 
-Works with result files from **promptfoo** and **lm-evaluation-harness**, or any JSONL of predictions. Runs locally: no
-account, no API key, no telemetry.
+Works with result files from **promptfoo**, **lm-evaluation-harness**, **lighteval** and **DeepEval**, or a CSV of your
+own scores. Runs locally: no account, no API key, no telemetry.
 
 ## Try it in one minute
 
-Needs Python 3.10+. This compares two small promptfoo result files from this repository:
+Needs Python 3.10+. The demo shows two made-up score changes, one that luck often produces and one that it rarely does:
 
 ```bash
 pip install osel
+osel demo
+```
+
+![Terminal recording of osel demo: a rise from 72% to 75% that luck often produces, then a drop from 72% to 58% that luck rarely produces](https://raw.githubusercontent.com/orridian/osel/main/docs/assets/osel-demo.gif)
+
+Then compare two real files. These are small promptfoo results from this repository:
+
+```bash
 curl -O https://raw.githubusercontent.com/orridian/osel/main/tests/fixtures/promptfoo/results_baseline.json
 curl -O https://raw.githubusercontent.com/orridian/osel/main/tests/fixtures/promptfoo/results_current.json
 osel import promptfoo results_baseline.json -o a.json
@@ -31,7 +39,7 @@ Part of the output:
   pass: exact paired interval (Newcombe score); flips 8 worse, 1 better; McNemar exact p = 0.03906
 ```
 
-Eight questions got worse and one got better, so this drop is unlikely to be luck.
+Eight questions got worse and one got better, and luck alone rarely does that.
 
 **Use your own results:** [promptfoo](https://orridian.github.io/osel/docs/howto-promptfoo/) ·
 [lm-evaluation-harness](https://orridian.github.io/osel/docs/howto-lm-eval/) ·
@@ -55,6 +63,18 @@ With 164 questions and 15.0% disagreement, the exact McNemar test detects a gap 
 
 164 questions is the size of HumanEval. [See the same number for 69 benchmarks](https://orridian.github.io/osel/docs/benchmark-power/).
 
+## Which tool do you need?
+
+osel does not replace your eval tool. It reads the results that tool already wrote.
+
+| You want to | Use |
+|---|---|
+| Run prompts or benchmarks against a model | promptfoo, lm-evaluation-harness, lighteval or DeepEval |
+| Know if the change between two of those runs could be luck | **osel** |
+| Fail a pull request only when the drop is larger than chance explains | **osel** (`osel check --require-ci`) |
+| Test one 2x2 table inside your own Python code | `mcnemar` in statsmodels |
+| Compare two lm-evaluation-harness models without another install | its `scripts/model_comparator.py`, a z-test that does not pair the questions |
+
 ## What you get
 
 - **An honest comparison.** Paired intervals, exact McNemar p-values and the number of questions that flipped each way. If the questions changed between runs, osel refuses to compare them.
@@ -71,7 +91,9 @@ With 164 questions and 15.0% disagreement, the exact McNemar test detects a gap 
 
 | Command | Purpose |
 |---|---|
-| `osel import promptfoo FILE` / `osel import lm-eval FILE` | Turn another tool's results into an osel run |
+| `osel demo` | See two example comparisons, no files needed |
+| `osel import promptfoo FILE` (also `lm-eval`, `lighteval`, `deepeval`) | Turn another tool's results into an osel run |
+| `osel import scores FILE` | Turn your own CSV, TSV, JSON or JSONL scores into an osel run |
 | `osel power` | How big a gap your eval set can detect |
 | `osel dataset validate FILE` | Validate data and schema |
 | `osel eval run CONFIG` | Execute a configured evaluation and store the run |
@@ -118,7 +140,7 @@ Thank you to everyone who has improved OSEL:
 
 osel is small and young, so a single PR makes a visible difference. Open work, sorted by how much context it needs:
 
-- **First contribution (an hour or two):** [good first issues](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): Wilson intervals, effect sizes, a "too few flips" warning, Markdown comparison reports, a quickstart translation.
+- **First contribution (an hour or two):** [good first issues](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): each one names the files to change and when it is done.
 - **Research:** [add a benchmark to the leaderboard audit](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3Aresearch). Your result lands in a public table.
 - **Integrations:** [an importer for Inspect AI and other tools](https://github.com/orridian/osel/issues?q=is%3Aissue+is%3Aopen+label%3Aintegration).
 - **Statistics:** [repeated runs in `osel check`](https://github.com/orridian/osel/issues/78).

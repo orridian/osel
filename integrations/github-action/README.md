@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - uses: orridian/osel/integrations/github-action@v0.1.0a7
+      - uses: orridian/osel/integrations/github-action@v0.1.0a8
         with:
           config: evals/config.yaml
           baseline: evals/baseline.json
@@ -24,7 +24,7 @@ jobs:
 
 ## Results on the pull request
 
-Every run writes a table to the job summary: baseline, current, change, the 95% paired interval, and an exact McNemar p-value for metrics scored 0 or 1. This and `comment` arrive with the first release after 0.1.0a7.
+Every run writes a table to the job summary: baseline, current, change, the 95% paired interval, and an exact McNemar p-value for metrics scored 0 or 1. This and `comment` need 0.1.0a8 or newer.
 
 To also keep one comment with this table on the pull request, turn it on and allow it:
 

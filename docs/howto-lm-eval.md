@@ -85,7 +85,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install "osel==0.1.0a7" # osel import lm-eval requires 0.1.0a5 or later
+      - run: python -m pip install "osel==0.1.0a8" # osel import lm-eval requires 0.1.0a5 or later
       - name: Import baseline and candidate lm-eval logs
         run: |
           osel import lm-eval tests/fixtures/lm_eval/samples_toy_baseline.jsonl --metric acc -o base.json
