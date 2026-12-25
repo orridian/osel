@@ -19,7 +19,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 | `osel import scores FILE` | Import your own scores as a run: a CSV, TSV, JSON Lines or JSON file, or a `.gz` of one ([limits](compare-scores.md#large-gzip-files)), with one row per question. Prints which columns were read, how many rows and how many are unscored, and the `osel compare` command to run next; saves the run to the store ([guide](compare-scores.md)) | `--id COL` (default `id`; repeat if a question needs several columns), `--score COL` (default `score`; repeatable, one metric each), `--rows KEY` (where a JSON object holds the rows), `--where COL=VALUE` (repeatable, all must match), `--lower-is-better COL` (repeatable), `--name`, `--output/-o FILE`, `--json` |
 | `osel run show RUN` | Show a run summary | `--json` |
 | `osel run list` | List stored runs â€” ID, creation date and name, oldest first; unreadable files show `(unreadable)` (#25). With `--json`, one object per run (`run_id`, `created_at`, `name`, `path`), and an unreadable run file is a `{"run_id": ..., "unreadable": true}` row instead of an error | |
-| `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json` |
+| `osel compare BASELINE CURRENT` | Compare two runs | `--allow-incompatible`, `--paired-method bootstrap\|auto`, `--json`, `--html FILE`, `--html-max-examples N`, `--html-include-outputs` |
 | `osel compare-repeated --baseline RUN... --current RUN...` | Compare repeated runs and split noise into run-to-run and data parts | `--json` |
 | `osel report RUN` | Export a report | `--format json\|text\|markdown\|csv`, `--full`, `--output/-o` |
 | `osel agreement A B` | Agreement between two raters' labels keyed by example ID, e.g. human vs LLM judge: raw agreement, Cohen's kappa, confusion matrix, weighted kappa and correlations for scores, sensitivity/specificity against a reference, all with intervals ([guide](judge-agreement.md)) | `--metric M`, `--field F`, `--kind auto\|categorical\|ordinal\|numeric`, `--reference a\|b`, `--positive LABEL`, `--names A B`, `--confidence`, `--resamples`, `--seed`, `--json` |
@@ -36,6 +36,8 @@ Global options: `--store DIR` (run store, default `.osel/runs`) Â· `--version` Â
 `osel run list --json` prints a JSON array, oldest run first, of objects with `run_id`, `created_at`, `name`, and `path` (the run file in the store). An empty store prints `[]`. The text form prints one run per line, or a "No runs stored" message.
 
 Both formats use the same run-record validation. For example, a JSON file without `schema_version` is listed as `(unreadable)` in text and with `"unreadable": true` in JSON. Other runs are still listed.
+
+`osel compare BASELINE CURRENT --html FILE` also writes a self-contained [HTML report](html-report.md) to `FILE`. Standard output is unchanged (including with `--json`); the "HTML report written" note goes to standard error. `--html-max-examples N` caps the changed examples listed (default 100, total always shown). `--html-include-outputs` adds model outputs and error messages, which are left out by default.
 
 ## Exit codes
 

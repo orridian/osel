@@ -19,7 +19,7 @@ from typing import Any
 
 from osel import __version__
 from osel._outputs import refuse_input_overwrite
-from osel.compare import compare_runs, find_regressions
+from osel.compare import Comparison, compare_runs, find_regressions
 from osel.config import load_config
 from osel.dataset import validate_dataset
 from osel.errors import (
@@ -373,13 +373,64 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _write_atomic(path: Path, text: str) -> None:
+    """Write through a new temporary file next to ``path``, so ``path`` is never left half-written."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with tmp.open("x", encoding="utf-8", newline="\n") as f:  # "x": never overwrite another file
+        try:
+            f.write(text)
+        except BaseException:
+            f.close()
+            tmp.unlink()
+            raise
+    try:
+        tmp.replace(path)
+    except OSError:
+        tmp.unlink()
+        raise
+
+
+def _write_html_report(
+    args: argparse.Namespace, cmp: Comparison, baseline: RunRecord, current: RunRecord
+) -> None:
+    """Write the ``--html`` file, if asked for. Stdout keeps the normal output, so notes go to stderr."""
+    if args.html is None:
+        if args.html_max_examples is not None or args.html_include_outputs:
+            raise InvalidInputError("--html-max-examples and --html-include-outputs need --html FILE")
+        return
+    from osel.report_html import DEFAULT_MAX_EXAMPLES, render_comparison_html
+
+    limit = DEFAULT_MAX_EXAMPLES if args.html_max_examples is None else args.html_max_examples
+    if limit < 0:
+        raise InvalidInputError("--html-max-examples must be 0 or more")
+    text = render_comparison_html(
+        cmp, baseline, current, max_examples=limit, include_outputs=args.html_include_outputs
+    )
+    try:
+        given = Path(args.html)
+        # On Windows abspath turns device names (NUL, CON, COM1) into \\.\NAME, attached or not.
+        is_device = os.path.abspath(given).startswith("\\\\.\\")
+        if is_device or (given.exists() and not given.is_file()):
+            raise InvalidInputError(f"cannot write HTML report to {args.html}: not a regular file")
+        store = RunStore(args.store)
+        refuse_input_overwrite(
+            given, [store.resolve(args.baseline), store.resolve(args.current)], flag="--html"
+        )
+        _write_atomic(given.resolve(), text)  # follow a symlink instead of replacing it
+    except OSError as exc:
+        raise InvalidInputError(f"cannot write HTML report to {args.html}: {exc.strerror}") from exc
+    _err(f"HTML report written to {args.html}")
+
+
 def cmd_compare(args: argparse.Namespace) -> int:
-    baseline, current = _load_pair(RunStore(args.store), args.baseline, args.current)
+    store = RunStore(args.store)
+    baseline, current = _load_pair(store, args.baseline, args.current)
     cmp = compare_runs(
         baseline, current,
         allow_incompatible=args.allow_incompatible,
         paired_method=args.paired_method,
     )
+    _write_html_report(args, cmp, baseline, current)
     _out(to_json(cmp.to_dict()) if args.json else render_comparison(cmp))
     return EXIT_OK
 
@@ -776,6 +827,18 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument(
         "--paired-method", choices=["bootstrap", "auto"], default="bootstrap",
         help="paired interval: bootstrap (default) or auto (exact interval for 0/1 metrics)",
+    )
+    c.add_argument(
+        "--html", metavar="FILE",
+        help="also write a self-contained HTML report to FILE, for readers without osel",
+    )
+    c.add_argument(
+        "--html-max-examples", type=int, metavar="N",
+        help="changed examples to list in the HTML report (default 100; the total is always shown)",
+    )
+    c.add_argument(
+        "--html-include-outputs", action="store_true",
+        help="put model outputs and error messages in the HTML report (off by default: may be sensitive)",
     )
     c.set_defaults(func=cmd_compare)
 
