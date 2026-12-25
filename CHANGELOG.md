@@ -13,6 +13,7 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ### Docs
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
+- **CLI reference** lists `osel power`.
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 
 ## [0.1.0a8] — 2026-12-24
