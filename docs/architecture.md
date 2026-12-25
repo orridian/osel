@@ -25,6 +25,7 @@ The source of the diagram is `docs/diagrams/architecture.json`.
 | `_jsonio.py` | Read untrusted JSON safely |
 | `_outputs.py` | Guard for commands that write to a path the user chose |
 | `report.py` | Terminal and JSON rendering |
+| `report_html.py` | Self-contained HTML report of a comparison |
 | `cli.py` | Commands, argument parsing, exit codes |
 
 ## Decisions (see the decision log)

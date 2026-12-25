@@ -225,6 +225,35 @@ def test_run_list_json_two_runs_oldest_first(capsys, quickstart: Path, monkeypat
     ]
 
 
+def test_run_list_escapes_control_characters_in_text_form(capsys, tmp_path: Path) -> None:
+    """A newline or ESC in a stored name or date cannot break up the list or
+    drive the terminal; ordinary non-English names print unchanged (#160)."""
+    def run_record(run_id: str, created_at: str, name: str) -> dict:
+        return {
+            "schema_version": "1", "run_id": run_id, "created_at": created_at, "name": name,
+            "osel_version": "0.1.0", "config": {}, "dataset": {}, "metrics": {},
+            "environment": {}, "statistics": {}, "aggregates": {}, "examples": [],
+        }
+
+    store = tmp_path / "runs"
+    store.mkdir()
+    (store / "20260101T000000-aaaa.json").write_text(
+        json.dumps(run_record(
+            "20260101T000000-aaaa", "2026-01-01T00:00:00", "evil\nINJECTED  line\x1b[31m red")),
+        encoding="utf-8")
+    (store / "20260102T000000-bbbb.json").write_text(
+        json.dumps(run_record(
+            "20260102T000000-bbbb", "2026-01-02\x1b[2J", "\u57fa\u51c6\u6d4b\u8bd5 caf\u00e9")),
+        encoding="utf-8")
+    code, out, _ = run(["--store", str(store), "run", "list"], capsys)
+    assert code == 0
+    assert "\x1b" not in out
+    lines = out.splitlines()
+    assert len(lines) == 2
+    assert lines[0] == "20260101T000000-aaaa  2026-01-01T00:00:00  evil\\nINJECTED  line\\x1b[31m red"
+    assert lines[1] == "20260102T000000-bbbb  2026-01-02\\x1b[2J  \u57fa\u51c6\u6d4b\u8bd5 caf\u00e9"
+
+
 def test_run_list_marks_invalid_records_unreadable_in_both_formats(capsys, tmp_path: Path) -> None:
     """Valid JSON without a run schema must not look like a readable run (#161)."""
     (tmp_path / "broken.json").write_text("{not json", encoding="utf-8")

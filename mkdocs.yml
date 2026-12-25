@@ -49,6 +49,7 @@ nav:
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
+      - Share a comparison as HTML: html-report.md
       - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
       - "SWE-bench Verified: who is tied with #1?": swe-bench-ties.md
       - "Power: how big a gap can you detect?": power.md

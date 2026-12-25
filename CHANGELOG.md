@@ -5,8 +5,15 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ## [Unreleased]
 
+### Added
+- `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
+
+### Fixed
+- `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
+
 ### Docs
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
+- **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 
 ## [0.1.0a8] — 2026-12-24
 
