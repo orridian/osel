@@ -20,7 +20,7 @@ osel can score a dataset with your own Python code, or read result files that to
 - [DeepEval](https://orridian.github.io/osel/docs/howto-deepeval/)
 
 ## Use it in CI
-- [CI integration](https://orridian.github.io/osel/docs/ci-integration/): GitHub Action and other systems. For 0/1 scores, to fail on a drop only when the paired 95% interval excludes zero, run `osel check --baseline BASELINE --current CURRENT --require-ci --paired-method auto` as your own step. The GitHub Action cannot set `--paired-method` yet
+- [CI integration](https://orridian.github.io/osel/docs/ci-integration/): GitHub Action and other systems. For 0/1 scores, to fail on a drop only when the paired 95% interval excludes zero, run `osel check --baseline BASELINE --current CURRENT --require-ci --paired-method auto` as your own step. New errors and missing metrics still fail. The GitHub Action cannot set `--paired-method` yet
 - [promptfoo in CI](https://orridian.github.io/osel/docs/promptfoo-ci/)
 
 ## Statistics
