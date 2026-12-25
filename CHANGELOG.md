@@ -8,6 +8,13 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Added
 - `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
 
+### Fixed
+- `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
+
+### Docs
+- The website has an `llms.txt`, a short map of the documentation for AI assistants.
+- **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
+
 ## [0.1.0a8] — 2026-12-24
 
 ### Added
@@ -19,7 +26,6 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ### Fixed
 - `osel run list` now marks invalid run records as unreadable in text output, matching `--json` (#161).
-- `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 - YAML config parse errors explain that indentation must use spaces when a line is indented with a tab.
 
 ### Docs
@@ -47,7 +53,6 @@ Versioning: see [policies/release.md](policies/release.md).
 - New page **Compare two files of scores**: a short script (`examples/compare-scores/`) that compares the scores your own script wrote, from CSV or JSONL, with no dataset or config. New page **Is my prompt better? 42 of 50 against 38**.
 - The lm-eval guide has a GitHub Actions regression check you can copy (by @olaf6630).
 - Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
-- **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 
 ### Changed
 - `osel compare` and `osel check` recognise a promptfoo, lm-eval, DeepEval, lighteval or scores file given in place of a run and print the `osel import` command for it, instead of `unsupported run schema_version None` or `is not valid JSON: Extra data`. Any other JSON file that is not a run gets a plain message and a link to the guide. Nothing is imported automatically and the exit code is still 2.
