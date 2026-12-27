@@ -12,6 +12,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 
 ### Docs
+- Page titles and descriptions say what each page answers, and the McNemar test calculator is linked from the home page and two guides.
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 - The README, **Example projects** and five guides link to ten demo repositories you can copy.

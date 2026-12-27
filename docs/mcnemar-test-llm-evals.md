@@ -12,6 +12,8 @@ Two models answered the same questions. One scores higher. McNemar's test asks w
 
 Questions where both were right, or both were wrong, say nothing about which model is better, so the test ignores them.
 
+Have the four counts already? The [McNemar test calculator](calculator.md) runs in your browser.
+
 ## A worked example
 
 On 120 simulated questions, the score falls from 77.5% to 73.3%. Question by question, 9 got worse and 4 got better.

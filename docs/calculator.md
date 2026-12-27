@@ -1,4 +1,9 @@
-# Is this difference real?
+---
+title: "McNemar test calculator: is this eval difference real?"
+description: "Enter pass and fail counts for two models or prompts on the same questions. Exact McNemar test and paired interval, computed in your browser."
+---
+
+# McNemar test calculator: is this difference real?
 
 You ran two models or prompts on the **same items**, and one passed more often. This page tells you
 whether that could easily be chance. There is nothing to install, and your numbers stay in your
