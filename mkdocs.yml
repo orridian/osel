@@ -42,12 +42,16 @@ nav:
       - "Is my prompt better? 42 of 50 against 38": is-my-prompt-better.md
       - Compare two lm-evaluation-harness runs: howto-lm-eval.md
       - Compare two promptfoo runs: howto-promptfoo.md
+      - "promptfoo in CI: fail only on a real drop": promptfoo-ci.md
       - Compare two DeepEval runs: howto-deepeval.md
       - Compare two lighteval runs: howto-lighteval.md
+      - "McNemar's test for LLM evals": mcnemar-test-llm-evals.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md
+      - Share a comparison as HTML: html-report.md
       - "Leaderboard ties: who is tied with #1?": leaderboard-ties.md
+      - "SWE-bench Verified: who is tied with #1?": swe-bench-ties.md
       - "Power: how big a gap can you detect?": power.md
       - "Is your LLM judge reliable?": judge-agreement.md
       - "Benchmark power table: how big a gap can each benchmark detect?": benchmark-power.md

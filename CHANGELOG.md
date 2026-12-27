@@ -6,13 +6,32 @@ Versioning: see [policies/release.md](policies/release.md).
 ## [Unreleased]
 
 ### Added
+- `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
+
+### Docs
+- The README, **Example projects** and five guides link to ten demo repositories you can copy.
+
+## [0.1.0a8] — 2026-12-24
+
+### Added
+- `osel demo` shows two example comparisons, one that could be luck and one that luck rarely produces, without any files of your own.
+- **GitHub Action:** the job summary now has a results table with the paired interval and an exact McNemar p-value.
+  `comment: true` keeps the same table in one pull request comment.
+- Leaderboard audit and **Leaderboard ties** page now include BigCodeBench (`complete` and `instruct`, 1,140 questions each, from `bigcode/bigcodebench-perf`): 29 benchmarks, #1 tied with at least one other model on 16 of them. New `research/leaderboard-audit/bigcodebench_to_jsonl.py` converts the parquet files; the raw data is not committed because the dataset states no licence.
 - `osel run list` now prints each run's ID, creation date and name (oldest first, existing order); a run file that cannot be read is listed with its ID and `(unreadable)` instead of crashing the listing (#25).
 
 ### Fixed
+- `osel run list` now marks invalid run records as unreadable in text output, matching `--json` (#161).
+- `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 - YAML config parse errors explain that indentation must use spaces when a line is indented with a tab.
 
 ### Docs
-- **Example projects** links four public demo repositories: pytest, promptfoo, Inspect AI and RAG.
+- The README starts with `osel demo`, shows it in a short recording, and says when another tool is the better choice.
+- New page: **promptfoo in CI**, with a workflow that ignores score drops the paired interval cannot separate from zero.
+- New page: **McNemar's test for LLM evals**, with a worked example. The architecture page names every module, and the
+  contributor programs show the path from explorer to maintainer.
+- **SWE-bench Verified ties** is a new page: which public entries cannot be separated from the first one. A weekly
+  workflow checks it against new entries (`programs/leaderboard-auditor/`).
 - **Evaluation config** lists every built-in metric, and **Metrics** has a `regex_match` example (#106).
 
 ## [0.1.0a7] — 2026-12-23
@@ -31,6 +50,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - New page **Compare two files of scores**: a short script (`examples/compare-scores/`) that compares the scores your own script wrote, from CSV or JSONL, with no dataset or config. New page **Is my prompt better? 42 of 50 against 38**.
 - The lm-eval guide has a GitHub Actions regression check you can copy (by @olaf6630).
 - Page titles, descriptions and link previews for the docs and website, the docs sitemap is listed in the website's sitemap index, and **Troubleshooting** covers the errors you get when a results file is passed straight to `osel compare`.
+- **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 
 ### Changed
 - `osel compare` and `osel check` recognise a promptfoo, lm-eval, DeepEval, lighteval or scores file given in place of a run and print the `osel import` command for it, instead of `unsupported run schema_version None` or `is not valid JSON: Extra data`. Any other JSON file that is not a run gets a plain message and a link to the guide. Nothing is imported automatically and the exit code is still 2.

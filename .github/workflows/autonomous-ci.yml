@@ -54,6 +54,14 @@ jobs:
           merged=$(count "is:pr is:merged merged:>=$week")
           closed=$(count "is:issue is:closed closed:>=$week")
           opened=$(count "is:issue created:>=$week")
+          stars=$(gh api "repos/$GH_REPO" --jq .stargazers_count)
+          # Downloads by pip and uv outside CI, from PyPI's public log. They are not people. "unknown" if the service is down.
+          sql="SELECT countIf(date > today()-8) AS now, countIf(date <= today()-8) AS before FROM pypi.pypi
+               WHERE project='osel' AND installer IN ('pip','uv') AND ci='false' AND date > today()-15 AND date < today() FORMAT TSV"
+          installs=$(curl -fsS --max-time 60 --user demo: --data-binary "$sql" https://sql-clickhouse.clickhouse.com/ || true)
+          read -r now before <<<"$installs" || true
+          # Only plain numbers from an outside service may enter the report.
+          [[ "$now" =~ ^[0-9]+$ && "$before" =~ ^[0-9]+$ ]] || { now=unknown; before=unknown; }
           {
             echo "# Week from $week"
             echo
@@ -62,6 +70,8 @@ jobs:
             echo "| Pull requests merged | $merged |"
             echo "| Issues closed | $closed |"
             echo "| Issues opened | $opened |"
+            echo "| Downloads without CI, 7 days (7 days before) | $now ($before) |"
+            echo "| Stars | $stars |"
             echo
             echo "## Ready pull requests, longest without an update first"
             gh pr list --limit 50 --json number,updatedAt,isDraft --jq 'map(select(.isDraft | not)) | sort_by(.updatedAt) | .[] | "- #\(.number), last updated \(.updatedAt[0:10])"'

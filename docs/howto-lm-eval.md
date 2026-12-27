@@ -1,6 +1,6 @@
 ---
 title: "Is the gap between two models real? Compare two lm-eval runs"
-description: "Compare two lm-evaluation-harness models from their --log_samples files, with a paired confidence interval and an exact McNemar test."
+description: "Compare two lm-evaluation-harness models question by question, with a paired interval and an exact McNemar test, and fail CI on an lm-eval regression."
 ---
 
 # Compare two lm-evaluation-harness runs
@@ -10,6 +10,8 @@ task. When two models (or two prompts, or two checkpoints) differ by a point or 
 alone can't tell you whether the difference is real or noise from which questions happened to be in
 the benchmark. osel can import lm-eval's per-sample logs and compare the two runs question by
 question with a paired confidence interval.
+
+To try it without your own files, copy [osel-lm-eval-demo](https://github.com/orridian/osel-lm-eval-demo). Its data is simulated or made for testing.
 
 ## 1. Run lm-eval with `--log_samples`
 
@@ -85,7 +87,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install "osel==0.1.0a7" # osel import lm-eval requires 0.1.0a5 or later
+      - run: python -m pip install "osel==0.1.0a8" # osel import lm-eval requires 0.1.0a5 or later
       - name: Import baseline and candidate lm-eval logs
         run: |
           osel import lm-eval tests/fixtures/lm_eval/samples_toy_baseline.jsonl --metric acc -o base.json

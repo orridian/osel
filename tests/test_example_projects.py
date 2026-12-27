@@ -88,8 +88,11 @@ def _commands(body: str) -> list[str]:
 
 @pytest.fixture(scope="module")
 def walks(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Walk]:
+    # Made before the threads start: pytest's temporary folder setup is not thread-safe.
+    folders = {project: tmp_path_factory.mktemp("walk") for project in PROJECTS}
+
     def walk(project: str) -> Walk:
-        cwd = _copy(project, tmp_path_factory.mktemp("walk"))
+        cwd = _copy(project, folders[project])
         result = Walk(cwd, _run("python -m pytest -q", cwd))
         if project == GATE:  # what the run without options tested, before the README commands change it
             result.files["default run"] = result.snapshot("runs/current.json")

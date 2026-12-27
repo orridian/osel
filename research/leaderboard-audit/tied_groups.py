@@ -83,7 +83,9 @@ def render_page(rows: list[dict]) -> str:
         "",
         "Data: per-question pass/fail results from the "
         "[eval-arena](https://github.com/all-the-noises/eval-arena) project "
-        "(Wang, arXiv 2512.21326), release `data-12-25-25`, filtered as in the "
+        "(Wang, arXiv 2512.21326), release `data-12-25-25`, plus the two BigCodeBench splits from "
+        "[bigcode/bigcodebench-perf](https://huggingface.co/datasets/bigcode/bigcodebench-perf) "
+        "(converted with `bigcodebench_to_jsonl.py`), filtered as in the "
         "[leaderboard audit](https://github.com/orridian/osel/tree/main/research/leaderboard-audit): "
         "pass/fail models only, questions every model answered. Reproduce with "
         "`research/leaderboard-audit/tied_groups.py`.",

@@ -29,6 +29,8 @@ interval for every number. Each side can be:
 Labels may be text, numbers or `true`/`false` (read as 1/0). `null` means "not labelled": the
 item is left out and counted in a warning.
 
+To try it without your own files, copy [osel-judge-demo](https://github.com/orridian/osel-judge-demo). Its data is simulated or made for testing.
+
 ## Worked example: a pass/fail judge
 
 The folder `examples/judge-agreement/` holds invented data (`make_data.py` regenerates it): 200

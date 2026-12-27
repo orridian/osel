@@ -42,6 +42,36 @@ Pass `predictions={"q1": "Paris", ...}` instead of `predict=` if you already hav
 
 The callable is recorded as `module:qualname` for provenance only. osel does not record or hash the function's code, so record your model or prompt version in `name`.
 
+## Gate an evaluation from pytest
+
+This recipe requires the in-memory API first released in OSEL **0.1.0a2** (an alpha release).
+Save this as `test_evaluation.py` and run `python -m pytest test_evaluation.py`.
+The example uses deterministic predictions and does not call a model service.
+
+```python
+import osel
+
+
+def test_evaluation_meets_minimum():
+    examples = [
+        {"id": "a", "input": "One plus one?", "reference": "2"},
+        {"id": "b", "input": "Two plus two?", "reference": "4"},
+    ]
+    predictions = {"a": "2", "b": "4"}
+    run = osel.evaluate(examples, predictions=predictions, metrics=["exact_match"])
+    result = run.aggregates["exact_match"]
+    assert result["n_errors"] == 0
+    assert result["mean"] >= 0.75
+```
+
+The mean covers only the examples that were scored, so check `n_errors` first.
+Without that check, a `predict` function that raises on some examples can still
+pass the gate, and if every example fails the mean is `None`.
+
+Change the second prediction to `"5"` and rerun the test. The mean falls to
+`0.5`, so pytest exits with a failure. For a real system, pass its callable as
+`predict=` instead of supplying the fixed predictions.
+
 ## Reference
 
 | Name | Purpose |

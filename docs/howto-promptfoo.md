@@ -10,8 +10,12 @@ When a new prompt or model moves that rate by a few tests, the number alone can'
 the change is real or noise from which tests happen to be in your suite. osel can import promptfoo's
 results file and compare two runs test by test, with an exact paired interval and McNemar test.
 
+To run this check on every pull request, see [promptfoo in CI](promptfoo-ci.md).
+
 Both prompts in one config, so in one results file? Skip to
 [Files with several prompts or providers](#files-with-several-prompts-or-providers).
+
+To try it without your own files, copy [osel-promptfoo-demo](https://github.com/orridian/osel-promptfoo-demo). Its data is simulated or made for testing.
 
 ## 1. Write the results to a JSON file
 

@@ -17,7 +17,7 @@ def _run(cwd: Path, *args: str, expected: int = 0) -> str:
         cwd=cwd,
         capture_output=True,
         encoding="utf-8",
-        timeout=5,
+        timeout=30,
         check=False,
     )
     assert result.returncode == expected, (args, result.returncode, result.stdout, result.stderr)

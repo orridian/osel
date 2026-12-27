@@ -6,6 +6,8 @@ tell you whether the change is real or noise from which cases happen to be in yo
 import DeepEval's local test-run files and compare two runs case by case, with an exact paired
 interval and McNemar test. No Confident AI account is needed.
 
+To try it without your own files, copy [osel-deepeval-demo](https://github.com/orridian/osel-deepeval-demo). Its data is simulated or made for testing.
+
 ## 1. Save each test run to a file
 
 DeepEval writes every run to disk as JSON. The simplest way to keep one file per run is to set
