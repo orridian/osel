@@ -254,10 +254,10 @@ def _read_table(path: Path, text: str, delimiter: str) -> tuple[list[str], _Rows
     # The default limit (131,072 characters) is smaller than a long model answer.
     with _FIELD_LIMIT_LOCK:
         old_limit = csv.field_size_limit(min(max(len(text), 131_072), 2**31 - 1))
+        line = 1
         try:
             # strict: an unclosed quote is an error instead of silently swallowing the rows after it.
             reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
-            line = 1
             for fields in reader:
                 start, line = line, reader.line_num + 1
                 if not fields or (len(fields) == 1 and not fields[0].strip()):

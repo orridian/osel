@@ -653,6 +653,7 @@ def cmd_power(args: argparse.Namespace) -> int:
                  f" detects a gap of {100 * mdd:.1f} points or more with {args.power:.0%} power"
                  f" (alpha={args.alpha:g}). Smaller true gaps will often look like ties.")
     else:
+        assert args.gap is not None  # exactly one of the two is given, checked above
         gap = abs(args.gap)
         if gap == 0 or gap > rate:
             raise bad("--gap must be non-zero and at most the disagreement rate")
