@@ -11,6 +11,8 @@ alone can't tell you whether the difference is real or noise from which question
 the benchmark. osel can import lm-eval's per-sample logs and compare the two runs question by
 question with a paired confidence interval.
 
+To try it without your own files, copy [osel-lm-eval-demo](https://github.com/orridian/osel-lm-eval-demo). Its data is simulated or made for testing.
+
 ## 1. Run lm-eval with `--log_samples`
 
 ```bash

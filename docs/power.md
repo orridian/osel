@@ -15,6 +15,8 @@ The answer depends on two numbers:
 - **disagreement rate** `R` — the fraction of questions where one system passes and the other
   fails. Only these questions carry information about which system is better.
 
+To try it without your own files, copy [osel-power-demo](https://github.com/orridian/osel-power-demo). Its data is simulated or made for testing.
+
 ## Worked example
 
 Two code models scored on HumanEval (164 problems) typically disagree on about 15% of them:

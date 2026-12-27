@@ -29,6 +29,24 @@ python -m pip install -r requirements.txt
 
 Then follow the README in that folder. The outputs shown there are checked against real output in osel's own tests.
 
+## Copy a ready-made repository
+
+These public repositories run in GitHub Actions, so you can see a passing build before you copy one. They install
+osel 0.1.0a8 from PyPI. Their data is simulated or made for testing.
+
+| You use | Repository | What it shows |
+|---|---|---|
+| promptfoo | [osel-promptfoo-demo](https://github.com/orridian/osel-promptfoo-demo) | Two saved promptfoo result files, compared |
+| lm-evaluation-harness | [osel-lm-eval-demo](https://github.com/orridian/osel-lm-eval-demo) | Two `--log_samples` files, compared question by question |
+| DeepEval | [osel-deepeval-demo](https://github.com/orridian/osel-deepeval-demo) | Two saved DeepEval test runs, compared, then used as a gate |
+| Inspect AI | [osel-inspect-ai-demo](https://github.com/orridian/osel-inspect-ai-demo) | A small script turns the logs into scores; osel has no Inspect importer |
+| pytest | [osel-pytest-ci-demo](https://github.com/orridian/osel-pytest-ci-demo) | A gate that ignores small drops that could be luck |
+| A retrieval (RAG) system | [osel-rag-regression-demo](https://github.com/orridian/osel-rag-regression-demo) | Old and new retrieval scores, compared |
+| An LLM judge | [osel-judge-demo](https://github.com/orridian/osel-judge-demo) | The judge checked against human labels |
+| Your own scoring script | [osel-custom-metrics-demo](https://github.com/orridian/osel-custom-metrics-demo) | Your scores imported and compared |
+| A question file | [osel-dataset-demo](https://github.com/orridian/osel-dataset-demo) | Broken or changed questions found before a comparison |
+| Nothing yet | [osel-power-demo](https://github.com/orridian/osel-power-demo) | How many questions an eval needs |
+
 ## Read more
 
 - [Python API](api.md), used by the pytest project
