@@ -15,6 +15,7 @@
   const MAX_ITEMS = 1000000;
   const MAX_DEPTH = 500;
   const MAX_LISTED = 50;
+  const MAX_COLUMNS = 500; // real evaluations have far fewer; 200,000 froze the tab
 
   class InputError extends Error {
     constructor(message) {
@@ -315,7 +316,12 @@
     return start.split("\n")[0].includes("\t") ? "TSV" : "CSV";
   }
 
+  // The bytes are kept to tell whether two files with one name are the same file.
   function loadFile(name, bytes) {
+    return Object.assign(parseFile(name, bytes), { bytes: bytes });
+  }
+
+  function parseFile(name, bytes) {
     let text = decode(bytes);
     const bom = text.startsWith("\ufeff");
     if (bom) text = text.slice(1);
@@ -369,12 +375,17 @@
       let col = columns.get(idx);
       if (!col) {
         const h = heads[Number(idx)];
-        // A prompt's label is often its whole text. Show it only if the user gave a different one.
+        // A prompt's label is often its whole text. Show it only if it differs from the raw prompt. It
+        // may still hold the start of the prompt, and people need it to choose a column.
         const raw = label(h, "raw");
         const given = label(h, "label");
         col = { index: Number(idx), provider: label(h, "provider"), rows: [],
           prompt: raw !== null && given !== null && given !== raw ? given : null };
         columns.set(idx, col);
+        if (columns.size > MAX_COLUMNS) {
+          throw new InputError("This file has more than " + MAX_COLUMNS + " prompt and provider columns, more " +
+            "than this page handles. Use osel import promptfoo with --column N.");
+        }
       }
       if (col.provider === null) col.provider = label(r.get("provider"), "label", "id");
       col.rows.push(r);
@@ -445,13 +456,15 @@
       items.set(id, { score: success ? 1 : 0, errored: errored, identity: hash });
     }
     const warnings = [];
+    const flags = {};
     let shared = 0;
     hashes.forEach((n) => { if (n > 1) shared += n; });
     if (shared) {
+      flags.sharedVars = true;
       warnings.push(shared + " tests share their vars with another test. If the file comes from an old " +
         "promptfoo run with --repeat, those are repetitions, not independent items.");
     }
-    return { items: items, warnings: warnings };
+    return { items: items, warnings: warnings, flags: flags };
   }
 
   // ---- CSV, TSV and JSON Lines -------------------------------------------------------------------
@@ -581,7 +594,7 @@
       rows.forEach((r) => leafNames(r.row, 4, "", names));
       columns = Array.from(names);
     }
-    return { kind: "scores", name: name, columns: columns, header: header, rows: rows };
+    return { kind: "scores", name: name, format: format, columns: columns, header: header, rows: rows };
   }
 
   // One value per row for the named column.
@@ -687,17 +700,25 @@
         "compares pass/fail only. Run osel import scores on each file, then osel compare A B.");
     }
     const warnings = [];
+    const flags = {};
+    const scored = Array.from(items.values(), (v) => v.score).filter((v) => v !== null);
+    if (scored.length > 1 && new Set(scored).size === 1) {
+      warnings.push("Column " + quoted(scoreColumn) + ": every score is " + scored[0] + "; check that it is " +
+        "the right column.");
+    }
     const order = Array.from(places.keys());
     if (order.length > 1 && [0, 1].some((k) => order.every((id, i) => id === String(i + k)))) {
+      flags.rowNumbers = true;
       warnings.push("The ids are just row numbers, so the comparison is only valid if both files list the " +
         "same questions in the same order.");
     }
     const parts = scoreColumn.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().match(/[a-z]+/g) || [];
     if (parts.some((p) => /^(latency|latencies|costs?|errors?|loss(es)?|times?|tokens?)$/.test(p))) {
+      flags.lowerIsBetter = true;
       warnings.push("The name " + quoted(scoreColumn) + " suggests that lower is better, but this page reads 1 " +
         "as a pass. If 1 is bad, use osel import scores with --lower-is-better.");
     }
-    return { items: items, warnings: warnings };
+    return { items: items, warnings: warnings, flags: flags };
   }
 
   // ---- Commands ----------------------------------------------------------------------------------
@@ -706,12 +727,50 @@
   const SAFE = /^[A-Za-z0-9 ._()+=,@-]{1,200}$/;
   const SAFE_COLUMN = /^[A-Za-z0-9 ._+=,@-]{1,200}$/;
 
-  function commands(sides, options) {
+  const OUTPUTS = ["osel-run-a.json", "osel-run-b.json"];
+  // The suffix osel needs to read the file in the format this page found.
+  const SUFFIXES = { CSV: ".csv", TSV: ".tsv", "JSON Lines": ".jsonl", JSON: ".json" };
+  const suffixFor = (file) => (file.kind === "promptfoo" ? ".json" : SUFFIXES[file.format]);
+  // Windows and macOS take names that differ only in case to be one file.
+  const sameName = (x, y) => x.toLowerCase() === y.toLowerCase();
+
+  function sameContent(x, y) {
+    return Boolean(x.bytes && y.bytes) && x.bytes.length === y.bytes.length &&
+      x.bytes.every((byte, i) => byte === y.bytes[i]);
+  }
+
+  // The file names to print: the real ones, unless one is unsafe in a shell, two different files
+  // would share a name, or a command would write over an input.
+  function inputNames(files) {
+    const same = sameContent(files[0], files[1]);
+    let names = files.map((file, i) => (SAFE.test(file.name) ? file.name : "AB"[i] + suffixFor(file)));
+    // One file dropped twice: if only one of its names is safe, or neither, print one name for both.
+    if (same && suffixFor(files[0]) === suffixFor(files[1])) {
+      const real = files.find((file) => SAFE.test(file.name));
+      names = files.map((file) => (SAFE.test(file.name) ? file.name : real ? real.name : names[0]));
+    }
+    const clash = (!same && sameName(names[0], names[1])) ||
+      names.some((name) => OUTPUTS.some((output) => sameName(name, output)));
+    if (clash) {
+      names = files.map((file, i) => "osel-input-" + "ab"[same ? 0 : i] + suffixFor(file));
+    }
+    return names;
+  }
+
+  // What to tell the user when a printed name is not the file's own name; null if all are.
+  function renameNote(files, names) {
+    const changed = files.map((file, i) => file.name !== names[i]);
+    if (!changed.some(Boolean)) return null;
+    const steps = files.map((file, i) => "File " + "AB"[i] + " (" + quoted(file.name) + ") as " + names[i]);
+    return "Before running these commands, copy or rename your files into one folder: " + steps.join(", and ") +
+      ". The names are changed where two files share a name, a command would write over a file, or a name " +
+      "is not safe in a shell.";
+  }
+
+  function commands(sides, options, names) {
     const lines = ["pip install osel"];
-    const outputs = ["osel-run-a.json", "osel-run-b.json"];
     sides.forEach(function (side, i) {
-      let name = SAFE.test(side.file.name) ? side.file.name : ["A", "B"][i] + suffixFor(side.file);
-      if (name.startsWith("-")) name = "./" + name;
+      const name = names[i].startsWith("-") ? "./" + names[i] : names[i];
       let line = "osel import " + side.file.kind + ' "' + name + '"';
       if (side.file.kind === "promptfoo") line += " --column " + side.column;
       else {
@@ -721,14 +780,35 @@
           }
         }
       }
-      lines.push(line + " --output " + outputs[i]);
+      lines.push(line + " --output " + OUTPUTS[i]);
     });
-    lines.push("osel compare " + outputs.join(" ") + " --paired-method auto");
+    lines.push("osel compare " + OUTPUTS.join(" ") + " --paired-method auto");
     return lines.join("\n");
   }
 
-  const suffixFor = (file) =>
-    (file.kind === "promptfoo" ? ".json" : SAFE.test(suffixOf(file.name)) ? suffixOf(file.name) : ".csv");
+  // Short notes that travel with a copied summary. No file names, ids or column names: they can be private.
+  function cautions(out, read) {
+    const list = [];
+    const [a, b] = [out.erroredA, out.erroredB];
+    if (a || b) {
+      const which = plural(a, "item") + " in A and " + b + " in B";
+      list.push(out.kind === "promptfoo"
+        ? which + " ended in a provider or grader error and " + (a + b === 1 ? "is" : "are") + " counted as " +
+            (a + b === 1 ? "a fail." : "fails.")
+        : which + " had no score; only the items scored in both are compared.");
+    }
+    const any = (flag) => read.some((r) => r.flags[flag]);
+    if (out.matched === 1) list.push("only 1 item was compared, so the interval is not informative.");
+    if (any("rowNumbers")) {
+      list.push("the ids are only row numbers, so items are paired correctly only if both files list them in " +
+        "the same order.");
+    }
+    if (any("lowerIsBetter")) {
+      list.push("the score column name suggests that lower is better, but 1 was read as a pass.");
+    }
+    if (any("sharedVars")) list.push("some tests share their vars and may be repeats, not independent items.");
+    return list.map((text) => "Caution: " + text);
+  }
 
   // ---- Comparing -----------------------------------------------------------------------------------
 
@@ -755,6 +835,11 @@
       }
     } else {
       const shared = a.file.columns.filter((c) => c !== "" && b.file.columns.includes(c));
+      if (!shared.length) {
+        const list = (file) => cut(file.columns.slice(0, 10).map(quoted).join(", "), 200);
+        throw new InputError("The two files share no column names. A has " + list(a.file) + " and B has " +
+          list(b.file) + ". Give the id column and the pass/fail column the same names in both files.");
+      }
       for (const key of ["id", "score"]) {
         if (!chosen[key] && shared.includes(key)) chosen[key] = key;
       }
@@ -810,6 +895,9 @@
       refusal: null,
       stats: null,
       commands: null,
+      inputs: null,
+      rename: null,
+      cautions: [],
     };
     read.forEach(function (r, i) {
       r.warnings.forEach((w) => out.warnings.push("File " + "AB"[i] + ": " + w));
@@ -834,14 +922,21 @@
       out.refusal = "No item was scored in both files, so there is nothing to compare.";
       return out;
     }
-    if (matched < 2) out.warnings.push("Only 1 item was compared: uncertainty cannot be estimated.");
+    if (matched < 2) {
+      out.warnings.push("Only 1 item was compared. That cannot show which one is better, and the interval is " +
+        "not informative.");
+    }
     else if (matched < 30) {
       out.warnings.push("Only " + matched + " items were compared: the interval is valid but wide, so small " +
         "changes cannot be detected.");
     }
     const paired = typeof globalThis.OSELPaired !== "undefined" ? globalThis.OSELPaired : window.OSELPaired;
     out.stats = paired.compare(...counts);
-    out.commands = commands(sides, chosen);
+    const files = sides.map((side) => side.file);
+    out.inputs = inputNames(files);
+    out.rename = renameNote(files, out.inputs);
+    out.commands = commands(sides, chosen, out.inputs);
+    out.cautions = cautions(out, read);
     return out;
   }
 
@@ -868,7 +963,8 @@
   const byId = (name) => document.getElementById("osel-files-" + name);
   if (!byId("status")) return;
 
-  const state = { sides: [null, null], seq: [0, 0], columns: [null, null], id: null, score: null, example: false };
+  const state = { sides: [null, null], seq: [0, 0], columns: [null, null], id: null, score: null, example: false,
+    errors: [null, null] }; // why a slot holds no file; kept until that slot gets another
   const SIDES = ["a", "b"];
 
   function element(tag, text) {
@@ -931,8 +1027,13 @@
     });
   }
 
+  function showErrors(other) {
+    const messages = state.errors.concat(other || []).filter(Boolean);
+    byId("error").replaceChildren(...messages.map((message) => element("p", message)));
+  }
+
   function clearResult() {
-    byId("error").textContent = "";
+    showErrors();
     byId("status").replaceChildren();
     byId("share").replaceChildren();
     byId("copied").textContent = "";
@@ -968,6 +1069,13 @@
     const status = byId("status");
     const nodes = [];
     if (state.example) nodes.push(element("p", "This is made-up example data, not a real evaluation."));
+    const named = SIDES.map(function (s, i) {
+      const file = state.sides[i];
+      return s.toUpperCase() + " = " + cut(file.name, 80) +
+        (file.kind === "promptfoo" ? ", column " + (state.columns[i] ?? file.columns[0].index) : "") +
+        (i ? " (new version)" : " (baseline)");
+    });
+    nodes.push(element("p", named.join(", ")));
     const problems = (r.refusal ? [r.refusal] : []).concat(r.warnings);
     problems.forEach(function (text) {
       const p = element("p");
@@ -987,20 +1095,21 @@
     status.appendChild(verdict);
     const report = window.OSELPaired.report(r.counts);
     window.OSELPaired.show(verdict, report);
-    window.OSELPaired.share(byId("share"), byId("copied"), report);
+    const notes = (state.example ? ["Made-up example data, not a real evaluation."] : []).concat(r.cautions);
+    window.OSELPaired.share(byId("share"), byId("copied"), report, notes);
     if (r.flipCount) {
       details.appendChild(list("Items that flipped (" + r.flips.length + " of " + r.flipCount + " shown)",
         r.flips.map((f) => short(f.id) + ": only " + f.only + " passes")));
     }
     details.appendChild(element("h3", "Repeat this on your computer"));
+    if (r.rename) details.appendChild(element("p", r.rename)).className = "osel-files-warning";
     const pre = element("pre");
     pre.appendChild(element("code", r.commands));
     details.appendChild(pre);
     details.appendChild(element("p",
       (r.kind === "promptfoo" ? "In the output of the last command, read the “pass” row. " : "") +
       (state.example ? "The example files exist only on this page: use your own file names. " : "") +
-      "Run the commands in the folder that holds your files. A name with unusual characters is replaced " +
-      "by a placeholder: rename it to match."));
+      "Run the commands in the folder that holds your files."));
   }
 
   function run() {
@@ -1014,14 +1123,15 @@
     } catch (e) {
       // Never fail silently: anything unexpected is announced too, with no partial result.
       clearResult();
-      byId("error").textContent = e instanceof InputError
+      showErrors(e instanceof InputError
         ? e.message
-        : "This page could not compare these files. Use osel on your computer.";
+        : "This page could not compare these files. Use osel on your computer.");
     }
   }
 
   function setFile(i, file, example) {
     state.sides[i] = file;
+    state.errors[i] = null;
     state.columns[i] = null;
     state.id = state.score = null;
     state.example = example;
@@ -1042,10 +1152,14 @@
       if (chosen.size > MAX_BYTES) decode({ length: chosen.size });
       const bytes = new Uint8Array(await chosen.arrayBuffer());
       if (seq !== state.seq[i]) return; // a newer file was chosen while this one was read
+      byId("status").textContent = "Reading File " + "AB"[i] + "…";
+      await new Promise((resolve) => setTimeout(resolve, 50)); // let the message be painted first
+      if (seq !== state.seq[i]) return;
       setFile(i, loadFile(chosen.name, bytes), false);
     } catch (e) {
       if (seq !== state.seq[i]) return;
-      byId("error").textContent = who + (e instanceof InputError ? e.message : "could not be read.");
+      state.errors[i] = who + (e instanceof InputError ? e.message : "could not be read.");
+      clearResult();
       return;
     }
     choices();
@@ -1070,7 +1184,7 @@
         input.value = "";
         const files = event.dataTransfer.files;
         if (files.length !== 1) {
-          byId("error").textContent = "Drop one file at a time on File " + s.toUpperCase() + ".";
+          showErrors("Drop one file at a time on File " + s.toUpperCase() + ".");
           return;
         }
         pick(i, files[0]);

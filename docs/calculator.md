@@ -103,6 +103,9 @@ who has the link can read the counts.
 
 <script src="../javascripts/paired-calculator.js"></script>
 
+Say in your message what A and B are: the summary does not know.
+
+
 ## How to read the result
 
 - **p-value:** how often a split at least this lopsided would occur if A and B were equally good. It

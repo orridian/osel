@@ -10,8 +10,9 @@ Drop two result files from the **same items**, A and B. The page matches the ite
 easily be chance. There is nothing to install.
 
 Your files never leave your browser. The page reads them on your computer: comparing them makes no
-network request, and neither the files nor the results are stored. It shows item ids, but not prompts
-or model outputs. A link copied from a result holds only the four counts.
+network request, and neither the files nor the results are stored. It shows item ids, provider names
+and prompt labels, which in promptfoo can include the start of the prompt. It does not show model
+outputs. A link copied from a result holds only the four counts.
 
 <style>
 .osel-files { margin: 1em 0 2em; }
@@ -78,7 +79,7 @@ The page is never meant to accept a file that osel refuses.
 - **Items that are only in one file.** `osel compare` calls such runs not comparable.
 - **Graded scores**, such as 0.7. Use `osel import scores` and `osel compare`.
 - Duplicate or empty ids, broken files, runs made with `--repeat`, and files over 50 MB or
-  1,000,000 items.
+  1,000,000 items, or promptfoo files with more than 500 prompt and provider columns.
 
 Items with a provider or grader error in promptfoo count as fails, as `osel import` counts them. Rows
 with an empty score are left out of the comparison. Both are announced above the result.

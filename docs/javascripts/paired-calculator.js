@@ -469,13 +469,15 @@
   }
 
   // One paragraph of Markdown for a pull request, an issue or a chat.
-  function markdown(rep, link) {
+  // `cautions` are sentences the compare-files page adds; the calculator passes none.
+  function markdown(rep, link, cautions) {
     const r = compare(rep.counts[0], rep.counts[1], rep.counts[2], rep.counts[3]);
     return (
       "**" + rep.title + ".** B − A: " + points(r.diff, true) + ", 95% interval " +
       points(r.low, true) + " to " + points(r.high, true) + ", exact McNemar p " +
       (r.p < 0.0001 ? "" : "= ") + formatP(r.p) + " (" + count(r.n, "item", "items") + ", " +
-      count(r.onlyA + r.onlyB, "flip", "flips") + "). [Open this result](" + link + ")"
+      count(r.onlyA + r.onlyB, "flip", "flips") + "). " +
+      (cautions || []).map((text) => text + " ").join("") + "[Open this result](" + link + ")"
     );
   }
 
@@ -506,7 +508,7 @@
   }
 
   // The copy buttons sit outside the result's live region, so using them does not read it out again.
-  function showShareButtons(box, status, rep) {
+  function showShareButtons(box, status, rep, cautions) {
     const here = window.location.href.split("#")[0].split("?")[0];
     // A link copied on the compare-files page opens the calculator.
     const link = here.replace(/compare-files(\/|\.html)?$/, "calculator$1") + countsToFragment(rep.counts);
@@ -537,8 +539,11 @@
       return b;
     };
     box.replaceChildren(
-      button("Copy link to this result", link), button("Copy as Markdown", markdown(rep, link))
+      button("Copy link to this result", link), button("Copy as Markdown", markdown(rep, link, cautions))
     );
+    if (cautions && cautions.length) {
+      box.appendChild(element("p", "The link opens only the four counts, without these cautions."));
+    }
   }
 
   let edited = false; // the counts were changed by hand since the last shared link was opened

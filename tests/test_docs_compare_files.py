@@ -447,12 +447,14 @@ def test_printed_commands_repeat_the_result(
             assert main(argv) == 0, line
         metrics = {m["metric"]: m for m in json.loads(capsys.readouterr().out)["metrics"]}
         assert metrics[metric]["mcnemar_p"] == pytest.approx(page["stats"]["p"])
+        diff = metrics[metric]["paired_mean_diff"]
+        assert diff > 0 and diff == pytest.approx(page["stats"]["diff"])  # B minus A, not A minus B
 
 
 @needs_node
 def test_unsafe_names_are_not_put_into_commands() -> None:
     body = "id,score\n1,1\n2,0\n"
-    page = _page(_file('$(rm -rf ~)".csv', body), _file("`x`.csv", body))
+    page = _page(_file('$(rm -rf ~)".csv', body), _file("`x`.csv", "id,score\n1,1\n2,1\n"))
     assert "$" not in page["commands"] and "`" not in page["commands"]
     assert '"A.csv"' in page["commands"] and '"B.csv"' in page["commands"]
 
@@ -487,9 +489,13 @@ for (const id of ["drop-a", "drop-b", "file-a", "file-b", "choice-a", "choice-b"
   byId["osel-files-" + id].id = "osel-files-" + id;
 }
 const find = (id) => byId[id] || Object.values(byId).map((e) => e.find(id)).find(Boolean) || null;
+const painted = [];
+let release = null;
 const context = {
   document: { getElementById: find, createElement: (t) => new El(t) },
   navigator: {}, TextDecoder, Uint8Array,
+  setTimeout: (f) => { const s = find("osel-files-status"), c = find("osel-files-choice-a");
+    painted.push(s.textContent + " / " + c.textContent); setImmediate(f); },
   window: { location: { href: "https://example.org/docs/compare-files/", hash: "" }, addEventListener() {} },
 };
 context.window.window = context.window;
@@ -497,27 +503,31 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), context);
 context.OSELPaired = context.window.OSELPaired;
 vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), context);
-const file = (name, text) => {
+const file = (name, text, hold) => {
   const b = Buffer.from(text, "utf8");
-  return { name, size: b.length, arrayBuffer: async () => b };
+  return { name, size: b.length,
+    arrayBuffer: () => hold ? new Promise((r) => { release = () => r(b); }) : Promise.resolve(b) };
 };
 (async () => {
   const out = [];
   for (const s of JSON.parse(fs.readFileSync(0, "utf8"))) {
-    if (s.pick) { const i = find("osel-files-file-" + s.pick); i.files = [file(s.name, s.text)];
+    if (s.pick) { const i = find("osel-files-file-" + s.pick); i.files = [file(s.name, s.text, s.hold)];
       i.on.change(); }
     else if (s.drop) find("osel-files-drop-" + s.drop).on.drop({ preventDefault() {},
       dataTransfer: { files: [file(s.name, s.text)] } });
     else if (s.choose) { const e = find(s.choose); e.value = s.value; e.on.change(); }
     else if (s.copy) { const all = (e) => [e, ...e.kids.flatMap(all)];
-      all(find("osel-files-share")).find((e) => e.tag === "button").on.click(); }
+      all(find("osel-files-share")).filter((e) => e.tag === "button")[s.copy === "markdown" ? 1 : 0]
+        .on.click(); }
+    else if (s.release) release();
     else if (s.breakStatistics) context.window.OSELPaired.report = () => { throw new RangeError("boom"); };
     else find(s.click).on.click();
-    await new Promise((r) => setImmediate(r));
+    for (let n = 0; n < 5; n++) await new Promise((r) => setImmediate(r));
     const text = (id) => find("osel-files-" + id).textContent;
     out.push({ error: text("error"), status: text("status"), details: text("details"),
                copied: text("copied"),
                share: text("share") + find("osel-files-share").kids.map((k) => k.value).join(""),
+               painted: painted.splice(0).join(" || "),
                choices: text("choice-a") + text("choice-b") + text("choice-columns") });
   }
   process.stdout.write(JSON.stringify(out));
@@ -563,6 +573,184 @@ def test_page_flow() -> None:
     assert "Column 0" in waiting["choices"] and waiting["status"] == ""
     assert half["status"] == "" and "Exact McNemar" in done["status"]
     assert "Items that flipped" in done["details"] and "SECRET" not in json.dumps(out)
+
+
+# --- names in the printed commands ---------------------------------------------------------------
+
+
+def _run_commands(
+    folder: Path, page: dict[str, Any], contents: list[str], monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> dict[str, Any]:
+    """Save the two files under the names the page printed, then run its commands through the CLI."""
+    folder.mkdir()
+    monkeypatch.chdir(folder)
+    for name, content in zip(page["inputs"], contents, strict=True):
+        (folder / name).write_text(content, encoding="utf-8")
+    for line in page["commands"].split("\n")[1:]:
+        argv = shlex.split(line)[1:]
+        if argv[0] == "compare":
+            argv.append("--json")
+            capsys.readouterr()
+        assert main(argv) == 0, line
+    out: dict[str, Any] = json.loads(capsys.readouterr().out)
+    return out
+
+
+@needs_node
+@pytest.mark.parametrize(
+    ("name_a", "name_b"),
+    [
+        ("results.json", "results.json"),  # old/results.json and new/results.json
+        ("Results.json", "results.JSON"),  # one file on Windows and macOS
+        ("B.json", "\u00e9.json"),  # B's placeholder is A's real name
+        ("osel-run-b.json", "osel-run-a.json"),  # the commands would write over an input
+    ],
+)
+def test_names_that_clash_are_replaced_and_explained(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    name_a: str, name_b: str,
+) -> None:  # fmt: skip
+    old = _promptfoo(random.Random(7), 40, (0.3,))
+    new = _promptfoo(random.Random(8), 40, (0.95,))
+    # Same tests, other outcomes.
+    new_data, old_data = json.loads(new), json.loads(old)
+    by_test = {r["testIdx"]: r for r in new_data["results"]["results"]}
+    for row in old_data["results"]["results"]:
+        by_test[row["testIdx"]]["vars"] = row["vars"]
+    new = json.dumps(new_data)
+    page = _page(_file(name_a, old, 0), _file(name_b, new, 0))
+    first, second = page["inputs"]
+    assert first.lower() != second.lower()
+    assert not {first.lower(), second.lower()} & {"osel-run-a.json", "osel-run-b.json"}
+    assert first in page["rename"] and second in page["rename"] and "rename" in page["rename"]
+    out = _run_commands(tmp_path / "run", page, [old, new], monkeypatch, capsys)
+    metric = next(m for m in out["metrics"] if m["metric"] == "pass")
+    assert metric["direction"] == "improved"
+    assert metric["paired_mean_diff"] == pytest.approx(page["stats"]["diff"]) and page["stats"]["diff"] > 0
+
+
+@needs_node
+def test_one_file_dropped_twice_keeps_its_name() -> None:
+    text = _promptfoo(random.Random(9), 20, (0.4, 0.8))
+    for name in ("results.json", "\u00e9.json"):
+        page = _page(_file(name, text, 0), _file(name, text, 1))
+        assert page["inputs"][0] == page["inputs"][1]
+        assert page["commands"].count(f'"{page["inputs"][0]}"') == 2
+    assert _page(_file("r.json", text, 0), _file("r.json", text, 1))["rename"] is None
+
+
+@needs_node
+def test_placeholder_keeps_the_format() -> None:
+    lines = '{"id": "1", "score": 1}\n{"id": "2", "score": 0}\n'
+    page = _page(_file("\u00e9", lines), _file("b.jsonl", lines.replace('"score": 0', '"score": 1')))
+    assert page["inputs"][0] == "A.json"
+
+
+# --- warnings, cautions and the page's messages --------------------------------------------------
+
+
+def _cautions(a: dict[str, Any], b: dict[str, Any], **options: str) -> str:
+    page = _page(a, b, **options)
+    return " ".join(page["cautions"])
+
+
+@needs_node
+def test_cautions_say_what_changes_the_meaning() -> None:
+    errored = _promptfoo(random.Random(3), 80, (0.3, 0.3))
+    a, b = _file("secret.json", errored, 0), _file("secret.json", errored, 1)
+    page = _page(a, b)
+    want = (f"Caution: {page['erroredA']} items in A and {page['erroredB']} in B ended in a provider or "
+            "grader error and are counted as fails.")  # fmt: skip
+    assert want in page["cautions"]
+    unscored = _cautions(
+        _file("a.csv", "id,score\nk1,1\nk2,\nk3,1\n"), _file("b.csv", "id,score\nk1,0\nk2,1\nk3,1\n")
+    )
+    assert "1 item in A and 0 in B had no score" in unscored and "k2" not in unscored
+    numbers = _file("a.csv", "n,latency_ok\n1,1\n2,0\n3,1\n")
+    both = _cautions(numbers, numbers, id="n", score="latency_ok")
+    assert "row numbers" in both and "lower is better" in both and "latency" not in both
+    shared = json.dumps({"results": {"version": 3, "results": [
+        {"promptIdx": 0, "testIdx": i, "vars": {}, "success": True, "score": 1} for i in range(2)
+    ]}})  # fmt: skip
+    assert "share their vars" in _cautions(_file("a.json", shared, 0), _file("a.json", shared, 0))
+    clean = _file("a.csv", "id,score\nk1,1\nk2,0\n")
+    assert _page(clean, clean)["cautions"] == []
+
+
+@needs_node
+def test_one_item_and_identical_scores_are_explained(tmp_path: Path) -> None:
+    one = _file("a.csv", "id,score\nk,1\n")
+    assert ("Only 1 item was compared. That cannot show which one is better, and the interval is not "
+            "informative.") in _page(one, one)["warnings"]  # fmt: skip
+    same = "id,score\nk,1\nm,1\n"
+    page = _page(_file("a.csv", same), _file("b.csv", same))
+    assert any("every score is 1" in w for w in page["warnings"])
+    (tmp_path / "a.csv").write_text(same, encoding="utf-8")
+    assert any("every score is 1" in w for w in import_scores(tmp_path / "a.csv").warnings)
+
+
+@needs_node
+def test_doubled_quotes_row_numbers_and_lower_is_better(tmp_path: Path) -> None:
+    a = _file("a.csv", 'id,score\n"say ""hi""",1\nplain,0\n')
+    b = _file("b.jsonl", '{"id": "say \\"hi\\"", "score": 0}\n{"id": "plain", "score": 0}\n')
+    page = _page(a, b)
+    assert page["matched"] == 2 and page["flips"] == [{"id": 'say "hi"', "only": "A"}]
+    _assert_same(tmp_path, a, b, page)
+    numbered = _file("a.csv", "id,score\n1,1\n2,0\n")
+    assert any("just row numbers" in w for w in _page(numbered, numbered)["warnings"])
+    errors = _file("a.csv", "id,errorRate\nk,1\nm,0\n")
+    assert any("lower is better" in w for w in _page(errors, errors, score="errorRate")["warnings"])
+
+
+@needs_node
+def test_files_without_a_shared_column_say_so() -> None:
+    page = _page(_file("a.csv", "qid,ok\n1,1\n"), _file("b.csv", "name,passed\n1,1\n"))
+    assert "share no column names" in page["error"] and "qid" in page["error"] and "passed" in page["error"]
+
+
+@needs_node
+def test_too_many_promptfoo_columns_are_refused() -> None:
+    rows = [{"promptIdx": i, "testIdx": 0, "vars": {}, "success": True, "score": 1} for i in range(501)]
+    text = json.dumps({"results": {"version": 3, "results": rows}})
+    page = _page(_file("a.json", text), _file("a.json", text))
+    assert "File A: " in page["error"] and "more than 500" in page["error"]
+    rows.pop()
+    text = json.dumps({"results": {"version": 3, "results": rows}})
+    assert _page(_file("a.json", text), _file("a.json", text))["needs"] == "column"
+
+
+@needs_node
+def test_page_messages_and_copied_cautions() -> None:
+    good = "id,score\nk1,1\nk2,0\nk3,0\n"
+    better = "id,score\nk1,1\nk2,1\nk3,\n"
+    bad = 'id,score\n"k1,1\n'  # refused as soon as it is read
+    out = _node(DOM_RUNNER, [
+        {"pick": "b", "name": "new.csv", "text": bad},
+        {"pick": "a", "name": "old.csv", "text": good},
+        {"pick": "b", "name": "new.csv", "text": better},
+        {"copy": "markdown"},
+        {"click": "osel-files-example"},
+        {"copy": "markdown"},
+        {"click": "osel-files-clear"},
+        {"pick": "a", "name": "slow.csv", "text": bad, "hold": True},
+        {"pick": "a", "name": "old.csv", "text": good},
+        {"release": True},
+        {"pick": "b", "name": "new.csv", "text": good},
+    ])  # fmt: skip
+    failed, still, both, copied, _, example, _, _, newer, late, done = out
+    assert "File B" in failed["error"] and "File B" in still["error"]
+    assert both["error"] == "" and "A = old.csv (baseline), B = new.csv (new version)" in both["status"]
+    assert "Reading File A" in still["painted"] and "Read old.csv" not in still["painted"]
+    markdown = copied["share"].split("Copy as Markdown", 1)[1]
+    assert "Caution: 0 items in A and 1 in B had no score" in markdown
+    assert markdown.index("Caution:") < markdown.index("[Open this result]")
+    assert not re.search(r"old\.csv|new\.csv|k[123]", markdown)
+    assert "without these cautions" in both["share"]
+    assert "Made-up example data, not a real evaluation." in example["share"]
+    assert newer == late | {"painted": newer["painted"]} and late["error"] == ""
+    assert "Read old.csv" in late["choices"] and "A = old.csv" in done["status"]
+    assert "without these cautions" not in done["share"]
 
 
 # --- the page and script themselves (no Node needed) ---------------------------------------------
