@@ -29,6 +29,7 @@ nav:
   - Installation & upgrading: installation.md
   - Quick start: quickstart.md
   - Known limitations: known-limitations.md
+  - "Compare two result files in your browser": compare-files.md
   - "Calculator: is this difference real?": calculator.md
   - Example projects: example-projects.md
   - Guides:

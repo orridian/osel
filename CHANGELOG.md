@@ -12,6 +12,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 
 ### Docs
+- New page **Compare two result files in your browser**: drop two promptfoo result files, or two CSV or JSONL files of pass/fail scores, and see whether the difference is larger than chance. Nothing to install, and the files stay in the browser.
 - The McNemar test calculator can copy a link that reopens a result, and a short Markdown summary.
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.

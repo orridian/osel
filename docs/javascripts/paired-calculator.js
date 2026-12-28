@@ -507,7 +507,9 @@
   }
 
   function shareButtons(rep) {
-    const link = window.location.href.split("#")[0].split("?")[0] + countsToFragment(rep.counts);
+    const here = window.location.href.split("#")[0].split("?")[0];
+    // A link copied on the compare-files page opens here, on the calculator.
+    const link = here.replace(/compare-files(\/|\.html)?$/, "calculator$1") + countsToFragment(rep.counts);
     const box = element("div");
     box.className = "osel-calc-share";
     const status = element("p"); // read out by the result's own live region
@@ -574,6 +576,8 @@
       ratesReport, report, verdict, formatP, countsToFragment, fragmentToCounts, markdown,
     };
   } else {
+    // For compare-files.js, so that the statistics and the result table exist only once.
+    window.OSELPaired = { compare: compare, report: report, show: show };
     connect("osel-counts", (texts) => report(parseCounts(texts)));
     connect("osel-paste", (texts) => report(parsePasted(texts[0])));
     connect("osel-rates", ratesReport);

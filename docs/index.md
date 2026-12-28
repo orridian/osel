@@ -23,6 +23,7 @@ description: "Compare two evaluation runs question by question: paired confidenc
 |---|---|
 | Install or upgrade | [Installation](installation.md) |
 | Try it in 2 minutes | [Quick start](quickstart.md) |
+| Drop two result files and see whether the difference is real, with no install | [Compare two result files in your browser](compare-files.md) |
 | Check whether two pass rates really differ, with no install | [Calculator: is this difference real?](calculator.md) |
 | Copy a small working project | [Example projects](example-projects.md) |
 | Know what it can't do yet | [Known limitations](known-limitations.md) |
