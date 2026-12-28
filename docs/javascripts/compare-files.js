@@ -934,6 +934,8 @@
   function clearResult() {
     byId("error").textContent = "";
     byId("status").replaceChildren();
+    byId("share").replaceChildren();
+    byId("copied").textContent = "";
     byId("details").replaceChildren();
   }
 
@@ -983,7 +985,9 @@
     if (r.refusal) return;
     const verdict = element("div");
     status.appendChild(verdict);
-    window.OSELPaired.show(verdict, window.OSELPaired.report(r.counts));
+    const report = window.OSELPaired.report(r.counts);
+    window.OSELPaired.show(verdict, report);
+    window.OSELPaired.share(byId("share"), byId("copied"), report);
     if (r.flipCount) {
       details.appendChild(list("Items that flipped (" + r.flips.length + " of " + r.flipCount + " shown)",
         r.flips.map((f) => short(f.id) + ": only " + f.only + " passes")));

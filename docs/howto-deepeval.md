@@ -1,3 +1,8 @@
+---
+title: "Compare two DeepEval test runs: is the change significant?"
+description: "Compare two saved DeepEval test runs case by case to see whether a pass-rate change is larger than the noise. No account needed."
+---
+
 # Compare two DeepEval runs
 
 [DeepEval](https://github.com/confident-ai/deepeval) reports a pass rate and per-metric scores for

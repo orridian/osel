@@ -1,5 +1,5 @@
 ---
-title: "My prompt passes 42 of 50 tests, the old one 38. Is it better?"
+title: "How to compare two prompts: is 42 of 50 better than 38 of 50?"
 description: "Two prompts, 50 tests, 38 against 42 passes. Why the totals cannot tell you which is better, how many tests must flip, and how many tests you need."
 ---
 
@@ -8,6 +8,8 @@ description: "Two prompts, 50 tests, 38 against 42 passes. Why the totals cannot
 **You can't tell yet.** With the same 50 tests on both sides, a net gain of 4 tests never reaches
 the usual 5% significance level, whichever tests changed. The new prompt may well be better, but
 this result would not be surprising if it were not.
+
+Have the four counts already? The [McNemar test calculator](calculator.md) runs in your browser.
 
 ## The totals hide what matters
 

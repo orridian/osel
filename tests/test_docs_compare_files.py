@@ -84,15 +84,21 @@ def _scores(rng: random.Random, ids: list[str], kind: str, rate: float, blank: f
         passed = rng.random() < rate
         rows.append((i, None if rng.random() < blank else words[0 if passed else 1]))
     if kind == "csv":
-        out = ['id,note,score']
+        out = ["id,note,score"]
         out += [f'"{i.replace(chr(34), chr(34) * 2)}","a, ""b""\nc",{v or ""}' for i, v in rows]
         return "\r\n".join(out) + "\r\n"
     return "\n".join(json.dumps({"id": i, "score": v}) for i, v in rows) + "\n"
 
 
 HOSTILE_IDS = [
-    "__proto__", "constructor", "toString", "hasOwnProperty",
-    "x" * 5000, "é 中 😀", " padded ", "007",
+    "__proto__",
+    "constructor",
+    "toString",
+    "hasOwnProperty",
+    "x" * 5000,
+    "é 中 😀",
+    " padded ",
+    "007",
 ]
 
 
@@ -117,8 +123,9 @@ def _promptfoo(rng: random.Random, n: int, rates: tuple[float, ...], version: in
     rng.shuffle(results)
     prompts = [{"raw": "SECRET PROMPT {{q}}", "label": "SECRET PROMPT {{q}}", "provider": f"p{c}"}
                for c in range(len(rates))]  # fmt: skip
-    return json.dumps({"evalId": "e", "results": {
-        "version": version, "prompts": prompts, "results": results}})
+    return json.dumps(
+        {"evalId": "e", "results": {"version": version, "prompts": prompts, "results": results}}
+    )
 
 
 def _records(
@@ -134,9 +141,7 @@ def _records(
             records.append(import_promptfoo(path, column=f["column"]))
         else:
             metric = options.get("score", "score")
-            records.append(
-                import_scores(path, id_columns=options.get("id", "id"), score_columns=metric)
-            )
+            records.append(import_scores(path, id_columns=options.get("id", "id"), score_columns=metric))
     return records[0], records[1], metric
 
 
@@ -468,13 +473,16 @@ class El {
   replaceChildren(...kids) { this.text = ""; this.kids = kids; }
   setAttribute(k, v) { this.attrs[k] = v; }
   removeAttribute(k) { delete this.attrs[k]; }
+  remove() {}
+  focus() {}
+  select() {}
   addEventListener(name, f) { this.on[name] = f; }
   find(id) { if (this.id === id) return this;
     for (const k of this.kids) { const f = k.find(id); if (f) return f; } return null; }
 }
 const byId = {};
 for (const id of ["drop-a", "drop-b", "file-a", "file-b", "choice-a", "choice-b", "choice-columns",
-                  "example", "clear", "error", "status", "details"]) {
+                  "example", "clear", "error", "status", "share", "copied", "details"]) {
   byId["osel-files-" + id] = new El();
   byId["osel-files-" + id].id = "osel-files-" + id;
 }
@@ -502,12 +510,14 @@ const file = (name, text) => {
       dataTransfer: { files: [file(s.name, s.text)] } });
     else if (s.choose) { const e = find(s.choose); e.value = s.value; e.on.change(); }
     else if (s.copy) { const all = (e) => [e, ...e.kids.flatMap(all)];
-      all(find("osel-files-status")).find((e) => e.tag === "button").on.click(); }
+      all(find("osel-files-share")).find((e) => e.tag === "button").on.click(); }
     else if (s.breakStatistics) context.window.OSELPaired.report = () => { throw new RangeError("boom"); };
     else find(s.click).on.click();
     await new Promise((r) => setImmediate(r));
     const text = (id) => find("osel-files-" + id).textContent;
     out.push({ error: text("error"), status: text("status"), details: text("details"),
+               copied: text("copied"),
+               share: text("share") + find("osel-files-share").kids.map((k) => k.value).join(""),
                choices: text("choice-a") + text("choice-b") + text("choice-columns") });
   }
   process.stdout.write(JSON.stringify(out));
@@ -538,13 +548,15 @@ def test_page_flow() -> None:
     ])  # fmt: skip
     example, cleared, one, both, unmatched, broken, _, waiting, half, done, deep, _, copied, _, failed = out
     assert "File A: " in deep["error"] and "nested too deeply" in deep["error"] and deep["status"] == ""
-    assert "Copy this text: https://example.org/docs/calculator/#counts=" in copied["status"]
+    assert "https://example.org/docs/calculator/#counts=" in copied["share"]
+    assert "did not allow copying" in copied["copied"]
+    assert copied["status"] == example["status"]  # a live region: copying must not change it
     assert "could not compare" in failed["error"] and failed["status"] == ""
     assert "made-up example" in example["status"] and "Exact McNemar" in example["status"]
     assert "pip install osel" in example["details"]
-    assert cleared == {"error": "", "status": "", "details": "", "choices": ""}
+    assert cleared == dict.fromkeys(cleared, "")
     assert one["status"] == "" and "Exact McNemar" in both["status"]
-    assert "Copy link" in both["status"] and "made-up" not in both["status"]
+    assert "Copy link" in both["share"] and "made-up" not in both["status"]
     assert "cannot be compared" in unmatched["status"] and "Exact McNemar" not in unmatched["status"]
     assert unmatched["details"].count("pip install") == 0
     assert "File B" in broken["error"] and broken["status"] == ""

@@ -14,6 +14,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Docs
 - New page **Compare two result files in your browser**: drop two promptfoo result files, or two CSV or JSONL files of pass/fail scores, and see whether the difference is larger than chance. Nothing to install, and the files stay in the browser.
 - The McNemar test calculator can copy a link that reopens a result, and a short Markdown summary.
+- Page titles and descriptions say what each page answers, and the McNemar test calculator is linked from the home page and two guides.
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 - The README, **Example projects** and five guides link to ten demo repositories you can copy.

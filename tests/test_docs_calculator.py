@@ -59,45 +59,66 @@ class El {
   appendChild(k) { this.kids.push(k); }
   replaceChildren(...kids) { this.text = ""; this.kids = kids; }
   setAttribute(k, v) { this.attrs[k] = v; }
+  remove() {}
+  select() { this.selected = true; }
   removeAttribute(k) { delete this.attrs[k]; }
-  addEventListener(name, f) { this.on[name] = f; }
+  addEventListener(name, f) {
+    const before = this.on[name];
+    this.on[name] = before ? (e) => { before(e); f(e); } : f;
+  }
   focus() {}
-  scrollIntoView() {}
+  scrollIntoView() { this.scrolled = true; }
   requestSubmit() { this.on.submit({ preventDefault() {} }); }
 }
 const form = new El(), error = new El(), result = new El(), button = new El();
+const share = new El(), status = new El();
 const fields = [new El(), new El(), new El(), new El()];
 button.disabled = true;
 form.querySelectorAll = () => fields;
 form.querySelector = () => button;
-const byId = { "osel-counts": form, "osel-counts-error": error, "osel-counts-result": result };
+const byId = { "osel-counts": form, "osel-counts-error": error, "osel-counts-result": result,
+               "osel-counts-share": share, "osel-counts-copied": status };
 const document = { getElementById: (id) => byId[id] || null, createElement: () => new El() };
 const copied = [];
+const steps = JSON.parse(fs.readFileSync(0, "utf8"));
 const window = {
-  on: {}, location: { hash: "", href: "https://example.org/calculator/?utm=x#old" },
+  on: {}, history: { state: null, replaceState(state, _, url) {
+    this.state = state;
+    if (url !== undefined) window.location.hash = "";
+  } },
+  location: { hash: steps[0].loadHash || "", pathname: "/calculator/", search: "?utm=x",
+              href: "https://example.org/calculator/?utm=x#old" },
   addEventListener(name, f) { this.on[name] = f; },
 };
 const navigator = {
-  clipboard: { writeText(t) { copied.push(t); return { then(f) { f(); } }; } },
+  clipboard: { writeText(t) {
+    if (navigator.refuse) return { then(_, no) { no(); } };
+    copied.push(t);
+    return { then(f) { f(); } };
+  } },
 };
 require("vm").runInNewContext(
   fs.readFileSync(process.argv[1], "utf8"), { document, window, navigator }
 );
-const steps = JSON.parse(fs.readFileSync(0, "utf8"));
-process.stdout.write(JSON.stringify(steps.map(({ values, event, hash, noClipboard }) => {
+process.stdout.write(JSON.stringify(steps.map((step) => {
+  const { values, event, hash, state, noClipboard, refuse, loadHash } = step;
   if (values) values.forEach((v, i) => { fields[i].value = v; });
   if (hash !== undefined) {
     window.location.hash = hash;
+    window.history.state = state || null;
     window.on.hashchange();
   } else if (event === "copy") {
     if (noClipboard) delete navigator.clipboard;
-    result.kids[result.kids.length - 1].kids.forEach((k) => k.on.click && k.on.click());
-  } else {
+    navigator.refuse = refuse;
+    share.kids.slice(0, 2).forEach((k) => k.on.click());
+  } else if (loadHash === undefined) {
     form.on[event]({ preventDefault() {} });
   }
   return {
     copied: copied.splice(0), values: fields.map((f) => f.value),
-    error: error.textContent, result: result.textContent, enabled: !button.disabled,
+    error: error.textContent, result: result.textContent, status: status.textContent,
+    byHand: share.kids.slice(2).map((k) => k.selected && k.value), hash: window.location.hash,
+    state: window.history.state, scrolled: !!form.scrolled, enabled: !button.disabled,
     invalid: fields.map((f) => f.attrs["aria-invalid"] === "true"),
   };
 })));
@@ -433,19 +454,62 @@ def test_copy_buttons_and_shared_link() -> None:
         {"event": "copy"},
         {"values": ["", "", "", ""], "event": "input"},
         {"hash": fragment},
+        {"event": "copy", "refuse": True},
         {"event": "copy", "noClipboard": True},
     ]
-    submitted, copied, cleared, opened, by_hand = _node(DOM_RUNNER, steps)
+    submitted, copied, cleared, opened, refused, by_hand = _node(DOM_RUNNER, steps)
     assert copied["copied"][0] == link
     assert copied["copied"][1] == (
         "**Not settled: these results do not show which one is better.** "
         "B − A: +1.20 points, 95% interval −1.18 points to +3.57 points, "
         f"exact McNemar p = 0.4050 (500 items, 36 flips). [Open this result]({link})"
     )
-    assert "Copied." in copied["result"]
-    assert cleared["result"] == ""
+    assert copied["status"] == "Copied."
+    assert copied["result"] == submitted["result"]  # a live region: copying must not change it
+    assert cleared["result"] == cleared["status"] == ""
     assert opened["values"] == example and opened["result"] == submitted["result"]
-    assert by_hand["copied"] == [] and "Copy this text: " in by_hand["result"]
+    for out in (refused, by_hand):
+        assert out["copied"] == [] and "did not allow copying" in out["status"]
+        assert out["byHand"][-1] == copied["copied"][1]
+
+
+@needs_node
+def test_shared_link_opens_on_page_load() -> None:
+    fragment = "#counts=274,15,21,190"
+    loaded = _node(DOM_RUNNER, [{"loadHash": fragment}])[0]
+    typed = _node(DOM_RUNNER, [{"values": ["274", "15", "21", "190"], "event": "submit"}])[0]
+    assert loaded["values"] == ["274", "15", "21", "190"]
+    assert loaded["result"] == typed["result"] != ""
+    assert loaded["hash"] == fragment and loaded["scrolled"]
+    assert _node(DOM_RUNNER, [{"loadHash": "#method"}])[0]["result"] == ""
+
+
+@needs_node
+def test_editing_a_shared_result_wins_over_the_old_link() -> None:
+    mine = ["1", "2", "3", "4"]
+    fragment = "#counts=274,15,21,190"
+    start = {"loadHash": fragment}
+    opened = {"oselOpened": True}
+    # Editing takes the old counts out of the address.
+    edited = _node(DOM_RUNNER, [start, {"values": mine, "event": "input"}])[1]
+    assert edited["hash"] == "" and edited["result"] == ""
+    # Follow an anchor, edit, go Back: the typed counts stay and the old link goes.
+    away: list[dict[str, Any]] = [start, {"hash": "#method"}, {"values": mine, "event": "input"}]
+    back = _node(DOM_RUNNER, [*away, {"hash": fragment, "state": opened}])[-1]
+    assert back["values"] == mine and back["hash"] == ""
+    # Without edits Back shows the link's result, and a newly pasted link always opens.
+    for steps in (
+        [start, {"hash": "#method"}, {"hash": fragment, "state": opened}],
+        [*away, {"hash": fragment}],
+    ):
+        out = _node(DOM_RUNNER, steps)[-1]
+        assert out["values"] == ["274", "15", "21", "190"] and out["hash"] == fragment
+
+
+@needs_node
+def test_markdown_wording_at_the_edges() -> None:
+    tiny = _ok("markdown", _ok("report", [100, 0, 60, 40]), "L")
+    assert "exact McNemar p < 0.0001 (200 items, 60 flips)." in tiny
 
 
 @needs_node
@@ -498,6 +562,8 @@ def test_page_has_the_elements_the_script_uses() -> None:
     assert forms == ["osel-counts", "osel-paste", "osel-rates"]
     for form in forms:
         assert {form, f"{form}-error", f"{form}-result"} <= set(ids)
+    for form in ("osel-counts", "osel-paste"):
+        assert {f"{form}-share", f"{form}-copied"} <= set(ids)
     controls = re.findall(r'<(?:input|textarea) id="([^"]+)"', page)
     assert len(controls) == 8
     assert controls == re.findall(r'<label for="([^"]+)"', page)

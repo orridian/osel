@@ -52,6 +52,8 @@ or model outputs. A link copied from a result holds only the four counts.
 <p>The example files are small made up data, not results of a real model.</p>
 <div id="osel-files-error" role="alert"></div>
 <div id="osel-files-status" role="status"></div>
+<div class="osel-calc-share" id="osel-files-share"></div>
+<p id="osel-files-copied" role="status"></p>
 <div id="osel-files-details"></div>
 </div>
 

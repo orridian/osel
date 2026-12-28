@@ -1,5 +1,5 @@
 ---
-title: "Is the new model or prompt really better?"
+title: "OSEL documentation: compare two LLM eval runs"
 description: "Compare two evaluation runs question by question: paired confidence intervals, exact McNemar tests and CI regression checks. Runs locally on JSON files."
 ---
 
