@@ -90,13 +90,17 @@ def _scores(rng: random.Random, ids: list[str], kind: str, rate: float, blank: f
     return "\n".join(json.dumps({"id": i, "score": v}) for i, v in rows) + "\n"
 
 
-HOSTILE_IDS = ["__proto__", "constructor", "toString", "hasOwnProperty", "x" * 5000, "é 中 😀", " padded ", "007"]
+HOSTILE_IDS = [
+    "__proto__", "constructor", "toString", "hasOwnProperty",
+    "x" * 5000, "é 中 😀", " padded ", "007",
+]
 
 
 def _promptfoo(rng: random.Random, n: int, rates: tuple[float, ...], version: int = 3) -> str:
     """A results file with one column per rate; vars exercise Python's canonical JSON."""
     odd: list[Any] = [1.0, -0.0, 1e16, 1.5e-5, 0.0001, 12345678901234567890, 0.1, -7, None, True,
-                      "é \u2028 \x01 \"q\" \\", {"__proto__": 1, "b": [2.5, {}], "a": []}, "😀", "\ue000"]  # fmt: skip
+                      "é \u2028 \x01 \"q\" \\",
+                      {"__proto__": 1, "b": [2.5, {}], "a": []}, "😀", "\ue000"]  # fmt: skip
     results = []
     for test in range(n):
         vars_ = {"q": test, "odd": rng.choice(odd), "😀": 1, "\ue000": 2}
@@ -113,7 +117,8 @@ def _promptfoo(rng: random.Random, n: int, rates: tuple[float, ...], version: in
     rng.shuffle(results)
     prompts = [{"raw": "SECRET PROMPT {{q}}", "label": "SECRET PROMPT {{q}}", "provider": f"p{c}"}
                for c in range(len(rates))]  # fmt: skip
-    return json.dumps({"evalId": "e", "results": {"version": version, "prompts": prompts, "results": results}})
+    return json.dumps({"evalId": "e", "results": {
+        "version": version, "prompts": prompts, "results": results}})
 
 
 def _records(
@@ -135,7 +140,9 @@ def _records(
     return records[0], records[1], metric
 
 
-def _assert_same(tmp_path: Path, a: dict[str, Any], b: dict[str, Any], page: dict[str, Any], **options: str) -> None:
+def _assert_same(
+    tmp_path: Path, a: dict[str, Any], b: dict[str, Any], page: dict[str, Any], **options: str
+) -> None:
     base, cur, metric = _records(tmp_path, a, b, **options)
     mc = next(m for m in compare_runs(base, cur, paired_method="auto").metrics if m.metric == metric)
     assert page.get("refusal") is None and "error" not in page, page
@@ -453,7 +460,8 @@ DOM_RUNNER = """
 const fs = require("fs");
 const vm = require("vm");
 class El {
-  constructor(tag) { this.tag = tag || "div"; this.kids = []; this.text = ""; this.attrs = {}; this.on = {}; this.value = ""; }
+  constructor(tag) { this.tag = tag || "div"; this.kids = []; this.text = "";
+    this.attrs = {}; this.on = {}; this.value = ""; }
   set textContent(v) { this.text = String(v); this.kids = []; }
   get textContent() { return this.text + this.kids.map((k) => k.textContent).join("|"); }
   appendChild(k) { this.kids.push(k); return k; }
@@ -461,7 +469,8 @@ class El {
   setAttribute(k, v) { this.attrs[k] = v; }
   removeAttribute(k) { delete this.attrs[k]; }
   addEventListener(name, f) { this.on[name] = f; }
-  find(id) { if (this.id === id) return this; for (const k of this.kids) { const f = k.find(id); if (f) return f; } return null; }
+  find(id) { if (this.id === id) return this;
+    for (const k of this.kids) { const f = k.find(id); if (f) return f; } return null; }
 }
 const byId = {};
 for (const id of ["drop-a", "drop-b", "file-a", "file-b", "choice-a", "choice-b", "choice-columns",
@@ -487,10 +496,13 @@ const file = (name, text) => {
 (async () => {
   const out = [];
   for (const s of JSON.parse(fs.readFileSync(0, "utf8"))) {
-    if (s.pick) { const i = find("osel-files-file-" + s.pick); i.files = [file(s.name, s.text)]; i.on.change(); }
-    else if (s.drop) find("osel-files-drop-" + s.drop).on.drop({ preventDefault() {}, dataTransfer: { files: [file(s.name, s.text)] } });
+    if (s.pick) { const i = find("osel-files-file-" + s.pick); i.files = [file(s.name, s.text)];
+      i.on.change(); }
+    else if (s.drop) find("osel-files-drop-" + s.drop).on.drop({ preventDefault() {},
+      dataTransfer: { files: [file(s.name, s.text)] } });
     else if (s.choose) { const e = find(s.choose); e.value = s.value; e.on.change(); }
-    else if (s.copy) { const all = (e) => [e, ...e.kids.flatMap(all)]; all(find("osel-files-status")).find((e) => e.tag === "button").on.click(); }
+    else if (s.copy) { const all = (e) => [e, ...e.kids.flatMap(all)];
+      all(find("osel-files-status")).find((e) => e.tag === "button").on.click(); }
     else if (s.breakStatistics) context.window.OSELPaired.report = () => { throw new RangeError("boom"); };
     else find(s.click).on.click();
     await new Promise((r) => setImmediate(r));
