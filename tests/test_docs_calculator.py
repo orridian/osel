@@ -481,6 +481,7 @@ def test_shared_link_opens_on_page_load() -> None:
     assert loaded["values"] == ["274", "15", "21", "190"]
     assert loaded["result"] == typed["result"] != ""
     assert loaded["hash"] == fragment and loaded["scrolled"]
+    assert loaded["state"] == {"oselOpened": True}  # Back relies on this mark
     assert _node(DOM_RUNNER, [{"loadHash": "#method"}])[0]["result"] == ""
 
 
@@ -504,6 +505,10 @@ def test_editing_a_shared_result_wins_over_the_old_link() -> None:
     ):
         out = _node(DOM_RUNNER, steps)[-1]
         assert out["values"] == ["274", "15", "21", "190"] and out["hash"] == fragment
+    # Opening another link ends the edit, so Back to an opened link shows that link's result again.
+    other = "#counts=5,5,0,0"
+    again = [*away, {"hash": other}, {"hash": "#method"}, {"hash": other, "state": opened}]
+    assert _node(DOM_RUNNER, again)[-1]["values"] == ["5", "5", "0", "0"]
 
 
 @needs_node
