@@ -19,6 +19,10 @@ Versioning: see [policies/release.md](policies/release.md).
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 - The README, **Example projects** and five guides link to ten demo repositories you can copy.
 
+### Maintenance
+- Running `research/power-table/build_table.py` again keeps the benchmark power page's title and description.
+- A test now checks that the install pins in `examples/` and `integrations/` match the package version.
+
 ## [0.1.0a8] — 2026-12-24
 
 ### Added

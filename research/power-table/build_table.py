@@ -196,6 +196,12 @@ def render(table: list[dict], skipped: list[dict]) -> str:
     ]
 
     L = [
+        "---",
+        'title: "How big a gap can HumanEval, MMLU and other benchmarks detect?"',
+        f'description: "For {total} AI benchmarks, the smallest accuracy gap between two models that the '
+        'benchmark detects reliably, using the exact McNemar test."',
+        "---",
+        "",
         "# How big a gap can each benchmark detect?",
         "",
         "When two models are scored on the same questions, a benchmark can only separate them if the "
