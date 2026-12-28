@@ -9,9 +9,9 @@ Drop two result files from the **same items**, A and B. The page matches the ite
 **flips** (items where one passes and the other fails) and tells you whether the difference could
 easily be chance. There is nothing to install.
 
-Your files never leave your browser. The page reads them on your computer, sends nothing over the
-network and stores nothing. It shows item ids, but not prompts or model outputs. A link copied from
-a result holds only the four counts.
+Your files never leave your browser. The page reads them on your computer: comparing them makes no
+network request, and neither the files nor the results are stored. It shows item ids, but not prompts
+or model outputs. A link copied from a result holds only the four counts.
 
 <style>
 .osel-files { margin: 1em 0 2em; }

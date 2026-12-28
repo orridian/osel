@@ -994,6 +994,7 @@
     details.appendChild(pre);
     details.appendChild(element("p",
       (r.kind === "promptfoo" ? "In the output of the last command, read the “pass” row. " : "") +
+      (state.example ? "The example files exist only on this page: use your own file names. " : "") +
       "Run the commands in the folder that holds your files. A name with unusual characters is replaced " +
       "by a placeholder: rename it to match."));
   }
