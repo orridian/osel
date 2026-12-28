@@ -508,7 +508,8 @@ def test_editing_a_shared_result_wins_over_the_old_link() -> None:
     # Opening another link ends the edit, so Back to an opened link shows that link's result again.
     other = "#counts=5,5,0,0"
     again = [*away, {"hash": other}, {"hash": "#method"}, {"hash": other, "state": opened}]
-    assert _node(DOM_RUNNER, again)[-1]["values"] == ["5", "5", "0", "0"]
+    out = _node(DOM_RUNNER, again)[-1]
+    assert out["values"] == ["5", "5", "0", "0"] and out["hash"] == other
 
 
 @needs_node
