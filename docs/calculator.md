@@ -19,6 +19,8 @@ other fails.
 .osel-calc button[disabled] { cursor: not-allowed; opacity: .5; }
 .osel-calc :is(input, textarea, button):focus-visible { outline: 3px solid var(--md-typeset-a-color); outline-offset: 2px; }
 .osel-calc-error { font-weight: 700; }
+.osel-calc-share .md-button { margin: 0 .6rem .6rem 0; }
+.osel-calc-share p { overflow-wrap: anywhere; }
 .osel-calc-verdict { font-size: 1.15em; }
 .osel-calc td, .osel-calc th { overflow-wrap: anywhere; }
 </style>
@@ -80,6 +82,13 @@ your data.
 <div class="osel-calc-error" id="osel-rates-error" role="alert"></div>
 <div id="osel-rates-result" role="status"></div>
 </form>
+
+## Share a result
+
+Under each result, **Copy link to this result** gives you a link that opens the same numbers, and
+**Copy as Markdown** gives you a short summary for a pull request or a chat. The link holds the four
+counts after the `#` sign, a part of the address that browsers do not send to the website. Anyone
+who has the link can read the counts.
 
 <script src="../javascripts/paired-calculator.js"></script>
 

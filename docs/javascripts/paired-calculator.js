@@ -5,7 +5,8 @@
  * McNemar p-value, Newcombe (1998) method 10 paired interval at 95%, and the minimum detectable
  * gap. tests/test_docs_calculator.py compares the two through Node. Part 2 connects them to the
  * page. Everything runs in the browser: no dependencies and no network requests. User input is only
- * ever written to the page with textContent.
+ * ever written to the page with textContent. A shared link keeps the four counts in the URL fragment
+ * (after #), which browsers do not send to the server.
  */
 (function () {
   "use strict";
@@ -401,6 +402,7 @@
     const note = detectableNote(r);
     const rates = ratePair(r.rateA, r.rateB);
     return {
+      counts: counts,
       title: v.title,
       notes: note ? v.notes.concat(note) : v.notes,
       rows: [
@@ -455,6 +457,28 @@
     };
   }
 
+  // "#counts=both,onlyA,onlyB,neither" for the link to a result.
+  function countsToFragment(counts) {
+    return "#counts=" + counts.join(",");
+  }
+
+  // The four counts as text, or null if this is some other fragment. parseCounts checks the values.
+  function fragmentToCounts(fragment) {
+    const m = /^#counts=([0-9]{1,7}),([0-9]{1,7}),([0-9]{1,7}),([0-9]{1,7})$/.exec(fragment);
+    return m ? m.slice(1) : null;
+  }
+
+  // One paragraph of Markdown for a pull request, an issue or a chat.
+  function markdown(rep, link) {
+    const r = compare(rep.counts[0], rep.counts[1], rep.counts[2], rep.counts[3]);
+    return (
+      "**" + rep.title + ".** B − A: " + points(r.diff, true) + ", 95% interval " +
+      points(r.low, true) + " to " + points(r.high, true) + ", exact McNemar p " +
+      (r.p < 0.0001 ? "" : "= ") + formatP(r.p) + " (" + count(r.n, "item", "items") + ", " +
+      count(r.onlyA + r.onlyB, "flip", "flips") + "). [Open this result](" + link + ")"
+    );
+  }
+
   // ---- Part 2: the page ------------------------------------------------------------------------
 
   function element(tag, text) {
@@ -479,6 +503,41 @@
     });
     table.appendChild(body);
     output.replaceChildren(title, ...rep.notes.map((n) => element("p", n)), table);
+    if (rep.counts) output.appendChild(shareButtons(rep));
+  }
+
+  function shareButtons(rep) {
+    const link = window.location.href.split("#")[0].split("?")[0] + countsToFragment(rep.counts);
+    const box = element("div");
+    box.className = "osel-calc-share";
+    const status = element("p"); // read out by the result's own live region
+    const add = function (label, text) {
+      const button = element("button", label);
+      button.type = "button";
+      button.className = "md-button";
+      button.addEventListener("click", function () {
+        const copied = () => { status.textContent = "Copied."; };
+        // Without clipboard access, show the text so it can be copied by hand.
+        const failed = () => { status.textContent = "Copy this text: " + text; };
+        if (!navigator.clipboard) return failed();
+        navigator.clipboard.writeText(text).then(copied, failed);
+      });
+      box.appendChild(button);
+    };
+    add("Copy link to this result", link);
+    add("Copy as Markdown", markdown(rep, link));
+    box.appendChild(status);
+    return box;
+  }
+
+  // Fill in and run the first form when the page is opened from a shared link.
+  function openSharedResult() {
+    const counts = fragmentToCounts(window.location.hash);
+    const form = document.getElementById("osel-counts");
+    if (!counts || !form) return;
+    Array.from(form.querySelectorAll("input")).forEach((f, i) => { f.value = counts[i]; });
+    form.requestSubmit();
+    form.scrollIntoView();
   }
 
   function connect(formId, compute) {
@@ -512,11 +571,13 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       compare, mcnemarExact, minDetectable, powerFunction, parseCounts, parsePasted, ratesOnly,
-      ratesReport, report, verdict, formatP,
+      ratesReport, report, verdict, formatP, countsToFragment, fragmentToCounts, markdown,
     };
   } else {
     connect("osel-counts", (texts) => report(parseCounts(texts)));
     connect("osel-paste", (texts) => report(parsePasted(texts[0])));
     connect("osel-rates", ratesReport);
+    openSharedResult();
+    window.addEventListener("hashchange", openSharedResult);
   }
 })();

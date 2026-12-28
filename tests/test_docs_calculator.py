@@ -62,6 +62,8 @@ class El {
   removeAttribute(k) { delete this.attrs[k]; }
   addEventListener(name, f) { this.on[name] = f; }
   focus() {}
+  scrollIntoView() {}
+  requestSubmit() { this.on.submit({ preventDefault() {} }); }
 }
 const form = new El(), error = new El(), result = new El(), button = new El();
 const fields = [new El(), new El(), new El(), new El()];
@@ -70,12 +72,31 @@ form.querySelectorAll = () => fields;
 form.querySelector = () => button;
 const byId = { "osel-counts": form, "osel-counts-error": error, "osel-counts-result": result };
 const document = { getElementById: (id) => byId[id] || null, createElement: () => new El() };
-require("vm").runInNewContext(fs.readFileSync(process.argv[1], "utf8"), { document });
+const copied = [];
+const window = {
+  on: {}, location: { hash: "", href: "https://example.org/calculator/?utm=x#old" },
+  addEventListener(name, f) { this.on[name] = f; },
+};
+const navigator = {
+  clipboard: { writeText(t) { copied.push(t); return { then(f) { f(); } }; } },
+};
+require("vm").runInNewContext(
+  fs.readFileSync(process.argv[1], "utf8"), { document, window, navigator }
+);
 const steps = JSON.parse(fs.readFileSync(0, "utf8"));
-process.stdout.write(JSON.stringify(steps.map(({ values, event }) => {
-  values.forEach((v, i) => { fields[i].value = v; });
-  form.on[event]({ preventDefault() {} });
+process.stdout.write(JSON.stringify(steps.map(({ values, event, hash, noClipboard }) => {
+  if (values) values.forEach((v, i) => { fields[i].value = v; });
+  if (hash !== undefined) {
+    window.location.hash = hash;
+    window.on.hashchange();
+  } else if (event === "copy") {
+    if (noClipboard) delete navigator.clipboard;
+    result.kids[result.kids.length - 1].kids.forEach((k) => k.on.click && k.on.click());
+  } else {
+    form.on[event]({ preventDefault() {} });
+  }
   return {
+    copied: copied.splice(0), values: fields.map((f) => f.value),
     error: error.textContent, result: result.textContent, enabled: !button.disabled,
     invalid: fields.map((f) => f.attrs["aria-invalid"] === "true"),
   };
@@ -400,6 +421,46 @@ def test_page_clears_old_output() -> None:
         assert out[i]["invalid"] == [False, True, False, False]
     for i in (3, 5):  # editing removes both
         assert out[i]["result"] == out[i]["error"] == "" and not any(out[i]["invalid"])
+
+
+@needs_node
+def test_copy_buttons_and_shared_link() -> None:
+    example = ["274", "15", "21", "190"]
+    fragment = "#counts=274,15,21,190"
+    link = "https://example.org/calculator/" + fragment  # without the old fragment and query
+    steps: list[dict[str, Any]] = [
+        {"values": example, "event": "submit"},
+        {"event": "copy"},
+        {"values": ["", "", "", ""], "event": "input"},
+        {"hash": fragment},
+        {"event": "copy", "noClipboard": True},
+    ]
+    submitted, copied, cleared, opened, by_hand = _node(DOM_RUNNER, steps)
+    assert copied["copied"][0] == link
+    assert copied["copied"][1] == (
+        "**Not settled: these results do not show which one is better.** "
+        "B − A: +1.20 points, 95% interval −1.18 points to +3.57 points, "
+        f"exact McNemar p = 0.4050 (500 items, 36 flips). [Open this result]({link})"
+    )
+    assert "Copied." in copied["result"]
+    assert cleared["result"] == ""
+    assert opened["values"] == example and opened["result"] == submitted["result"]
+    assert by_hand["copied"] == [] and "Copy this text: " in by_hand["result"]
+
+
+@needs_node
+def test_shared_link_is_checked_like_typed_input() -> None:
+    start = {"values": ["1", "2", "3", "4"], "event": "input"}
+    ignored = ["", "#method", "#counts=1,2,3", "#counts=1,2,3,4,5", "#counts=1,-2,3,4", "#counts=1,2,3,<b>"]
+    for hash_ in ignored:  # some other fragment: the page is left alone
+        out = _node(DOM_RUNNER, [start, {"hash": hash_}])[1]
+        assert out["values"] == start["values"] and out["result"] == out["error"] == "", hash_
+    for hash_, message in (
+        ("#counts=0,0,0,0", "All four counts are 0"),
+        ("#counts=9999999,0,0,0", "1,000,000"),
+    ):
+        out = _node(DOM_RUNNER, [start, {"hash": hash_}])[1]
+        assert out["result"] == "" and message in out["error"], hash_
 
 
 @needs_node
