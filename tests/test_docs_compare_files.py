@@ -340,6 +340,41 @@ def test_bad_promptfoo_files_are_refused_like_the_cli(tmp_path: Path) -> None:
 
 
 @needs_node
+def test_very_deep_json_is_a_normal_error() -> None:
+    """100,000 complete levels: some Python versions read this, so the page sets its own limit."""
+    deep = "[" * 100_000 + "]" * 100_000
+    objects = '{"k":' * 100_000 + "1" + "}" * 100_000
+    good = _file("b.csv", "id,score\n1,1\n")
+    cases = []
+    for nested in (deep, objects):
+        cases.append(_file("a.json", _results({"vars": {"q": "@"}}).replace('"@"', nested), 0))
+        row = '{"id": "2", "score": 1, "extra": ' + nested + "}\n"
+        cases.append(_file("a.jsonl", row))
+        cases.append(_file("a.jsonl", '{"id": "1", "score": 1}\n' + row))
+        cases.append(_file("a.csv", row))
+        cases.append(_file("a.json", nested))
+    for page in _node(RUNNER, [{"a": a, "b": good} for a in cases]):
+        assert page["error"].startswith("File A: ") and "nested too deeply" in page["error"], page
+
+
+@needs_node
+def test_long_runs_of_spaces_do_not_freeze_the_page() -> None:
+    good = _file("b.csv", "id,score\n1,1\n")
+    timed = """
+    globalThis.OSELPaired = require(process.argv[1]);
+    const api = require(process.argv[2]);
+    const bytes = new TextEncoder().encode("id," + " ".repeat(200000) + "x\\n1,1\\n");
+    const start = Date.now();
+    api.loadFile("a.csv", bytes);
+    process.stdout.write(JSON.stringify(Date.now() - start));
+    """
+    assert _node(timed, None) < 3000
+    spaced = _file("a.json", " " * 5000 + _results({}), 0)
+    assert _page(spaced, _file("b.json", _results({}), 0))["matched"] == 1
+    assert _page(good, good)["matched"] == 1
+
+
+@needs_node
 def test_several_columns_need_a_choice_and_hide_prompt_text() -> None:
     text = _promptfoo(random.Random(4), 5, (0.5, 0.5))
     page = _page(_file("r.json", text), _file("r.json", text))
@@ -455,6 +490,8 @@ const file = (name, text) => {
     if (s.pick) { const i = find("osel-files-file-" + s.pick); i.files = [file(s.name, s.text)]; i.on.change(); }
     else if (s.drop) find("osel-files-drop-" + s.drop).on.drop({ preventDefault() {}, dataTransfer: { files: [file(s.name, s.text)] } });
     else if (s.choose) { const e = find(s.choose); e.value = s.value; e.on.change(); }
+    else if (s.copy) { const all = (e) => [e, ...e.kids.flatMap(all)]; all(find("osel-files-status")).find((e) => e.tag === "button").on.click(); }
+    else if (s.breakStatistics) context.window.OSELPaired.report = () => { throw new RangeError("boom"); };
     else find(s.click).on.click();
     await new Promise((r) => setImmediate(r));
     const text = (id) => find("osel-files-" + id).textContent;
@@ -481,8 +518,16 @@ def test_page_flow() -> None:
         {"pick": "b", "name": "r.json", "text": multi},
         {"choose": "osel-files-column-a", "value": "0"},
         {"choose": "osel-files-column-b", "value": "1"},
+        {"pick": "a", "name": "a.jsonl", "text": "[" * 100_000 + "]" * 100_000},
+        {"click": "osel-files-example"},
+        {"copy": True},
+        {"breakStatistics": True},
+        {"click": "osel-files-example"},
     ])  # fmt: skip
-    example, cleared, one, both, unmatched, broken, _, waiting, half, done = out
+    example, cleared, one, both, unmatched, broken, _, waiting, half, done, deep, _, copied, _, failed = out
+    assert "File A: " in deep["error"] and "nested too deeply" in deep["error"] and deep["status"] == ""
+    assert "Copy this text: https://example.org/docs/calculator/#counts=" in copied["status"]
+    assert "could not compare" in failed["error"] and failed["status"] == ""
     assert "made-up example" in example["status"] and "Exact McNemar" in example["status"]
     assert "pip install osel" in example["details"]
     assert cleared == {"error": "", "status": "", "details": "", "choices": ""}

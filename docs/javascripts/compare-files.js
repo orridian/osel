@@ -27,8 +27,15 @@
 
   // Python's str.isspace set, which differs a little from String.prototype.trim.
   const SPACE = "[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
-  const STRIP = new RegExp("^" + SPACE + "+|" + SPACE + "+$", "g");
-  const strip = (s) => s.replace(STRIP, "");
+  const ONE_SPACE = new RegExp("^" + SPACE + "$");
+  // A loop, not /\s+$/, which some engines run in quadratic time on a long run of spaces.
+  function strip(s) {
+    let from = 0;
+    let to = s.length;
+    while (from < to && ONE_SPACE.test(s[from])) from++;
+    while (to > from && ONE_SPACE.test(s[to - 1])) to--;
+    return s.slice(from, to);
+  }
 
   const cut = (s, max) => (s.length > max ? s.slice(0, max) + "…" : s);
   const quoted = (s) => "“" + cut(String(s), 60) + "”";
@@ -303,7 +310,7 @@
     if (suffix === ".json") return "JSON";
     if (suffix === ".tsv" || suffix === ".tab") return "TSV";
     if (suffix === ".csv") return "CSV";
-    const start = text.replace(STRIP, "");
+    const start = strip(text);
     if (start.startsWith("{") || start.startsWith("[")) return "JSON";
     return start.split("\n")[0].includes("\t") ? "TSV" : "CSV";
   }
@@ -312,7 +319,7 @@
     let text = decode(bytes);
     const bom = text.startsWith("\ufeff");
     if (bom) text = text.slice(1);
-    const head = strip(text.slice(0, 1000))[0];
+    const head = strip(text)[0];
     let parsed = null;
     if (head === "{" || head === "[") {
       parsed = tryJson(text);
@@ -1000,8 +1007,11 @@
       const out = compareLoaded(sides, { id: state.id, score: state.score });
       if (!out.needs) render(out);
     } catch (e) {
-      if (!(e instanceof InputError)) throw e;
-      byId("error").textContent = e.message;
+      // Never fail silently: anything unexpected is announced too, with no partial result.
+      clearResult();
+      byId("error").textContent = e instanceof InputError
+        ? e.message
+        : "This page could not compare these files. Use osel on your computer.";
     }
   }
 
