@@ -2,14 +2,13 @@
 import Base from "../layouts/Base.astro";
 import { site, url } from "../site";
 ---
-<Base title="Is the new model or prompt really better? Compare two eval runs">
+<Base title="Compare two LLM eval runs: real difference or noise?">
   <section class="hero">
     <p><span class="badge alpha">Alpha · {site.version}</span></p>
-    <h1>Evaluation results you can reproduce, compare and trust.</h1>
+    <h1>Is your new model or prompt really better?</h1>
     <p class="lead">
-      OSEL is an open-source engineering organization building reliable, reproducible tools for developers and
-      researchers. Our first tool, <code>osel</code>, records exactly what produced an evaluation result and tells you,
-      honestly, whether a change made things better or worse.
+      <code>osel</code> is a free, open-source Python tool that compares two LLM evaluation runs question by question
+      and tells you whether the difference is larger than the noise.
     </p>
     <p>
       When a model, prompt or dataset changes, <code>osel</code> helps you compare evaluation results, understand the
@@ -24,7 +23,9 @@ import { site, url } from "../site";
     <li><a href={url(site.docs + "compare-scores/")}>Two CSV or JSONL files of scores from your own script</a></li>
     <li><a href={url(site.docs + "howto-promptfoo/")}>Two promptfoo runs, or two prompts in one file</a></li>
     <li><a href={url(site.docs + "howto-lm-eval/")}>Two lm-evaluation-harness runs</a></li>
+    <li><a href={url(site.docs + "howto-deepeval/")}>Two DeepEval test runs</a></li>
     <li><a href={url(site.docs + "is-my-prompt-better/")}>Only the totals: 42 of 50 against 38 of 50</a></li>
+    <li><a href={url(site.docs + "calculator/")}>Pass and fail counts: McNemar test calculator, nothing to install</a></li>
   </ul>
 
   <h2>Who it's for</h2>

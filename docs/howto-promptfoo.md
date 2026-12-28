@@ -1,5 +1,5 @@
 ---
-title: "Did the new prompt really win? Compare two promptfoo runs"
+title: "Compare two promptfoo runs: is the difference significant?"
 description: "Compare two prompts, models or promptfoo result files test by test: which tests flipped, a paired confidence interval and an exact McNemar p-value."
 ---
 

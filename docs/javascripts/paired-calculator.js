@@ -503,31 +503,48 @@
     });
     table.appendChild(body);
     output.replaceChildren(title, ...rep.notes.map((n) => element("p", n)), table);
-    if (rep.counts) output.appendChild(shareButtons(rep));
   }
 
-  function shareButtons(rep) {
+  // The copy buttons sit outside the result's live region, so using them does not read it out again.
+  function showShareButtons(box, status, rep) {
     const link = window.location.href.split("#")[0].split("?")[0] + countsToFragment(rep.counts);
-    const box = element("div");
-    box.className = "osel-calc-share";
-    const status = element("p"); // read out by the result's own live region
-    const add = function (label, text) {
-      const button = element("button", label);
-      button.type = "button";
-      button.className = "md-button";
-      button.addEventListener("click", function () {
-        const copied = () => { status.textContent = "Copied."; };
-        // Without clipboard access, show the text so it can be copied by hand.
-        const failed = () => { status.textContent = "Copy this text: " + text; };
+    const byHand = element("textarea"); // only shown when the browser refuses clipboard access
+    byHand.readOnly = true;
+    byHand.rows = 4;
+    byHand.setAttribute("aria-label", "Text to copy");
+    const button = function (label, text) {
+      const b = element("button", label);
+      b.type = "button";
+      b.className = "md-button";
+      b.addEventListener("click", function () {
+        const copied = function () {
+          byHand.remove();
+          status.textContent = "Copied.";
+        };
+        const failed = function () {
+          status.textContent = "The browser did not allow copying. Copy the selected text instead.";
+          byHand.value = text;
+          box.appendChild(byHand);
+          byHand.focus();
+          byHand.select();
+        };
+        status.textContent = "";
         if (!navigator.clipboard) return failed();
         navigator.clipboard.writeText(text).then(copied, failed);
       });
-      box.appendChild(button);
+      return b;
     };
-    add("Copy link to this result", link);
-    add("Copy as Markdown", markdown(rep, link));
-    box.appendChild(status);
-    return box;
+    box.replaceChildren(
+      button("Copy link to this result", link), button("Copy as Markdown", markdown(rep, link))
+    );
+  }
+
+  let edited = false; // the counts were changed by hand since the last shared link was opened
+
+  // Take "#counts=..." out of the address once it no longer matches the form.
+  function dropSharedCounts() {
+    if (!fragmentToCounts(window.location.hash)) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
 
   // Fill in and run the first form when the page is opened from a shared link.
@@ -536,8 +553,16 @@
     const form = document.getElementById("osel-counts");
     if (!counts || !form) return;
     Array.from(form.querySelectorAll("input")).forEach((f, i) => { f.value = counts[i]; });
+    edited = false;
+    window.history.replaceState({ oselOpened: true }, ""); // so Back can tell this from a new link
     form.requestSubmit();
     form.scrollIntoView();
+  }
+
+  function onHashChange() {
+    const state = window.history.state;
+    if (edited && state && state.oselOpened) dropSharedCounts(); // Back: keep what was typed
+    else openSharedResult();
   }
 
   function connect(formId, compute) {
@@ -547,9 +572,15 @@
     const button = form.querySelector("button");
     const output = document.getElementById(formId + "-result");
     const error = document.getElementById(formId + "-error");
+    const share = document.getElementById(formId + "-share"); // not on the pass-rate form
+    const status = document.getElementById(formId + "-copied");
     const clear = function () {
       output.replaceChildren();
       error.textContent = "";
+      if (share) {
+        share.replaceChildren();
+        status.textContent = "";
+      }
       fields.forEach((f) => f.removeAttribute("aria-invalid"));
     };
     form.addEventListener("input", clear); // never leave a result beside different input
@@ -557,7 +588,9 @@
       event.preventDefault();
       clear();
       try {
-        show(output, compute(fields.map((f) => f.value)));
+        const rep = compute(fields.map((f) => f.value));
+        show(output, rep);
+        if (share) showShareButtons(share, status, rep);
       } catch (e) {
         if (!(e instanceof InputError)) throw e;
         error.textContent = e.message;
@@ -578,6 +611,13 @@
     connect("osel-paste", (texts) => report(parsePasted(texts[0])));
     connect("osel-rates", ratesReport);
     openSharedResult();
-    window.addEventListener("hashchange", openSharedResult);
+    window.addEventListener("hashchange", onHashChange);
+    const counts = document.getElementById("osel-counts");
+    if (counts) {
+      counts.addEventListener("input", function () {
+        edited = true;
+        dropSharedCounts();
+      });
+    }
   }
 })();

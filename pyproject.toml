@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "osel"
 dynamic = ["version"]
-description = "Local-first, reproducible evaluation runs: define, run, record, compare, and check for regressions."
+description = "Is the new model or prompt really better? Compare two LLM eval runs with paired statistics and catch regressions in CI."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,7 +13,8 @@ requires-python = ">=3.10"
 authors = [{ name = "The OSEL contributors" }]
 keywords = [
   "evaluation", "llm-evaluation", "model-evaluation", "reproducibility", "regression-testing",
-  "bootstrap", "confidence-intervals", "statistics", "ci",
+  "bootstrap", "confidence-intervals", "statistics", "ci", "llm", "statistical-significance",
+  "mcnemar-test", "prompt-engineering", "promptfoo", "lm-evaluation-harness", "deepeval",
 ]
 classifiers = [
   "Development Status :: 3 - Alpha",
