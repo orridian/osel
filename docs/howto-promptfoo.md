@@ -10,6 +10,9 @@ When a new prompt or model moves that rate by a few tests, the number alone can'
 the change is real or noise from which tests happen to be in your suite. osel can import promptfoo's
 results file and compare two runs test by test, with an exact paired interval and McNemar test.
 
+Nothing installed yet? [Drop your two result files on a web page](compare-files.md) to compare the
+pass/fail results in your browser.
+
 To run this check on every pull request, see [promptfoo in CI](promptfoo-ci.md).
 
 Both prompts in one config, so in one results file? Skip to

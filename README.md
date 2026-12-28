@@ -41,6 +41,8 @@ Part of the output:
 
 Eight questions got worse and one got better, and luck alone rarely does that.
 
+**Nothing to install:** [drop two result files in your browser](https://orridian.github.io/osel/docs/compare-files/)
+
 **Use your own results:** [promptfoo](https://orridian.github.io/osel/docs/howto-promptfoo/) ·
 [lm-evaluation-harness](https://orridian.github.io/osel/docs/howto-lm-eval/) ·
 [scikit-learn](https://orridian.github.io/osel/docs/howto-sklearn/) ·

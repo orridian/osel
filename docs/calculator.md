@@ -7,6 +7,9 @@ browser: the calculator sends and stores nothing.
 What matters is not only the two pass rates but the **flips**: the items where one passes and the
 other fails.
 
+Have the two result files? [Drop them on the file comparison page](compare-files.md) instead of
+counting by hand.
+
 <style>
 .osel-calc { margin: 1em 0 2em; }
 .osel-calc fieldset { border: 1px solid var(--md-default-fg-color--light); border-radius: .2rem; margin: 0; padding: .8rem; }

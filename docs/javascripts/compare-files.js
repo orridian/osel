@@ -560,6 +560,9 @@
       }
       rows = parseJsonLines(text);
     } else {
+      if (parsed && isObject(tryJson(text.split("\n").find((l) => strip(l) !== "")).data)) {
+        throw new InputError("The file name says " + format + " but the content is JSON Lines; rename it to .jsonl.");
+      }
       const table = parseTable(text, format === "TSV" ? "\t" : ",");
       header = table.header;
       rows = table.rows;

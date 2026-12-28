@@ -274,7 +274,7 @@ BAD_SCORES = [
     ("a.csv", "id,score,score\n1,1,1\n", "more than one"),
     ("a.csv", "id,score\n", "no rows"),
     ("a.csv", "", "no rows"),
-    ("a.csv", '{"id": "1", "score": 1}\n{"id": "2", "score": 1}\n', ""),
+    ("a.csv", '{"id": "1", "score": 1}\n{"id": "2", "score": 1}\n', "rename"),
     ("a.csv", b"id,score\n\xff,1\n", "UTF-8"),
     ("a.csv", b"\x1f\x8b\x08\x00", "gzip"),
 ]
@@ -318,7 +318,7 @@ BAD_PROMPTFOO = [
     (_results({"testIdx": -1}), "non-negative"),
     (_results({"promptIdx": True}), "non-negative"),
     (_results().replace('"version": 3', '"version": 4'), "not supported"),
-    (_results(), "no results"),
+    (_results(), "No results"),
     ("\ufeff" + _results({}), "byte-order mark"),
     (_results({})[:-1], "not valid JSON"),
     ('{"results": {"version": 3}}', "not a promptfoo"),
