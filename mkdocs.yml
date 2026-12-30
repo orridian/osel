@@ -46,6 +46,7 @@ nav:
       - "promptfoo in CI: fail only on a real drop": promptfoo-ci.md
       - Compare two DeepEval runs: howto-deepeval.md
       - Compare two lighteval runs: howto-lighteval.md
+      - Compare two Ragas experiments: howto-ragas.md
       - "McNemar's test for LLM evals": mcnemar-test-llm-evals.md
       - "Bootstrap on a small eval: can you trust it?": bootstrap-small-evals.md
       - "Flaky evals: the score drops, but nothing changed": flaky-evals.md
