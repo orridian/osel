@@ -10,7 +10,7 @@ if both models win on different questions. A tie here leaves their relative abil
 
 MathArena records up to four attempts per question and averages them. This audit uses only the first
 attempt (`idx_answer == 0`), because its test needs one pass or fail per question. It therefore uses
-1,980 of the 7,915 published answers, and its scores and ranks differ from MathArena's.
+1,980 of the 7,915 published answers, and its scores and ranks can differ from MathArena's.
 
 Models missing any first attempt are reported and excluded. Grok 4 Fast (Reasoning) (Selfcheck Agent)
 has only 1 of 30, so including it would leave just one question common to all models. Later attempts
