@@ -1,4 +1,4 @@
-# MathArena leaderboard audit
+# MathArena first-attempt audit
 
 ## AIME 2025
 
@@ -8,9 +8,15 @@ many statistical ties are expected. A pair needs a lead of at least six correct 
 points) to separate under the [paired test](../README.md#method). Even that gap can be unresolved
 if both models win on different questions. A tie here leaves their relative abilities uncertain.
 
-The converter uses only `idx_answer == 0` to keep scores binary. It reports and excludes models
-missing any first attempts. Grok 4 Fast (Reasoning) (Selfcheck Agent) has only 1 of 30, so including
-it would leave just one question common to all models. Later attempts never fill gaps.
+MathArena records up to four attempts per question and averages them. This audit uses only the first
+attempt (`idx_answer == 0`), because its test needs one pass or fail per question. It therefore uses
+1,980 of the 7,915 published answers, and its scores and ranks differ from MathArena's.
+
+Models missing any first attempt are reported and excluded. Grok 4 Fast (Reasoning) (Selfcheck Agent)
+has only 1 of 30, so including it would leave just one question common to all models. Later attempts
+never fill gaps.
+
+Two models share first place with 30 of 30, and 42 of the 65 adjacent pairs have equal scores.
 
 [Summary](summary.csv) · [Adjacent pairs](adjacent_pairs.csv) · [Comparisons with the top model](tied_with_top.csv)
 
