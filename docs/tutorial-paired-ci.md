@@ -30,6 +30,7 @@ osel eval run config_v2.yaml --output v2.json
   metric                mean                95% CI      n  errors  better
   exact_match         0.7000        [0.633, 0.759]    200       0  higher      (v1)
   exact_match         0.7500        [0.686, 0.805]    200       0  higher      (v2)
+  95% CI: Wilson score interval for 0/1 metrics, bootstrap for others
 ```
 
 ## The common mistake: comparing the two intervals

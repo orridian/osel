@@ -65,6 +65,7 @@ Baseline (`Saved run` lines omitted):
 ```text
   metric                mean                95% CI      n  errors  better
   exact_match         0.8500        [0.794, 0.893]    200       0  higher
+  95% CI: Wilson score interval for 0/1 metrics, bootstrap for others
 ```
 
 **2. Harmless PR: exit 0**

@@ -7,7 +7,8 @@ What osel guarantees, what it records, and what remains your job. Background:
 
 - **Same inputs + same seed → same numbers.** Bootstrap intervals are seeded (`seed:` in the config, default 0).
   In the workshop starter, re-running `osel eval run config_v1.yaml` gives a new run ID but the identical mean
-  0.85 and interval [0.7250, 0.9500]; `tests/test_workshop.py` checks this.
+  0.85 and saved bootstrap interval [0.7250, 0.9500] (the text summary shows the Wilson interval
+  [0.709, 0.929]); `tests/test_workshop.py` checks this.
 - **Changed data is detected.** Each dataset gets a content identity (SHA-256 over examples sorted by id).
   Editing one label changes it; reordering lines doesn't. `osel compare` and `osel check` refuse to compare runs
   on different datasets or metric versions (exit 2) instead of reporting a misleading delta.

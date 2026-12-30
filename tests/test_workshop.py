@@ -90,6 +90,16 @@ def test_run_records(ws: Path, run: str, mean: float, ci: tuple[float, float]) -
     assert rec["dataset"]["identity"] == IDENTITY
 
 
+def test_rerunning_the_baseline_gives_the_same_numbers(ws: Path, tmp_path: Path) -> None:
+    again = osel(ws, "eval", "run", "config_v1.yaml", "--output", str(tmp_path / "again.json"))
+    page = (SOLUTIONS / "README.md").read_text(encoding="utf-8")
+    table = again.stdout[again.stdout.index("  metric "):again.stdout.index("\nSaved run")]
+    assert "[0.709, 0.929]" in table and table in page
+    old = json.loads((ws / "baseline.json").read_text(encoding="utf-8"))
+    new = json.loads((tmp_path / "again.json").read_text(encoding="utf-8"))
+    assert new["run_id"] != old["run_id"] and new["aggregates"] == old["aggregates"]
+
+
 def test_compare(ws: Path) -> None:
     r = osel(ws, "compare", "baseline.json", "candidate_v2.json")
     assert r.returncode == 0

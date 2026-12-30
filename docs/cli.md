@@ -30,7 +30,7 @@ Global options: `--store DIR` (run store, default `.osel/runs`) · `--version` �
 
 `osel eval run CONFIG --quiet` prints only `Saved run <id> -> <path>` — no results table and no "Also written to" line — while still saving the run and returning the same exit code. `--quiet` takes precedence over `--json` for this command.
 
-`osel report RUN --format markdown` prints a Markdown report for pasting into a pull request or issue: a heading with the run name and ID, a line with the dataset identity and example count, a table (`metric | mean | 95% CI | n | errors`), and warnings as a bullet list.
+`osel report RUN --format markdown` prints a Markdown report for pasting into a pull request or issue: a heading with the run name and ID, a line with the dataset identity and example count, a table (`metric | mean | 95% CI | n | errors`), a line that names the interval method, and warnings as a bullet list.
 
 `osel report RUN --format csv` prints one row per example: `id`, one column per metric (empty cell when not scored), and `errors` (error count), using standard CSV escaping for commas, quotes and newlines. IDs are written unchanged, so a spreadsheet may treat an ID that starts with `=`, `+`, `-` or `@` as a formula: import the `id` column as text when the dataset comes from someone else.
 

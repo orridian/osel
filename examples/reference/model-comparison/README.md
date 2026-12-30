@@ -48,6 +48,8 @@ Dataset: data.jsonl [240 examples, sha256:2abebb7416da8e29a351e69e64d57e9aaf6ef9
 | --- | ---: | ---: | ---: | ---: |
 | exact_match | 0.6417 | [0.5833, 0.7042] | 240 | 0 |
 | token_f1 | 0.8317 | [0.7942, 0.8675] | 240 | 0 |
+
+95% CI: percentile bootstrap. For 0/1 metrics, osel run show prints a Wilson interval instead.
 ```
 
 Model A's report has the same layout: `exact_match` 0.5167 [0.4500, 0.5751], `token_f1` 0.7533

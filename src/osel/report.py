@@ -54,8 +54,25 @@ def _wilson_for_metric(record: RunRecord, name: str) -> stats.Interval | None:
     return stats.wilson(k, len(scores), confidence=conf)
 
 
+# The end of the small-sample warning that the runner saves with a run.
+_BOOTSTRAP_WARNING = f"; bootstrap intervals are unreliable below {stats.SMALL_SAMPLE}"
+
+
+def _confidence_label(record: RunRecord) -> str:
+    return f"{float(record.statistics.get('confidence', 0.95)) * 100:g}"
+
+
+def _shown_warning(warning: str, wilson_metrics: list[str]) -> str:
+    """A saved warning, worded for the interval that is shown. The run itself is not changed."""
+    if warning.endswith(_BOOTSTRAP_WARNING) and any(
+        warning.startswith(f"metric {name!r}: only ") for name in wilson_metrics
+    ):
+        return warning.removesuffix(_BOOTSTRAP_WARNING) + ", so the Wilson interval is wide"
+    return warning
+
+
 def render_run(record: RunRecord) -> str:
-    conf = int(round(float(record.statistics.get("confidence", 0.95)) * 100))
+    conf = _confidence_label(record)
     lines = [
         f"Run {record.run_id}  ({record.name})",
         f"  created:  {record.created_at}   osel {record.osel_version}",
@@ -64,9 +81,11 @@ def render_run(record: RunRecord) -> str:
         "",
         f"  {'metric':<16}{'mean':>10}{f'{conf}% CI':>22}{'n':>7}{'errors':>8}  better",
     ]
+    wilson_metrics: list[str] = []
     for name, agg in record.aggregates.items():
         wilson_iv = _wilson_for_metric(record, name)
         if wilson_iv is not None:
+            wilson_metrics.append(name)
             ci = f"[{_fmt(wilson_iv.low, digits=3)}, {_fmt(wilson_iv.high, digits=3)}]"
         else:
             ci = f"[{_fmt(agg.get('ci_low'))}, {_fmt(agg.get('ci_high'))}]"
@@ -76,6 +95,8 @@ def render_run(record: RunRecord) -> str:
             f"  {name:<16}{_fmt(agg.get('mean')):>10}{ci:>22}{agg.get('n', 0):>7}"
             f"{agg.get('n_errors', 0):>8}  {better}{flag}"
         )
+    if wilson_metrics:
+        lines.append(f"  {conf}% CI: Wilson score interval for 0/1 metrics, bootstrap for others")
     failed = [e for e in record.examples if e.get("errors")]
     if failed:
         lines += ["", f"  {len(failed)} example(s) had errors, e.g.:"]
@@ -83,7 +104,8 @@ def render_run(record: RunRecord) -> str:
             err = e["errors"][0]
             lines.append(f"    - {e['id']}: [{err['stage']}] {err['type']}: {err['message']}")
     if record.warnings:
-        lines += ["", "  warnings:"] + [f"    - {w}" for w in record.warnings]
+        lines += ["", "  warnings:"]
+        lines += [f"    - {_shown_warning(w, wilson_metrics)}" for w in record.warnings]
     return "\n".join(lines)
 
 
@@ -94,7 +116,7 @@ def _md_cell(value: str) -> str:
 
 def render_run_markdown(record: RunRecord) -> str:
     """Markdown report of a run, for pasting into a pull request or issue."""
-    conf = int(round(float(record.statistics.get("confidence", 0.95)) * 100))
+    conf = _confidence_label(record)
     lines = [
         f"# {_md_cell(record.name)} ({record.run_id})",
         "",
@@ -111,6 +133,11 @@ def render_run_markdown(record: RunRecord) -> str:
             f"| {_md_cell(name)} | {_fmt(agg.get('mean'))} | {ci} | "
             f"{agg.get('n', 0)} | {agg.get('n_errors', 0)} |"
         )
+    if record.aggregates:
+        note = f"{conf}% CI: percentile bootstrap."
+        if any(_wilson_for_metric(record, name) is not None for name in record.aggregates):
+            note += " For 0/1 metrics, osel run show prints a Wilson interval instead."
+        lines += ["", note]
     if record.warnings:
         lines += ["", "## Warnings"] + [f"- {_md_cell(w)}" for w in record.warnings]
     return "\n".join(lines)
