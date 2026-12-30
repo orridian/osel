@@ -6,7 +6,8 @@ All **65 adjacent pairs** are unresolved among the 66 models with first attempts
 The audit also leaves 37 other models unresolved against the top model. With so few questions,
 many statistical ties are expected. A pair needs a lead of at least six correct answers (20 percentage
 points) to separate under the [paired test](../README.md#method). Even that gap can be unresolved
-if both models win on different questions. A tie here leaves their relative abilities uncertain.
+if both models win on different questions. Each pair is tested at the 5% level, with no correction for
+making many comparisons; a correction could only leave more pairs unresolved. A tie here leaves their relative abilities uncertain.
 
 MathArena records up to four attempts per question and averages them. This audit uses only the first
 attempt (`idx_answer == 0`), because its test needs one pass or fail per question. It therefore uses
