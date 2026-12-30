@@ -83,7 +83,10 @@ osel import scores new.csv -o new.json
 osel compare old.json new.json --paired-method auto
 ```
 
-The default is still the bootstrap, and osel warns when it is used on pass/fail scores or on fewer
+For one run, osel's text summary shows the Wilson interval for pass/fail scores in versions after
+0.1.0a8. See [Wilson intervals](statistics.md#wilson-intervals-for-single-run-pass-rates).
+
+For two runs, the default is still the bootstrap, and osel warns when it is used on pass/fail scores or on fewer
 than 30 tests. [Compare two files of scores](compare-scores.md) shows the file format. No files, only
 counts? Use the [calculator](calculator.md).
 

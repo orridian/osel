@@ -470,7 +470,8 @@ class El {
   constructor(tag) { this.tag = tag || "div"; this.kids = []; this.text = "";
     this.attrs = {}; this.on = {}; this.value = ""; }
   set textContent(v) { this.text = String(v); this.kids = []; }
-  get textContent() { return this.text + this.kids.map((k) => k.textContent).join("|"); }
+  get textContent() { return this.text + this.kids.map((k) => k.textContent)
+    .join(this.tag === "p" ? "" : "|"); }
   appendChild(k) { this.kids.push(k); return k; }
   replaceChildren(...kids) { this.text = ""; this.kids = kids; }
   setAttribute(k, v) { this.attrs[k] = v; }
@@ -514,7 +515,7 @@ const file = (name, text, hold) => {
     if (s.pick) { const i = find("osel-files-file-" + s.pick); i.files = [file(s.name, s.text, s.hold)];
       i.on.change(); }
     else if (s.drop) find("osel-files-drop-" + s.drop).on.drop({ preventDefault() {},
-      dataTransfer: { files: [file(s.name, s.text)] } });
+      dataTransfer: { files: Array(s.count || 1).fill(file(s.name, s.text)) } });
     else if (s.choose) { const e = find(s.choose); e.value = s.value; e.on.change(); }
     else if (s.copy) { const all = (e) => [e, ...e.kids.flatMap(all)];
       all(find("osel-files-share")).filter((e) => e.tag === "button")[s.copy === "markdown" ? 1 : 0]
@@ -524,7 +525,10 @@ const file = (name, text, hold) => {
     else find(s.click).on.click();
     for (let n = 0; n < 5; n++) await new Promise((r) => setImmediate(r));
     const text = (id) => find("osel-files-" + id).textContent;
-    out.push({ error: text("error"), status: text("status"), details: text("details"),
+    const all = (e) => [e, ...e.kids.flatMap(all)];
+    const names = ["status", "details"].flatMap((id) => all(find("osel-files-" + id)))
+      .filter((e) => e.tag === "bdi").map((e) => e.textContent);
+    out.push({ names, error: text("error"), status: text("status"), details: text("details"),
                copied: text("copied"),
                share: text("share") + find("osel-files-share").kids.map((k) => k.value).join(""),
                painted: painted.splice(0).join(" || "),
@@ -564,7 +568,7 @@ def test_page_flow() -> None:
     assert "could not compare" in failed["error"] and failed["status"] == ""
     assert "made-up example" in example["status"] and "Exact McNemar" in example["status"]
     assert "pip install osel" in example["details"]
-    assert cleared == dict.fromkeys(cleared, "")
+    assert cleared == dict.fromkeys(cleared, "") | {"names": []}
     assert one["status"] == "" and "Exact McNemar" in both["status"]
     assert "Copy link" in both["share"] and "made-up" not in both["status"]
     assert "cannot be compared" in unmatched["status"] and "Exact McNemar" not in unmatched["status"]
@@ -605,6 +609,11 @@ def _run_commands(
         ("Results.json", "results.JSON"),  # one file on Windows and macOS
         ("B.json", "\u00e9.json"),  # B's placeholder is A's real name
         ("osel-run-b.json", "osel-run-a.json"),  # the commands would write over an input
+        ("results.json", "results.json."),  # one file on Windows, which drops the last dot
+        ("osel-run-a.json. ", "new.json"),
+        ("osel-run-a.json", "osel-input-a.json"),  # A's new name must not be B's real name
+        ("osel-input-b.json", "osel-run-b.json"),
+        ("osel-copy-b.json", "OSEL-RUN-A.json"),
     ],
 )
 def test_names_that_clash_are_replaced_and_explained(
@@ -623,7 +632,9 @@ def test_names_that_clash_are_replaced_and_explained(
     first, second = page["inputs"]
     assert first.lower() != second.lower()
     assert not {first.lower(), second.lower()} & {"osel-run-a.json", "osel-run-b.json"}
-    assert first in page["rename"] and second in page["rename"] and "rename" in page["rename"]
+    rename = "".join(part if isinstance(part, str) else part["name"] for part in page["rename"])
+    assert first in rename and second in rename and "rename" in rename
+    assert first.lower() != name_b.lower() and second.lower() != name_a.lower()
     out = _run_commands(tmp_path / "run", page, [old, new], monkeypatch, capsys)
     metric = next(m for m in out["metrics"] if m["metric"] == "pass")
     assert metric["direction"] == "improved"
@@ -751,6 +762,36 @@ def test_page_messages_and_copied_cautions() -> None:
     assert newer == late | {"painted": newer["painted"]} and late["error"] == ""
     assert "Read old.csv" in late["choices"] and "A = old.csv" in done["status"]
     assert "without these cautions" not in done["share"]
+
+
+@needs_node
+def test_file_names_cannot_swap_the_labels_around_them() -> None:
+    scores = "id,score\n1,1\n2,0\n"
+    hidden, hebrew = "\u202enew.csv", "\u05d0\u05d1.csv"  # right-to-left override; Hebrew letters
+    out = _node(DOM_RUNNER, [
+        {"pick": "a", "name": hidden, "text": scores},
+        {"pick": "b", "name": hebrew, "text": scores.replace("0", "1")},
+    ])  # fmt: skip
+    shown = out[-1]
+    assert len(shown["names"]) == 4  # both names, in the result and in the note on renaming
+    assert [hidden in name for name in shown["names"]] == [True, False, True, False]
+    assert [hebrew in name for name in shown["names"]] == [False, True, False, True]
+
+
+@needs_node
+def test_dropping_two_files_at_once_removes_the_earlier_result() -> None:
+    scores = "id,score\n1,1\n2,0\n"
+    out = _node(DOM_RUNNER, [
+        {"pick": "a", "name": "a.csv", "text": scores},
+        {"pick": "b", "name": "b.csv", "text": scores},
+        {"drop": "b", "name": "c.csv", "text": scores, "count": 2},
+        {"drop": "b", "name": "c.csv", "text": scores},
+    ])  # fmt: skip
+    _, both, two, again = out
+    assert "Exact McNemar" in both["status"]
+    assert "Drop one file at a time on File B" in two["error"]
+    assert two["status"] == two["details"] == two["share"] == "" and "Read a.csv" in two["choices"]
+    assert again["error"] == "" and "B = c.csv" in again["status"]
 
 
 # --- the page and script themselves (no Node needed) ---------------------------------------------
