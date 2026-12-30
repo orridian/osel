@@ -108,7 +108,7 @@ Exit codes: `0` ok · `1` regression detected · `2` invalid input · `3` intern
 
 ## Supported environments
 
-Python 3.10–3.13 on Linux, macOS and Windows (tested in CI). The only runtime dependency is PyYAML.
+Python 3.10–3.14 on Linux, macOS and Windows (tested in CI). The only runtime dependency is PyYAML.
 
 ## Documentation
 

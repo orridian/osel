@@ -8,6 +8,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Added
 - The leaderboard audit includes a MathArena converter and [separate AIME 2025 results](research/leaderboard-audit/results-matharena/README.md) for models with complete first attempts (#114).
 - `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
+- Python 3.14 is tested in CI on Linux, macOS and Windows and declared supported (#86, #49, by @chenxiaokeng666-prog).
 - `osel compare BASELINE CURRENT --format markdown` prints the comparison as a Markdown table for a pull request comment, with the same result labels, notes and warnings as the text output (#85, by @chenxiaokeng666-prog).
 - `osel compare` prints Cohen's `d_z` (mean of current − baseline over its standard deviation), and `--json` has it as `effect_size`. It is `null`, with no text line, when fewer than two examples are paired (n < 2) or every paired difference is the same (#76, by @chenxiaokeng666-prog).
 - `osel compare` and `osel check` with `--paired-method auto` warn when some questions changed, but too few for the exact McNemar p-value to be below 1 − confidence: 1 to 5 changes at 95% confidence (#84, by @chenxiaokeng666-prog).
@@ -20,6 +21,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 
 ### Docs
+- New guide: [Compare two Ragas experiments](docs/howto-ragas.md).
 - New page **Compare two result files in your browser**: drop two promptfoo result files, or two CSV or JSONL files of pass/fail scores, and see whether the difference is larger than chance. Nothing to install, and the files stay in the browser.
 - The McNemar test calculator can copy a link that reopens a result, and a short Markdown summary.
 - Page titles and descriptions say what each page answers, and the McNemar test calculator is linked from the home page and two guides.
