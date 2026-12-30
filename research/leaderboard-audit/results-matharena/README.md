@@ -7,7 +7,8 @@ The audit also leaves 37 other models unresolved against the top model. With so 
 many statistical ties are expected. A pair needs a lead of at least six correct answers (20 percentage
 points) to separate under the [paired test](../README.md#method). Even that gap can be unresolved
 if both models win on different questions. Each pair is tested at the 5% level, with no correction for
-making many comparisons; a correction could only leave more pairs unresolved. A tie here leaves their relative abilities uncertain.
+making many comparisons; a correction could only leave more pairs
+unresolved. A tie here leaves their relative abilities uncertain.
 
 MathArena records up to four attempts per question and averages them. This audit uses only the first
 attempt (`idx_answer == 0`), because its test needs one pass or fail per question. It therefore uses
@@ -46,3 +47,8 @@ Each script rebuilds its tables from all the JSONL files in that directory.
 · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 Statistics computed by osel from MathArena data (CC BY-NC-SA 4.0). MathArena has not reviewed or endorsed them.
+
+The CSV files in this folder are adapted from that data and are shared under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not under the repository's MIT licence.
+The code stays MIT. To reuse the tables, credit MathArena, use them for non-commercial purposes only,
+and share adaptations under the same licence.
