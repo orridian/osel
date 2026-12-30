@@ -515,7 +515,7 @@ const file = (name, text, hold) => {
     if (s.pick) { const i = find("osel-files-file-" + s.pick); i.files = [file(s.name, s.text, s.hold)];
       i.on.change(); }
     else if (s.drop) find("osel-files-drop-" + s.drop).on.drop({ preventDefault() {},
-      dataTransfer: { files: Array(s.count || 1).fill(file(s.name, s.text)) } });
+      dataTransfer: { files: Array(s.count ?? 1).fill(file(s.name, s.text)) } });
     else if (s.choose) { const e = find(s.choose); e.value = s.value; e.on.change(); }
     else if (s.copy) { const all = (e) => [e, ...e.kids.flatMap(all)];
       all(find("osel-files-share")).filter((e) => e.tag === "button")[s.copy === "markdown" ? 1 : 0]
@@ -767,15 +767,33 @@ def test_page_messages_and_copied_cautions() -> None:
 @needs_node
 def test_file_names_cannot_swap_the_labels_around_them() -> None:
     scores = "id,score\n1,1\n2,0\n"
-    hidden, hebrew = "\u202enew.csv", "\u05d0\u05d1.csv"  # right-to-left override; Hebrew letters
+    # Closes the <bdi>'s isolation, starts a paragraph, then right-to-left override; Hebrew letters.
+    hidden, hebrew = "old\u2069\u2029\u202e.csv", "\u05d0\u05d1.csv"
     out = _node(DOM_RUNNER, [
         {"pick": "a", "name": hidden, "text": scores},
         {"pick": "b", "name": hebrew, "text": scores.replace("0", "1")},
     ])  # fmt: skip
     shown = out[-1]
     assert len(shown["names"]) == 4  # both names, in the result and in the note on renaming
-    assert [hidden in name for name in shown["names"]] == [True, False, True, False]
+    assert ["old\ufffd\ufffd\ufffd.csv" in name for name in shown["names"]] == [True, False, True, False]
     assert [hebrew in name for name in shown["names"]] == [False, True, False, True]
+
+
+@needs_node
+def test_hidden_direction_characters_are_not_shown() -> None:
+    marks = "\u001c\u001d\u001e\u0085\u2028\u2029\u061c\u200e\u200f\u202a\u202e\u2066\u2069"
+    a = f"key{marks},ok{marks}\nq{marks}1,1\nq{marks}2,0\n"
+    out = _node(DOM_RUNNER, [
+        {"pick": "a", "name": f"a{marks}.csv", "text": a},
+        {"pick": "b", "name": "b.csv", "text": "other,score\n1,1\n"},  # no shared column: an error
+        {"pick": "b", "name": "b.csv", "text": a.replace("2,0", "2,1")},
+        {"choose": "osel-files-column-id", "value": f"key{marks}"},
+        {"choose": "osel-files-column-score", "value": f"ok{marks}"},
+    ])  # fmt: skip
+    assert "Items that flipped" in out[-1]["details"]
+    for step in out:
+        shown = "".join(step[key] for key in ("error", "status", "details", "choices", "share"))
+        assert not set(marks) & set(shown)
 
 
 @needs_node
@@ -784,10 +802,14 @@ def test_dropping_two_files_at_once_removes_the_earlier_result() -> None:
     out = _node(DOM_RUNNER, [
         {"pick": "a", "name": "a.csv", "text": scores},
         {"pick": "b", "name": "b.csv", "text": scores},
+        {"drop": "b", "name": "text", "text": "", "count": 0},  # dragged text changes nothing
         {"drop": "b", "name": "c.csv", "text": scores, "count": 2},
+        {"pick": "a", "name": "a.csv", "text": scores},  # the message stays until B has a file
         {"drop": "b", "name": "c.csv", "text": scores},
     ])  # fmt: skip
-    _, both, two, again = out
+    _, both, dragged, two, still, again = out
+    assert dragged | {"painted": ""} == both | {"painted": ""}
+    assert still["error"] == two["error"] and still["status"] == ""
     assert "Exact McNemar" in both["status"]
     assert "Drop one file at a time on File B" in two["error"]
     assert two["status"] == two["details"] == two["share"] == "" and "Read a.csv" in two["choices"]

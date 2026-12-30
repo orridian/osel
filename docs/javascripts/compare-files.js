@@ -38,7 +38,10 @@
     return s.slice(from, to);
   }
 
-  const cut = (s, max) => (s.length > max ? s.slice(0, max) + "…" : s);
+  // For showing text from a file. Paragraph breaks and hidden direction characters are replaced: they
+  // could reorder the words around the text, even from inside a <bdi>.
+  const HIDDEN = /[\u001c-\u001e\u0085\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+  const cut = (s, max) => (s.length > max ? s.slice(0, max) + "…" : s).replace(HIDDEN, "\ufffd");
   const quoted = (s) => "“" + cut(String(s), 60) + "”";
   const plural = (n, word) => n.toLocaleString("en-US") + " " + word + (n === 1 ? "" : "s");
 
@@ -981,8 +984,8 @@
     return e;
   }
 
-  // A paragraph of text and file names. Each name gets its own <bdi>, so right-to-left letters or
-  // hidden direction characters in it cannot move the words around it, such as "A =" and "B =".
+  // A paragraph of text and file names. Each name gets its own <bdi>, so right-to-left letters in it
+  // cannot move the words around it, such as "A =" and "B =".
   function withNames(parts) {
     const p = element("p");
     parts.forEach((part) => p.appendChild(typeof part === "string" ? element("span", part) : element("bdi", part.name)));
@@ -1196,11 +1199,13 @@
       drop.addEventListener("dragover", (event) => event.preventDefault());
       drop.addEventListener("drop", function (event) {
         event.preventDefault();
-        input.value = "";
         const files = event.dataTransfer.files;
+        if (!files.length) return; // dragged text, not a file
+        input.value = "";
         if (files.length !== 1) {
           pick(i, null); // an earlier result must not look like the answer for these files
-          showErrors("Drop one file at a time on File " + s.toUpperCase() + ".");
+          state.errors[i] = "Drop one file at a time on File " + s.toUpperCase() + ".";
+          showErrors();
           return;
         }
         pick(i, files[0]);
