@@ -46,6 +46,8 @@ nav:
       - Compare two DeepEval runs: howto-deepeval.md
       - Compare two lighteval runs: howto-lighteval.md
       - "McNemar's test for LLM evals": mcnemar-test-llm-evals.md
+      - "Bootstrap on a small eval: can you trust it?": bootstrap-small-evals.md
+      - "Flaky evals: the score drops, but nothing changed": flaky-evals.md
       - "Tutorial: did your model improve?": tutorial-paired-ci.md
       - Comparing runs & statistics: statistics.md
       - Reporting checklist: reporting-checklist.md

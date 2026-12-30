@@ -17,6 +17,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Docs
 - Page titles and descriptions say what each page answers, and the McNemar test calculator is linked from the home page and two guides.
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
+- New guides: **Bootstrap on a small eval** (when the interval is too narrow, and what to use instead) and **Flaky evals** (why CI fails when nothing changed).
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 - The README, **Example projects** and five guides link to ten demo repositories you can copy.
 
