@@ -5,7 +5,7 @@ team installs it.
 
 ## Requirements
 
-- Python 3.10–3.13 (the range tested in osel's CI) on Linux, macOS or Windows.
+- Python 3.10–3.14 (the range tested in osel's CI) on Linux, macOS or Windows.
 - One runtime dependency: PyYAML. Check with `pip show osel` after installing.
 - No services, databases, accounts or network access at run time.
 

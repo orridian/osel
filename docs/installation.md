@@ -7,7 +7,7 @@ description: "How to install osel from PyPI, pin a version, get the newest alpha
 
 ## Requirements
 
-Python 3.10–3.13 on Linux, macOS or Windows. The only runtime dependency is PyYAML. Reading lighteval Parquet
+Python 3.10–3.14 on Linux, macOS or Windows. The only runtime dependency is PyYAML. Reading lighteval Parquet
 details files needs the optional `pyarrow` extra: `pip install "osel[lighteval]"` (0.1.0a7 or later).
 
 ## Install (alpha, from PyPI)

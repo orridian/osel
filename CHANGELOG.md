@@ -8,6 +8,7 @@ Versioning: see [policies/release.md](policies/release.md).
 ### Added
 - The leaderboard audit includes a MathArena converter and [separate AIME 2025 results](research/leaderboard-audit/results-matharena/README.md) for models with complete first attempts (#114).
 - `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
+- Python 3.14 is tested in CI on Linux, macOS and Windows and declared supported (#86, #49, by @chenxiaokeng666-prog).
 - `osel compare BASELINE CURRENT --format markdown` prints the comparison as a Markdown table for a pull request comment, with the same result labels, notes and warnings as the text output (#85, by @chenxiaokeng666-prog).
 - `osel compare` prints Cohen's `d_z` (mean of current − baseline over its standard deviation), and `--json` has it as `effect_size`. It is `null`, with no text line, when fewer than two examples are paired (n < 2) or every paired difference is the same (#76, by @chenxiaokeng666-prog).
 - `osel compare` and `osel check` with `--paired-method auto` warn when some questions changed, but too few for the exact McNemar p-value to be below 1 − confidence: 1 to 5 changes at 95% confidence (#84, by @chenxiaokeng666-prog).
@@ -17,10 +18,11 @@ Versioning: see [policies/release.md](policies/release.md).
 - The text run summary and the Markdown report say which method made the interval. For pass/fail metrics they show different ones: Wilson in text, bootstrap in Markdown. The small-sample warning in the text summary now matches the interval shown, and non-whole confidence levels such as 97.5% are no longer rounded in the table heading. Saved run files and `--json` output are unchanged.
 
 ### Fixed
-- Input nested over 200 levels is refused with a clear message and exit code 2 on every Python version and operating system. osel relied on Python's own limit, which differs: Python 3.14 on Linux accepts 100,000 levels. JSON, JSON Lines, YAML configs, DeepEval and lighteval data and examples passed from Python all use the same limit, and a deeply nested prediction no longer stops a run.
+- Input nested over 200 levels is refused with a clear message and exit code 2 on every Python version and operating system. osel relied on Python's own limit, which differs: Python 3.14 on Linux accepts 100,000 levels. Some files between 201 levels and Python's own limit used to load and are now refused. This includes runs saved by an earlier version, if the file nests over 210 levels. JSON, JSON Lines, YAML configs, DeepEval and lighteval data and examples passed from Python all use the same limit, and a deeply nested prediction no longer stops a run.
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 
 ### Docs
+- New guide: [Compare two Ragas experiments](docs/howto-ragas.md).
 - New page **Compare two result files in your browser**: drop two promptfoo result files, or two CSV or JSONL files of pass/fail scores, and see whether the difference is larger than chance. Nothing to install, and the files stay in the browser.
 - The McNemar test calculator can copy a link that reopens a result, and a short Markdown summary.
 - Page titles and descriptions say what each page answers, and the McNemar test calculator is linked from the home page and two guides.

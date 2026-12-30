@@ -14,7 +14,7 @@ Before you start, open the [first-use checklist](first-use-checklist.md) and not
 
 ## 1. Install (note the time)
 
-You need Python 3.10–3.13 and git.
+You need Python 3.10–3.14 and git.
 
 ```bash
 git clone https://github.com/orridian/osel.git

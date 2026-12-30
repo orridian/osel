@@ -1,4 +1,4 @@
-# MathArena leaderboard audit
+# MathArena first-attempt audit
 
 ## AIME 2025
 
@@ -6,11 +6,19 @@ All **65 adjacent pairs** are unresolved among the 66 models with first attempts
 The audit also leaves 37 other models unresolved against the top model. With so few questions,
 many statistical ties are expected. A pair needs a lead of at least six correct answers (20 percentage
 points) to separate under the [paired test](../README.md#method). Even that gap can be unresolved
-if both models win on different questions. A tie here leaves their relative abilities uncertain.
+if both models win on different questions. Each pair is tested at the 5% level, with no correction for
+making many comparisons; a correction could only leave more pairs
+unresolved. A tie here leaves their relative abilities uncertain.
 
-The converter uses only `idx_answer == 0` to keep scores binary. It reports and excludes models
-missing any first attempts. Grok 4 Fast (Reasoning) (Selfcheck Agent) has only 1 of 30, so including
-it would leave just one question common to all models. Later attempts never fill gaps.
+MathArena records up to four attempts per question and averages them. This audit uses only the first
+attempt (`idx_answer == 0`), because its test needs one pass or fail per question. It therefore uses
+1,980 of the 7,915 published answers, and its scores and ranks can differ from MathArena's.
+
+Models missing any first attempt are reported and excluded. Grok 4 Fast (Reasoning) (Selfcheck Agent)
+has only 1 of 30, so including it would leave just one question common to all models. Later attempts
+never fill gaps.
+
+Two models share first place with 30 of 30, and 42 of the 65 adjacent pairs have equal scores.
 
 [Summary](summary.csv) · [Adjacent pairs](adjacent_pairs.csv) · [Comparisons with the top model](tied_with_top.csv)
 
@@ -39,3 +47,8 @@ Each script rebuilds its tables from all the JSONL files in that directory.
 · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 Statistics computed by osel from MathArena data (CC BY-NC-SA 4.0). MathArena has not reviewed or endorsed them.
+
+The CSV files in this folder are adapted from that data and are shared under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not under the repository's MIT licence.
+The code stays MIT. To reuse the tables, credit MathArena, use them for non-commercial purposes only,
+and share adaptations under the same licence.

@@ -38,7 +38,10 @@
     return s.slice(from, to);
   }
 
-  const cut = (s, max) => (s.length > max ? s.slice(0, max) + "…" : s);
+  // For showing text from a file. Paragraph breaks and hidden direction characters are replaced: they
+  // could reorder the words around the text, even from inside a <bdi>.
+  const HIDDEN = /[\u001c-\u001e\u0085\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+  const cut = (s, max) => (s.length > max ? s.slice(0, max) + "…" : s).replace(HIDDEN, "\ufffd");
   const quoted = (s) => "“" + cut(String(s), 60) + "”";
   const plural = (n, word) => n.toLocaleString("en-US") + " " + word + (n === 1 ? "" : "s");
 
@@ -731,8 +734,10 @@
   // The suffix osel needs to read the file in the format this page found.
   const SUFFIXES = { CSV: ".csv", TSV: ".tsv", "JSON Lines": ".jsonl", JSON: ".json" };
   const suffixFor = (file) => (file.kind === "promptfoo" ? ".json" : SUFFIXES[file.format]);
-  // Windows and macOS take names that differ only in case to be one file.
-  const sameName = (x, y) => x.toLowerCase() === y.toLowerCase();
+  // Windows and macOS take names that differ only in case to be one file; Windows also drops dots
+  // and spaces at the end.
+  const plainName = (name) => name.toLowerCase().replace(/[. ]+$/, "");
+  const sameName = (x, y) => plainName(x) === plainName(y);
 
   function sameContent(x, y) {
     return Boolean(x.bytes && y.bytes) && x.bytes.length === y.bytes.length &&
@@ -752,19 +757,25 @@
     const clash = (!same && sameName(names[0], names[1])) ||
       names.some((name) => OUTPUTS.some((output) => sameName(name, output)));
     if (clash) {
-      names = files.map((file, i) => "osel-input-" + "ab"[same ? 0 : i] + suffixFor(file));
+      // Saving one file under its new name must not overwrite the other file. Each file can rule out
+      // one prefix, so one of the three is always free.
+      const renamed = (prefix) => files.map((file, i) => prefix + "ab"[same ? 0 : i] + suffixFor(file));
+      names = ["osel-input-", "osel-copy-", "osel-file-"].map(renamed).find((list) =>
+        list.every((name, i) => !sameName(name, files[1 - i].name)));
     }
     return names;
   }
 
   // What to tell the user when a printed name is not the file's own name; null if all are.
+  // Text, with each file's own name as { name }: see withNames.
   function renameNote(files, names) {
     const changed = files.map((file, i) => file.name !== names[i]);
     if (!changed.some(Boolean)) return null;
-    const steps = files.map((file, i) => "File " + "AB"[i] + " (" + quoted(file.name) + ") as " + names[i]);
-    return "Before running these commands, copy or rename your files into one folder: " + steps.join(", and ") +
+    return ["Before running these commands, copy or rename your files into one folder: File A (",
+      { name: quoted(files[0].name) }, ") as " + names[0] + ", and File B (",
+      { name: quoted(files[1].name) }, ") as " + names[1] +
       ". The names are changed where two files share a name, a command would write over a file, or a name " +
-      "is not safe in a shell.";
+      "is not safe in a shell."];
   }
 
   function commands(sides, options, names) {
@@ -973,6 +984,14 @@
     return e;
   }
 
+  // A paragraph of text and file names. Each name gets its own <bdi>, so right-to-left letters in it
+  // cannot move the words around it, such as "A =" and "B =".
+  function withNames(parts) {
+    const p = element("p");
+    parts.forEach((part) => p.appendChild(typeof part === "string" ? element("span", part) : element("bdi", part.name)));
+    return p;
+  }
+
   function select(id, text, options, value, onChange) {
     const box = element("p");
     const lab = element("label", text);
@@ -1069,13 +1088,12 @@
     const status = byId("status");
     const nodes = [];
     if (state.example) nodes.push(element("p", "This is made-up example data, not a real evaluation."));
-    const named = SIDES.map(function (s, i) {
+    nodes.push(withNames(SIDES.flatMap(function (s, i) {
       const file = state.sides[i];
-      return s.toUpperCase() + " = " + cut(file.name, 80) +
+      return [s.toUpperCase() + " = ", { name: cut(file.name, 80) },
         (file.kind === "promptfoo" ? ", column " + (state.columns[i] ?? file.columns[0].index) : "") +
-        (i ? " (new version)" : " (baseline)");
-    });
-    nodes.push(element("p", named.join(", ")));
+        (i ? " (new version)" : " (baseline), ")];
+    })));
     const problems = (r.refusal ? [r.refusal] : []).concat(r.warnings);
     problems.forEach(function (text) {
       const p = element("p");
@@ -1102,7 +1120,7 @@
         r.flips.map((f) => short(f.id) + ": only " + f.only + " passes")));
     }
     details.appendChild(element("h3", "Repeat this on your computer"));
-    if (r.rename) details.appendChild(element("p", r.rename)).className = "osel-files-warning";
+    if (r.rename) details.appendChild(withNames(r.rename)).className = "osel-files-warning";
     const pre = element("pre");
     pre.appendChild(element("code", r.commands));
     details.appendChild(pre);
@@ -1181,10 +1199,13 @@
       drop.addEventListener("dragover", (event) => event.preventDefault());
       drop.addEventListener("drop", function (event) {
         event.preventDefault();
-        input.value = "";
         const files = event.dataTransfer.files;
+        if (!files.length) return; // dragged text, not a file
+        input.value = "";
         if (files.length !== 1) {
-          showErrors("Drop one file at a time on File " + s.toUpperCase() + ".");
+          pick(i, null); // an earlier result must not look like the answer for these files
+          state.errors[i] = "Drop one file at a time on File " + s.toUpperCase() + ".";
+          showErrors();
           return;
         }
         pick(i, files[0]);

@@ -236,7 +236,9 @@ def test_deeper_predictions_are_stored_as_a_note(tmp_path: Path, levels: int) ->
     rows = [{"id": "a", "input": "q", "reference": "x"}]
     record = osel.evaluate(rows, metrics=["exact_match"], predict=lambda _: value(levels))
     assert record.examples[0]["prediction"] == "<nested over 200 levels>"
-    assert any("not JSON-serializable" in w for w in record.warnings)
+    warning = next(w for w in record.warnings if "not JSON-serializable" in w)
+    assert "nested over 200 levels" in warning and "a short note" in warning
+    assert record.examples[0]["scores"] == {"exact_match": 0.0}
     load_run(save_run(record, tmp_path / "run.json"))
 
 

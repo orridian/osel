@@ -14,6 +14,8 @@ BigCodeBench ([`bigcode/bigcodebench-perf`](https://huggingface.co/datasets/bigc
 
 The benchmarks include HumanEval(+), MBPP(+), SWE-bench (Verified, Lite, full test, bash-only, multimodal), LiveCodeBench, Terminal-Bench 2.0, DS-1000, MMLU, GSM8K, HellaSwag, ARC-Challenge, PIQA, SIQA, NQ, TriviaQA, AGIEval, SAFIM and CRUXEval.
 
+MathArena contests are audited separately because their data has a non-commercial licence. That audit uses only each model's first attempt at each question: see [`results-matharena/`](results-matharena/README.md). They are not in the headline numbers above.
+
 ## Method
 
 For each benchmark:

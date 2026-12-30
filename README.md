@@ -108,7 +108,7 @@ Exit codes: `0` ok · `1` regression detected · `2` invalid input · `3` intern
 
 ## Supported environments
 
-Python 3.10–3.13 on Linux, macOS and Windows (tested in CI). The only runtime dependency is PyYAML.
+Python 3.10–3.14 on Linux, macOS and Windows (tested in CI). The only runtime dependency is PyYAML.
 
 ## Documentation
 
@@ -162,4 +162,4 @@ Comment on an issue to claim it. **Every PR gets a first review within 48 hours.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). One exception: the [MathArena result tables](https://github.com/orridian/osel/tree/main/research/leaderboard-audit/results-matharena) are CC BY-NC-SA 4.0.

@@ -72,7 +72,7 @@ def load_predictions(path: Path, encoding: str = "utf-8") -> dict[str, Any]:
 
 
 def _json_safe(value: Any) -> tuple[Any, bool]:
-    """Return (value, True) if JSON-serializable, else (repr(value), False).
+    """Return (value, True) if JSON-serializable, else (repr(value) or a short note, False).
 
     Data nested deeper than osel reads back is replaced by a note: ``repr`` could fail on it too.
     """
@@ -196,7 +196,8 @@ def _execute(
 
     if unserializable:
         warnings.append(
-            f"{unserializable} prediction(s) were not JSON-serializable and were stored as repr() text"
+            f"{unserializable} prediction(s) were not JSON-serializable or nested over {_jsonio.MAX_DEPTH} "
+            "levels, and were stored as repr() text or a short note; scores use the original output"
         )
     for m in metrics:
         if errors[m.name]:
