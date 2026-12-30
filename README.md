@@ -162,4 +162,4 @@ Comment on an issue to claim it. **Every PR gets a first review within 48 hours.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). One exception: the [MathArena result tables](https://github.com/orridian/osel/tree/main/research/leaderboard-audit/results-matharena) are CC BY-NC-SA 4.0.
