@@ -47,20 +47,22 @@ Run 20261210T005701Z-62ea88bc  (sentiment-v1)
   dataset:  reviews.jsonl  [40 examples, sha256:bb0ecd051f2839393feaa45f21bbc48405ac50959967a52dc5f3052eeaadaad3]
 
   metric                mean                95% CI      n  errors  better
-  exact_match         0.8500      [0.7250, 0.9500]     40       0  higher
+  exact_match         0.8500        [0.709, 0.929]     40       0  higher
+  95% CI: Wilson score interval for 0/1 metrics, bootstrap for others
 
 Saved run 20261210T005701Z-62ea88bc -> .osel\runs\20261210T005701Z-62ea88bc.json
 Also written to baseline.json
 ```
 
 **Answers.**
-1. 34 of 40 correct, so the mean is 0.85. The 95% interval [0.725, 0.95] is wide: with 40 examples we only know
-   accuracy is "somewhere around 73–95%".
+1. 34 of 40 correct, so the mean is 0.85. The 95% interval [0.709, 0.929] is wide: with 40 examples we only know
+   accuracy is "somewhere around 71–93%".
 2. The record (`baseline.json`) stores the dataset identity, the config, metric versions, the osel and Python
    versions, platform, git commit (or `null` outside a repo), the bootstrap seed, and every per-example score.
    See [run record](../../../docs/run-record.md).
-3. Re-running gives a new run ID and timestamp but the same mean and the same interval, because the bootstrap
-   seed is fixed (`seed: 0`).
+3. Re-running gives a new run ID and timestamp but the same mean and the same interval. The interval shown is
+   a Wilson interval, which uses no random numbers. The bootstrap interval saved in `baseline.json` is also the
+   same, because its seed is fixed (`seed: 0`).
 
 ## Exercise 3: compare runs
 

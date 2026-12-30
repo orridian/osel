@@ -79,7 +79,7 @@ The shared examples are not a random sample: a system often fails on its hardest
 
 ## Wilson intervals for single-run pass rates
 
-When every score of a metric in a run is 0 or 1, the text run summary shows the closed-form Wilson score interval **instead of** the bootstrap interval, to 3 decimals and at the run's confidence level. For example, 8 of 10 shows `0.8000` and `[0.490, 0.943]` at 95%. Unlike the bootstrap, it does not shrink to a single point when every example passes or fails: 5 of 5 gives `[0.566, 1.000]`.
+When every score of a metric in a run is 0 or 1, the text run summary shows the closed-form Wilson score interval **instead of** the bootstrap interval, to 3 decimals and at the run's confidence level. For example, 8 of 10 shows `0.8000` and `[0.490, 0.943]` at 95%. Unlike the bootstrap, it does not shrink to a single point when every example passes or fails: 5 of 5 gives `[0.566, 1.000]`. A line below the table names the method, and so does the Markdown report. The warning for fewer than 30 scored examples is worded for the interval shown; the saved run and `--json` keep the original text.
 
 | Output | Interval for a 0/1 metric |
 |---|---|
@@ -105,7 +105,7 @@ The default is still `bootstrap`, so existing verdicts do not change. When a met
 
 ## Standardized effect size (`effect_size`)
 
-For compatible runs, `osel compare` computes Cohen's `d_z`: the mean paired difference divided by the sample standard deviation (n − 1) of those differences. It uses only the examples scored in both runs, like `delta` and the interval. It is `effect_size` in `--json` a line below the table in text output, and a sentence in the HTML report.
+For compatible runs, `osel compare` computes Cohen's `d_z`: the mean paired difference divided by the sample standard deviation (n − 1) of those differences. It uses only the examples scored in both runs, like `delta` and the interval. It is `effect_size` in `--json`, a line below the table in text output, and a sentence in the HTML report.
 
 - **Sign:** the difference is current − baseline, as for `delta`. For a lower-is-better metric, a positive `d_z` is therefore a degradation.
 - **No value:** with fewer than two paired examples, or when every difference is the same (standard deviation 0), `effect_size` is `null` (`None`) and the line is omitted. That does not mean there is no effect.
@@ -151,3 +151,5 @@ Each example's score is averaged over its runs on each side, and the per-example
 - It does **not** mean there is a 95% chance the change is real, and it says nothing about examples unlike those in your dataset.
 - It does **not** account for randomness inside your system (e.g. sampling temperature). For that, run the system several times and compare the runs.
 - A CI that includes 0 does **not** prove "no change". It means this data cannot tell.
+- Do not compare two runs by checking whether their separate intervals overlap: overlapping intervals can still hide a clear difference. Use `osel compare`, which pairs the examples ([example](tutorial-paired-ci.md)).
+- Repeated samples of the same question are not independent. 50 questions sampled 10 times are not 500 examples, and an interval that treats them as 500 is too narrow. Compare the runs with `osel compare-repeated`, which averages them per question.

@@ -37,6 +37,7 @@ osel check --baseline v1.json --current v2.json --max-drop exact_match=0.02 --re
   metric                mean                95% CI      n  errors  better
   exact_match         0.8000        [0.729, 0.856]    150       0  higher      <- full, prompt v1
   exact_match         0.7333        [0.657, 0.798]    150       0  higher      <- full, prompt v2
+  95% CI: Wilson score interval for 0/1 metrics, bootstrap for others
 ```
 
 **full/ (150 tickets):**
