@@ -44,6 +44,7 @@ osel compare old.json new.json --paired-method auto
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   score               0.7750    0.7333   -0.0417    120         [-0.1038, 0.0197]  DEGRADED (CI includes 0)
+  score: effect size d_z = -0.127
 ```
 
 Results from [promptfoo](howto-promptfoo.md), [lm-evaluation-harness](howto-lm-eval.md), [DeepEval](howto-deepeval.md) and [lighteval](howto-lighteval.md) can be imported directly.

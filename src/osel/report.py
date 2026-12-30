@@ -8,8 +8,10 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from typing import Any
 
+from osel import stats
 from osel.compare import Comparison, Regression
 from osel.record import RunRecord
 
@@ -43,6 +45,15 @@ def run_summary(record: RunRecord) -> dict[str, Any]:
     }
 
 
+def _wilson_for_metric(record: RunRecord, name: str) -> stats.Interval | None:
+    scores = list(record.scores_by_id(name).values())
+    if not scores or not stats.is_binary(scores):
+        return None
+    k = sum(1 for v in scores if v == 1)
+    conf = float(record.statistics.get("confidence", 0.95))
+    return stats.wilson(k, len(scores), confidence=conf)
+
+
 def render_run(record: RunRecord) -> str:
     conf = int(round(float(record.statistics.get("confidence", 0.95)) * 100))
     lines = [
@@ -54,7 +65,11 @@ def render_run(record: RunRecord) -> str:
         f"  {'metric':<16}{'mean':>10}{f'{conf}% CI':>22}{'n':>7}{'errors':>8}  better",
     ]
     for name, agg in record.aggregates.items():
-        ci = f"[{_fmt(agg.get('ci_low'))}, {_fmt(agg.get('ci_high'))}]"
+        wilson_iv = _wilson_for_metric(record, name)
+        if wilson_iv is not None:
+            ci = f"[{_fmt(wilson_iv.low, digits=3)}, {_fmt(wilson_iv.high, digits=3)}]"
+        else:
+            ci = f"[{_fmt(agg.get('ci_low'))}, {_fmt(agg.get('ci_high'))}]"
         better = "higher" if agg.get("higher_is_better") else "lower"
         flag = "  (small n)" if agg.get("small_sample") else ""
         lines.append(
@@ -130,17 +145,9 @@ def render_run_csv(record: RunRecord) -> str:
     return buf.getvalue().removesuffix("\n")
 
 
-def render_comparison(cmp: Comparison) -> str:
-    conf = int(round(cmp.confidence * 100))
-    lines = [f"Compare baseline {cmp.baseline_run}  ->  current {cmp.current_run}"]
-    if cmp.issues:
-        lines.append("  INCOMPATIBLE — showing aggregate deltas only, no paired statistics:")
-        lines += [f"    - {i}" for i in cmp.issues]
-    lines += [
-        "",
-        f"  {'metric':<16}{'baseline':>10}{'current':>10}{'delta':>10}{'n':>7}"
-        f"{f'paired {conf}% CI':>26}  result",
-    ]
+def _comparison_rows(cmp: Comparison) -> list[tuple[str, str, str, str, str, str, str]]:
+    """Metric, baseline, current, delta, n, interval and result, as shown in every text format."""
+    rows = []
     for mc in cmp.metrics:
         ci = (
             f"[{_fmt(mc.paired_ci_low)}, {_fmt(mc.paired_ci_high)}]"
@@ -157,10 +164,18 @@ def render_comparison(cmp: Comparison) -> str:
         shared = mc.scored_sets_differ and mc.paired_n > 0
         b_mean = mc.paired_baseline_mean if shared else mc.baseline_mean
         c_mean = mc.paired_current_mean if shared else mc.current_mean
-        lines.append(
-            f"  {mc.metric:<16}{_fmt(b_mean):>10}{_fmt(c_mean):>10}"
-            f"{delta:>10}{mc.paired_n:>7}{ci:>26}  {mc.direction.upper()}{note}"
+        rows.append(
+            (
+                mc.metric, _fmt(b_mean), _fmt(c_mean), delta, str(mc.paired_n), ci,
+                mc.direction.upper() + note,
+            )
         )
+    return rows
+
+
+def _comparison_notes(cmp: Comparison) -> list[str]:
+    """The lines below the table: failed examples, flips, and metrics in only one run, indented."""
+    lines: list[str] = []
     for mc in cmp.metrics:
         if mc.scored_sets_differ:
             lines.append(
@@ -175,6 +190,9 @@ def render_comparison(cmp: Comparison) -> str:
                 f"(scored {mc.baseline_n} -> {mc.current_n}; means use scored examples only)"
             )
     for mc in cmp.metrics:
+        if mc.effect_size is not None:
+            lines.append(f"  {mc.metric}: effect size d_z = {mc.effect_size:+.3f}")
+    for mc in cmp.metrics:
         if mc.paired_method == "exact-binary" and mc.mcnemar_p is not None:
             # b counts 1 -> 0 and c counts 0 -> 1; which of them is worse depends on the metric.
             worse, better = mc.discordant_b, mc.discordant_c
@@ -188,8 +206,82 @@ def render_comparison(cmp: Comparison) -> str:
         lines.append(f"  missing in current: {', '.join(cmp.missing_in_current)}")
     if cmp.new_in_current:
         lines.append(f"  new in current: {', '.join(cmp.new_in_current)}")
+    return lines
+
+
+def render_comparison(cmp: Comparison) -> str:
+    conf = int(round(cmp.confidence * 100))
+    lines = [f"Compare baseline {cmp.baseline_run}  ->  current {cmp.current_run}"]
+    if cmp.issues:
+        lines.append("  INCOMPATIBLE — showing aggregate deltas only, no paired statistics:")
+        lines += [f"    - {i}" for i in cmp.issues]
+    lines += [
+        "",
+        f"  {'metric':<16}{'baseline':>10}{'current':>10}{'delta':>10}{'n':>7}"
+        f"{f'paired {conf}% CI':>26}  result",
+    ]
+    for metric, b_mean, c_mean, delta, n, ci, result in _comparison_rows(cmp):
+        lines.append(f"  {metric:<16}{b_mean:>10}{c_mean:>10}{delta:>10}{n:>7}{ci:>26}  {result}")
+    lines += _comparison_notes(cmp)
     if cmp.warnings:
         lines += ["", "  warnings:"] + [f"    - {w}" for w in cmp.warnings]
+    return "\n".join(lines)
+
+
+# Control characters, line separators, and bidirectional controls that could reorder nearby text.
+_MD_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+# Characters that start Markdown or HTML. An underscore inside a word (exact_match) is plain text.
+_MD_SPECIAL = re.compile(r"[\\`*~\[\]|<&]|(?<![^\W_])_|_(?![^\W_])")
+# Where GitHub would make a link, notify someone or show an emoji: @name, #12, GH-12, https://, www.,
+# issue URLs, advisory ids (CVE-, GHSA-) and :name:. Commit hashes still link, within the same repository.
+_MD_LINK = re.compile(
+    r"@|(?<!&)#|:(?=//|[\w+-]+:)|www(?=\.)|github(?=\.com)|(?:issues|pull|discussions)(?=/\d)"
+    r"|(?<![^\W_])(?:gh(?=-\d)|(?:cve|ghsa)(?=-))",
+    re.IGNORECASE,
+)
+# A quote or list marker at the start of the text.
+_MD_BLOCK = re.compile(r"\s*(?:[>+-]|\d+[.)])")
+
+
+def _md_text(value: str) -> str:
+    """Show ``value`` as plain text in a pull request comment, whatever it contains.
+
+    Metric names can come from someone else's pull request, so they must not add table cells,
+    formatting, math, HTML, links to other sites or mentions. An invisible space (``&#8203;``) stops
+    the links. ``$`` needs its own element, because GitHub reads ``&#36;`` as the start of math too.
+    """
+    text = _MD_SPECIAL.sub(lambda m: f"&#{ord(m[0])};", _MD_CONTROL.sub(" ", value))
+    text = _MD_LINK.sub(r"\g<0>&#8203;", text).replace("$", "<span>$</span>")
+    return "&#8203;" + text if _MD_BLOCK.match(value) else text
+
+
+def render_comparison_markdown(cmp: Comparison) -> str:
+    """Markdown comparison, for a pull request or issue. Same numbers and words as the text output."""
+    lines = [
+        f"## Compare baseline {_md_text(cmp.baseline_run)} -> current {_md_text(cmp.current_run)}",
+        "",
+    ]
+    if cmp.issues:
+        lines += ["**INCOMPATIBLE**: showing aggregate deltas only, no paired statistics:", ""]
+        lines += [f"- {_md_text(i)}" for i in cmp.issues]
+        lines.append("")
+    ci_label = f"paired {cmp.confidence * 100:g}% CI"
+    lines += [
+        f"| metric | baseline | current | delta | n | {ci_label} | method | result |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+    ]
+    for mc, (metric, b_mean, c_mean, delta, n, ci, result) in zip(
+        cmp.metrics, _comparison_rows(cmp), strict=True
+    ):
+        lines.append(
+            f"| {_md_text(metric)} | {b_mean} | {c_mean} | {delta} | {n} | {ci} | "
+            f"{mc.paired_method or 'n/a'} | {result} |"
+        )
+    notes = _comparison_notes(cmp)
+    if notes:
+        lines += ["", *(f"- {_md_text(note.strip())}" for note in notes)]
+    if cmp.warnings:
+        lines += ["", "**Warnings**", "", *(f"- {_md_text(w)}" for w in cmp.warnings)]
     return "\n".join(lines)
 
 

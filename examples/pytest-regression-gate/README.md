@@ -50,6 +50,7 @@ Compare baseline 20261223T014615Z-562c80e0  ->  current 20261223T014619Z-c3d6f2c
 
   metric            baseline   current     delta      n             paired 95% CI  result
   score               0.8000    0.7750   -0.0250    120         [-0.0880, 0.0372]  DEGRADED (CI includes 0)
+  score: effect size d_z = -0.076
   score: exact paired interval (Newcombe score); flips 8 worse, 5 better; McNemar exact p = 0.5811
 140 passed in 1.18s
 ```
@@ -72,6 +73,7 @@ Compare baseline 20261223T014615Z-562c80e0  ->  current 20261223T014621Z-2bce7e9
 
   metric            baseline   current     delta      n             paired 95% CI  result
   score               0.8000    0.6750   -0.1250    120        [-0.1987, -0.0514]  DEGRADED
+  score: effect size d_z = -0.312
   score: exact paired interval (Newcombe score); flips 18 worse, 3 better; McNemar exact p = 0.00149
 ...
 1 failed, 139 passed in 1.03s

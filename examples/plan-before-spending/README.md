@@ -37,6 +37,7 @@ Compare baseline 20261223T014512Z-0b1f9104  ->  current 20261223T014513Z-02f5b73
 
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.7000    0.8000   +0.1000     40         [-0.0453, 0.2430]  IMPROVED (CI includes 0)
+  exact_match: effect size d_z = +0.227
   exact_match: exact paired interval (Newcombe score); flips 2 worse, 6 better; McNemar exact p = 0.2891
 ```
 

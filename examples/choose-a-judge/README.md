@@ -104,6 +104,7 @@ Compare baseline 20261223T014721Z-65bcde50  ->  current 20261223T014721Z-ee933f4
 
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.6250    0.8250   +0.2000     80          [0.0833, 0.3109]  IMPROVED
+  exact_match: effect size d_z = +0.390
   exact_match: exact paired interval (Newcombe score); flips 4 worse, 20 better; McNemar exact p = 0.001544
 ```
 
@@ -123,6 +124,7 @@ Compare baseline 20261223T014722Z-d43b11d5  ->  current 20261223T014722Z-338b06a
 
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.9500    0.8625   -0.0875    160        [-0.1473, -0.0333]  DEGRADED
+  exact_match: effect size d_z = -0.255
   exact_match: exact paired interval (Newcombe score); flips 17 worse, 3 better; McNemar exact p = 0.002577
 ```
 
@@ -142,6 +144,7 @@ Compare baseline 20261223T014723Z-0e11b095  ->  current 20261223T014723Z-293799b
 
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.8417    0.8500   +0.0083    240         [-0.0470, 0.0638]  IMPROVED (CI includes 0)
+  exact_match: effect size d_z = +0.019
   exact_match: exact paired interval (Newcombe score); flips 21 worse, 23 better; McNemar exact p = 0.8804
 ```
 

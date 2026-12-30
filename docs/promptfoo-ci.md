@@ -74,6 +74,7 @@ An example with 20 tests, where 10 more tests fail than before. promptfoo report
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   pass                0.9000    0.4000   -0.5000     20        [-0.6881, -0.2221]  DEGRADED
+  pass: effect size d_z = -0.975
   pass: exact paired interval (Newcombe score); flips 10 worse, 0 better; McNemar exact p = 0.001953
 
 CHECK FAILED: 2 regression(s)
@@ -85,6 +86,7 @@ And one where 2 more tests fail. The pass rate is 10 points lower, but 2 of 20 t
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   pass                0.9000    0.8000   -0.1000     20         [-0.2939, 0.0807]  DEGRADED (CI includes 0)
+  pass: effect size d_z = -0.325
   pass: exact paired interval (Newcombe score); flips 2 worse, 0 better; McNemar exact p = 0.5
 
 CHECK PASSED: no metric degraded beyond its tolerance.

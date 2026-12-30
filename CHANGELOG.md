@@ -7,6 +7,12 @@ Versioning: see [policies/release.md](policies/release.md).
 
 ### Added
 - `osel compare BASELINE CURRENT --html FILE` also writes a self-contained HTML report (no JavaScript, no network requests) that can be read without osel. Model outputs and error messages are left out unless `--html-include-outputs` is given; `--html-max-examples N` caps the changed examples listed. New docs page **Share a comparison as HTML**.
+- `osel compare BASELINE CURRENT --format markdown` prints the comparison as a Markdown table for a pull request comment, with the same result labels, notes and warnings as the text output (#85, by @chenxiaokeng666-prog).
+- `osel compare` prints Cohen's `d_z` (mean of current − baseline over its standard deviation), and `--json` has it as `effect_size`. It is `null`, with no text line, when fewer than two examples are paired (n < 2) or every paired difference is the same (#76, by @chenxiaokeng666-prog).
+- `osel compare` and `osel check` with `--paired-method auto` warn when some questions changed, but too few for the exact McNemar p-value to be below 1 − confidence: 1 to 5 changes at 95% confidence (#84, by @chenxiaokeng666-prog).
+
+### Changed
+- For pass/fail (0/1) metrics, the text run summary (`osel run show`, `osel eval run`, `osel report --format text`, `osel import scores` and the other imports) shows a Wilson score interval, to 3 decimals, *instead of* the bootstrap interval. `osel report --format markdown`, `--json` output and saved run files keep the bootstrap interval, and `--format csv` is unchanged (#75, by @chenxiaokeng666-prog).
 
 ### Fixed
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
@@ -16,6 +22,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - The McNemar test calculator can copy a link that reopens a result, and a short Markdown summary.
 - Page titles and descriptions say what each page answers, and the McNemar test calculator is linked from the home page and two guides.
 - The website has an `llms.txt`, a short map of the documentation for AI assistants.
+- New guides: **Bootstrap on a small eval** (when the interval is too narrow, and what to use instead) and **Flaky evals** (why CI fails when nothing changed).
 - **Python API** shows how to gate an evaluation from a pytest test, checking `n_errors` before the mean so that failed examples cannot pass unnoticed.
 - The README, **Example projects** and five guides link to ten demo repositories you can copy.
 

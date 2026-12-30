@@ -67,6 +67,7 @@ two public gsm8k details files (SmolLM2-1.7B fine-tune vs SmolLM3-3B, 1,319 ques
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   extractive_match    0.3723    0.6649   +0.2926   1319          [0.2601, 0.3242]  IMPROVED
+  extractive_match: effect size d_z = +0.493
   extractive_match: exact paired interval (Newcombe score); flips 96 worse, 482 better; McNemar exact p = 8.279e-63
 ```
 

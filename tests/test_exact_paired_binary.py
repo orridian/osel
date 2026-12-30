@@ -242,3 +242,68 @@ def test_flip_labels_follow_metric_direction(lower_is_better, current, result, f
     assert f"flips {flips}; McNemar" in text
     # Only the label depends on direction: b is always 1 -> 0 and c is always 0 -> 1.
     assert (cmp.metrics[0].discordant_b, cmp.metrics[0].discordant_c) == counts
+
+
+def _flips(n_worse: int, n_better: int) -> tuple[RunRecord, RunRecord]:
+    """40 paired examples; n_worse go 1 -> 0 and n_better go 0 -> 1."""
+    base = [1.0] * 20 + [0.0] * 20
+    cur = [0.0] * n_worse + [1.0] * (20 - n_worse) + [1.0] * n_better + [0.0] * (20 - n_better)
+    return _record("base", base), _record("cur", cur)
+
+
+def _few_changed(warnings: list[str]) -> list[str]:
+    return [w for w in warnings if "questions changed between runs" in w]
+
+
+def test_warns_when_five_or_fewer_questions_changed() -> None:
+    b, c = _flips(5, 0)
+    cmp = compare_runs(b, c, paired_method="auto")
+    mc = cmp.metrics[0]
+    assert (mc.discordant_b, mc.discordant_c) == (5, 0)
+    assert _few_changed(cmp.warnings) == [
+        "metric 'exact_match': only 5 questions changed between runs; "
+        "at least 6 are needed for McNemar p < 0.05"
+    ]
+    b, c = _flips(2, 3)
+    assert _few_changed(compare_runs(b, c, paired_method="auto").warnings)
+
+
+def test_no_few_changed_warning_with_six_changes() -> None:
+    b, c = _flips(0, 6)
+    cmp = compare_runs(b, c, paired_method="auto")
+    mc = cmp.metrics[0]
+    assert (mc.discordant_b, mc.discordant_c) == (0, 6)
+    assert not _few_changed(cmp.warnings)
+
+
+def test_no_few_changed_warning_without_exact_method_or_changes() -> None:
+    b, c = _flips(3, 0)
+    assert not _few_changed(compare_runs(b, c).warnings)  # bootstrap default
+    b, c = _flips(0, 0)
+    assert not _few_changed(compare_runs(b, c, paired_method="auto").warnings)
+
+
+def test_few_changed_warning_is_singular_for_one_change() -> None:
+    b, c = _flips(1, 0)
+    warnings = compare_runs(b, c, paired_method="auto").warnings
+    assert (
+        "metric 'exact_match': only 1 question changed between runs; "
+        "at least 6 are needed for McNemar p < 0.05"
+        in warnings
+    )
+
+
+@pytest.mark.parametrize(
+    ("confidence", "needed", "alpha"),
+    [(0.9, 5, "0.1"), (0.9375, 6, "0.0625"), (0.95, 6, "0.05"), (0.99, 8, "0.01"), (0.999, 11, "0.001")],
+)
+def test_few_changed_threshold_follows_confidence(confidence, needed, alpha) -> None:
+    from osel.stats import mcnemar_exact
+
+    # The threshold is the first count at which a one-sided split gets below 1 - confidence.
+    assert mcnemar_exact(0, needed) < 1 - confidence <= mcnemar_exact(0, needed - 1)
+    b, c = _flips(needed - 1, 0)
+    warned = _few_changed(compare_runs(b, c, paired_method="auto", confidence=confidence).warnings)
+    assert len(warned) == 1 and warned[0].endswith(f"at least {needed} are needed for McNemar p < {alpha}")
+    b, c = _flips(needed, 0)
+    assert not _few_changed(compare_runs(b, c, paired_method="auto", confidence=confidence).warnings)

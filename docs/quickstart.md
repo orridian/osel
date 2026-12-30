@@ -48,6 +48,8 @@ osel compare baseline.json current.json
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.8000    0.6000   -0.2000     10         [-0.5000, 0.0000]  DEGRADED (CI includes 0)
   token_f1            0.8000    0.7333   -0.0667     10         [-0.1342, 0.0000]  DEGRADED (CI includes 0)
+  exact_match: effect size d_z = -0.474
+  token_f1: effect size d_z = -0.474
 
   warnings:
     - metric 'exact_match': only 10 paired examples; bootstrap intervals are unreliable below 30

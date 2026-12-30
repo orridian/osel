@@ -166,6 +166,8 @@ def assert_same_as_text(page: Page, cmp) -> None:
         for note in (ln.strip() for ln in lines if ln.startswith(f"  {mc.metric}: ")):
             if "failed examples" in note:
                 assert note.split(": ", 1)[1].removeprefix("failed examples") in page.text
+            elif "effect size" in note:
+                assert note.split(": ", 1)[1] in page.text
             else:
                 assert f"flips {row[7]}; " in note and note.endswith(f"p = {row[6]}")
 

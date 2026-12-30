@@ -90,6 +90,7 @@ tests the baseline passed and passes 1 the baseline failed:
 
 ```text
   pass                0.7500    0.4000   -0.3500     20        [-0.5645, -0.0630]  DEGRADED
+  pass: effect size d_z = -0.596
   pass: exact paired interval (Newcombe score); flips 8 worse, 1 better; McNemar exact p = 0.03906
 ```
 

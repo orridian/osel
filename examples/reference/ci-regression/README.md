@@ -64,7 +64,7 @@ Baseline (`Saved run` lines omitted):
 
 ```text
   metric                mean                95% CI      n  errors  better
-  exact_match         0.8500      [0.8000, 0.9050]    200       0  higher
+  exact_match         0.8500        [0.794, 0.893]    200       0  higher
 ```
 
 **2. Harmless PR: exit 0**
@@ -72,6 +72,7 @@ Baseline (`Saved run` lines omitted):
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.8500    0.8450   -0.0050    200         [-0.0250, 0.0150]  DEGRADED (CI includes 0)
+  exact_match: effect size d_z = -0.032
 
 CHECK PASSED: no metric degraded beyond its tolerance.
 exit 0
@@ -82,6 +83,7 @@ exit 0
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.8500    0.7900   -0.0600    200        [-0.1050, -0.0250]  DEGRADED
+  exact_match: effect size d_z = -0.217
 
 CHECK FAILED: 1 regression(s)
   - exact_match: mean degraded by 0.06 (allowed 0.02)

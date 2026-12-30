@@ -11,7 +11,7 @@ description: "How osel compares two evaluation runs: paired bootstrap for graded
 |---|---|
 | Point estimate | Mean of per-example scores |
 | Spread | Sample standard deviation (n − 1) |
-| Run CI | Percentile bootstrap of the mean (default 1000 resamples, 95%, seeded) |
+| Run CI | Percentile bootstrap of the mean (default 1000 resamples, 95%, seeded). The text summary shows a [Wilson interval](#wilson-intervals-for-single-run-pass-rates) for 0/1 metrics |
 | Comparison delta and result | Mean per-example difference (current − baseline), over examples scored in both runs |
 | Comparison CI | Paired percentile bootstrap of the mean per-example difference (current − baseline), over examples scored in both runs |
 
@@ -77,6 +77,18 @@ The shared examples are not a random sample: a system often fails on its hardest
 
 **Up to 0.1.0a6**, `delta` and the label compared the two runs' own means. They could say "improved" while the interval was entirely on the worse side.
 
+## Wilson intervals for single-run pass rates
+
+When every score of a metric in a run is 0 or 1, the text run summary shows the closed-form Wilson score interval **instead of** the bootstrap interval, to 3 decimals and at the run's confidence level. For example, 8 of 10 shows `0.8000` and `[0.490, 0.943]` at 95%. Unlike the bootstrap, it does not shrink to a single point when every example passes or fails: 5 of 5 gives `[0.566, 1.000]`.
+
+| Output | Interval for a 0/1 metric |
+|---|---|
+| `osel run show`, `osel eval run`, `osel report --format text`, `osel import scores` and the other `osel import` commands | Wilson |
+| `osel report --format markdown`, every `--json` output, `osel report --format json`, the saved run file | Bootstrap, as before |
+| `osel report --format csv` | None: it lists per-example scores, as before |
+
+The rule looks at the scores, not at the metric's name, so a graded metric whose scores all happen to be 0 or 1 in a run is shown this way too. Other metrics keep the bootstrap interval everywhere. `osel compare` and `osel check` are not affected.
+
 ## Exact intervals for pass/fail metrics (`--paired-method auto`)
 
 The default paired interval is a percentile bootstrap. For **pass/fail metrics** (every paired score is 0 or 1, such as `exact_match` or `contains`) on small eval sets, that interval is too narrow. In our simulation it contained the true difference as rarely as 51% of the time at n = 10 and 75% at n = 20, against a nominal 95% (see `operations/acceleration/statistics/coverage-exact.md` in the repository).
@@ -84,12 +96,21 @@ The default paired interval is a percentile bootstrap. For **pass/fail metrics**
 With `--paired-method auto` (`compare_runs(..., paired_method="auto")` in Python), osel uses an exact method for those metrics and keeps the bootstrap for graded ones:
 
 - **Interval:** Newcombe's hybrid score interval for the difference of paired proportions (Newcombe 1998, *Statistics in Medicine* 17:2635–2650, method 10). It is closed form and does not depend on the seed. In the same simulation its coverage was 0.94–1.00 at every n from 10 to 200. It is conservative, and therefore wider, at small n.
-- **Exact McNemar p-value:** computed from the discordant pairs. *b* counts examples that went from pass to fail and *c* those that went from fail to pass. Under "no change", b ~ Binomial(b + c, ½) (McNemar 1947). It is reported next to the interval. The decision (`ci_excludes_zero`, `--require-ci`) uses the interval.
+- **Exact McNemar p-value:** computed from the discordant pairs. *b* counts examples that went from pass to fail and *c* those that went from fail to pass. Under "no change", b ~ Binomial(b + c, ½) (McNemar 1947). It is reported next to the interval. With too few discordant pairs the p-value cannot be below `1 − confidence`, whatever the split. At 95% confidence that is 5 or fewer (4 at 90%, 7 at 99%), so `compare` warns when at least one question changed but fewer than needed. The warning is about the p-value only: the Newcombe interval is a different calculation and can still exclude 0, for example with 5 of 40 examples worse and none better. The decision (`ci_excludes_zero`, `--require-ci`) uses the interval.
 - **Output:** the comparison records `paired_method` (`bootstrap` or `exact-binary`), `discordant_b`, `discordant_c` and `mcnemar_p` for each metric.
 
 Assumptions: examples are independent, with no clustered items and one prediction per example. A small sample still gives a wide interval, and osel still warns about it. This method has **not yet been independently reviewed**.
 
 The default is still `bootstrap`, so existing verdicts do not change. When a metric is pass/fail and the bootstrap is in use, `osel compare` adds a warning suggesting `--paired-method auto`. A future release may make `auto` the default. That change will be announced in the changelog first.
+
+## Standardized effect size (`effect_size`)
+
+For compatible runs, `osel compare` computes Cohen's `d_z`: the mean paired difference divided by the sample standard deviation (n − 1) of those differences. It uses only the examples scored in both runs, like `delta` and the interval. It is `effect_size` in `--json` a line below the table in text output, and a sentence in the HTML report.
+
+- **Sign:** the difference is current − baseline, as for `delta`. For a lower-is-better metric, a positive `d_z` is therefore a degradation.
+- **No value:** with fewer than two paired examples, or when every difference is the same (standard deviation 0), `effect_size` is `null` (`None`) and the line is omitted. That does not mean there is no effect.
+- **No uncertainty:** `d_z` is a point estimate. A large value from a few examples can still be noise, so read it next to the paired interval.
+- **Pass/fail metrics:** for 0/1 scores `d_z` contains nothing beyond the number of examples and how many changed each way. Labels such as "small" or "medium" are not a guide there. Report the change in pass rate, its interval and the flips instead.
 
 ## Checking multiple metrics
 

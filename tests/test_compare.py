@@ -181,3 +181,99 @@ def test_same_run_warning_in_compare_and_check_output(
     assert code == 0 and expected in out
     code, out = run_cli(["check", "--baseline", str(path), "--current", str(path), "--json"])
     assert code == 0 and expected in json.loads(out)["comparison"]["warnings"]
+
+
+def test_effect_size_cohens_dz_and_zero_variance() -> None:
+    import math
+
+    from osel.report import render_comparison
+
+    def _rec(run_id: str, scores: list[float]) -> RunRecord:
+        examples = [
+            {"id": f"e{i}", "scores": {"m": s}, "errors": []} for i, s in enumerate(scores)
+        ]
+        mean = sum(scores) / len(scores)
+        return RunRecord(
+            schema_version=1,
+            run_id=run_id,
+            name=run_id,
+            created_at="2026-12-20T00:00:00Z",
+            osel_version="0.1.0",
+            dataset={"path": "d.jsonl", "n_examples": len(scores), "identity": "id1"},
+            metrics={"m": {"version": "1", "higher_is_better": True}},
+            statistics={"confidence": 0.95, "bootstrap_samples": 200, "seed": 0},
+            aggregates={"m": {"mean": mean, "n": len(scores), "n_errors": 0, "higher_is_better": True}},
+            examples=examples,
+            config={},
+            environment={},
+            warnings=[],
+        )
+
+    # diffs = [1, 2, 3, 2], mean = 2.0, sample var = 2/3, sd = sqrt(2/3), d_z = sqrt(6)
+    cmp = compare_runs(_rec("b", [0.0, 0.0, 0.0, 0.0]), _rec("c", [1.0, 2.0, 3.0, 2.0]))
+    mc = cmp.metrics[0]
+    assert mc.effect_size == pytest.approx(math.sqrt(6.0))
+    payload = cmp.to_dict()
+    assert "effect_size" in payload["metrics"][0]
+    assert payload["metrics"][0]["effect_size"] == pytest.approx(math.sqrt(6.0))
+    text = render_comparison(cmp)
+    assert "effect size d_z = +2.449" in text
+
+    # zero-variance diffs = [0.5, 0.5, 0.5, 0.5] -> None
+    cmp_zero = compare_runs(_rec("b2", [0.0, 0.0, 0.0, 0.0]), _rec("c2", [0.5, 0.5, 0.5, 0.5]))
+    assert cmp_zero.metrics[0].effect_size is None
+    assert cmp_zero.to_dict()["metrics"][0]["effect_size"] is None
+    assert "effect size d_z" not in render_comparison(cmp_zero)
+
+
+def _scored(run_id: str, scores: dict[str, float], higher_is_better: bool = True) -> RunRecord:
+    """A run over ids e0..e9 where only the ids in ``scores`` were scored."""
+    mean = sum(scores.values()) / len(scores)
+    metric = {"version": "1", "higher_is_better": higher_is_better}
+    return RunRecord(
+        schema_version=1, run_id=run_id, name=run_id, created_at="2026-12-20T00:00:00Z", osel_version="0.1.0",
+        dataset={"path": "d.jsonl", "n_examples": 10, "identity": "id1"}, metrics={"m": metric},
+        statistics={"confidence": 0.95, "bootstrap_samples": 200, "seed": 0},
+        aggregates={"m": {"mean": mean, "n": len(scores), "n_errors": 10 - len(scores)}},
+        examples=[
+            {"id": f"e{i}", "scores": {"m": scores[f"e{i}"]} if f"e{i}" in scores else {}, "errors": []}
+            for i in range(10)
+        ],
+        config={}, environment={}, warnings=[],
+    )
+
+
+def test_effect_size_is_none_for_one_paired_example() -> None:
+    mc = compare_runs(_scored("b", {"e0": 0.0}), _scored("c", {"e0": 1.0})).metrics[0]
+    assert mc.paired_n == 1
+    assert mc.effect_size is None
+
+
+def test_effect_size_uses_only_examples_scored_in_both_runs() -> None:
+    shared_b, shared_c = {"e0": 0.0, "e1": 0.0, "e2": 1.0}, {"e0": 1.0, "e1": 0.0, "e2": 1.0}
+    alone = compare_runs(_scored("b", shared_b), _scored("c", shared_c)).metrics[0]
+    more_b, more_c = {**shared_b, "e3": 1.0}, {**shared_c, "e4": 0.0}
+    extra = compare_runs(_scored("b", more_b), _scored("c", more_c)).metrics[0]
+    assert extra.scored_sets_differ and extra.paired_n == 3
+    assert alone.effect_size == extra.effect_size == pytest.approx((1 / 3) / (1 / 3) ** 0.5)
+
+
+def test_effect_size_sign_is_current_minus_baseline_for_lower_is_better() -> None:
+    b = _scored("b", {"e0": 1.0, "e1": 2.0, "e2": 3.0}, higher_is_better=False)
+    c = _scored("c", {"e0": 2.0, "e1": 4.0, "e2": 4.0}, higher_is_better=False)
+    mc = compare_runs(b, c).metrics[0]
+    assert mc.direction == "degraded"
+    assert mc.effect_size is not None and mc.effect_size > 0
+
+
+def test_effect_size_ignores_rounding_error_in_equal_differences() -> None:
+    base = {"e0": 1e6 + 0.1, "e1": 2e6 + 0.3, "e2": 3e6 + 0.7}
+    cur = {k: v + 0.1 for k, v in base.items()}
+    assert len({cur[k] - base[k] for k in base}) > 1  # equal on paper, not in floating point
+    assert compare_runs(_scored("b", base), _scored("c", cur)).metrics[0].effect_size is None
+
+
+def test_effect_size_does_not_overflow_for_huge_scores() -> None:
+    b = _scored("b", {"e0": 0.0, "e1": 0.0, "e2": 0.0, "e3": 0.0})
+    c = _scored("c", {"e0": 1e200, "e1": 2e200, "e2": 3e200, "e3": 2e200})
+    assert compare_runs(b, c).metrics[0].effect_size == pytest.approx(6**0.5)

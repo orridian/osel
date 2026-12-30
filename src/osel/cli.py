@@ -35,6 +35,7 @@ from osel.record import RunRecord, RunStore, load_run, save_run
 from osel.report import (
     render_check,
     render_comparison,
+    render_comparison_markdown,
     render_run,
     render_run_csv,
     render_run_markdown,
@@ -443,7 +444,12 @@ def cmd_compare(args: argparse.Namespace) -> int:
         paired_method=args.paired_method,
     )
     _write_html_report(args, cmp, baseline, current)
-    _out(to_json(cmp.to_dict()) if args.json else render_comparison(cmp))
+    if args.json:
+        _out(to_json(cmp.to_dict()))
+    elif args.format == "markdown":
+        _out(render_comparison_markdown(cmp))
+    else:
+        _out(render_comparison(cmp))
     return EXIT_OK
 
 
@@ -836,7 +842,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-incompatible", action="store_true",
         help="show aggregate deltas even if dataset/metric versions differ (no paired stats)",
     )
-    c.add_argument("--json", action="store_true")
+    how = c.add_mutually_exclusive_group()
+    how.add_argument("--json", action="store_true")
+    how.add_argument(
+        "--format", choices=["text", "markdown"], default="text",
+        help="text (default) or markdown table for pull request comments; not with --json",
+    )
     c.add_argument(
         "--paired-method", choices=["bootstrap", "auto"], default="bootstrap",
         help="paired interval: bootstrap (default) or auto (exact interval for 0/1 metrics)",

@@ -29,6 +29,8 @@ results.** Here it is `exact_match`; `token_f1` (partial credit) is supporting e
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.5167    0.6417   +0.1250    240          [0.0750, 0.1792]  IMPROVED
   token_f1            0.7533    0.8317   +0.0783    240          [0.0416, 0.1225]  IMPROVED
+  exact_match: effect size d_z = +0.291
+  token_f1: effect size d_z = +0.247
 
   warnings:
     - 2 metrics compared, each at 95% confidence: if nothing really changed, the chance that at least one interval excludes 0 by noise alone is about 9.8% (if metrics were independent; up to 10.0% otherwise). Decide on one primary metric in advance.

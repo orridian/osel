@@ -35,8 +35,8 @@ osel check --baseline v1.json --current v2.json --max-drop exact_match=0.02 --re
 
 ```text
   metric                mean                95% CI      n  errors  better
-  exact_match         0.8000      [0.7333, 0.8600]    150       0  higher      <- full, prompt v1
-  exact_match         0.7333      [0.6533, 0.8067]    150       0  higher      <- full, prompt v2
+  exact_match         0.8000        [0.729, 0.856]    150       0  higher      <- full, prompt v1
+  exact_match         0.7333        [0.657, 0.798]    150       0  higher      <- full, prompt v2
 ```
 
 **full/ (150 tickets):**
@@ -44,6 +44,7 @@ osel check --baseline v1.json --current v2.json --max-drop exact_match=0.02 --re
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.8000    0.7333   -0.0667    150        [-0.1267, -0.0133]  DEGRADED
+  exact_match: effect size d_z = -0.185
 
 CHECK FAILED: 1 regression(s)
   - exact_match: mean degraded by 0.0666667 (allowed 0.02)
@@ -58,6 +59,7 @@ exit 1                                   <- with --require-ci
 ```text
   metric            baseline   current     delta      n             paired 95% CI  result
   exact_match         0.8000    0.7333   -0.0667     30         [-0.2000, 0.0667]  DEGRADED (CI includes 0)
+  exact_match: effect size d_z = -0.183
 
 CHECK FAILED: 1 regression(s)
   - exact_match: mean degraded by 0.0666667 (allowed 0.02)
@@ -92,7 +94,7 @@ So the two gates answer different questions:
 - On 30 tickets the net change is 2 tickets. The interval, −20 to +6.7 points, includes zero: this
   data **cannot tell** a regression from noise. That is not evidence that v2 is fine.
   `--require-ci` passing the pilot is a statement about evidence, not about quality.
-- The separate per-run intervals overlap even on `full/` (0.7333–0.8600 vs 0.6533–0.8067). The
+- The separate per-run intervals overlap even on `full/` (0.729–0.856 vs 0.657–0.798). The
   paired interval is narrower because both prompts were scored on the same tickets; see
   [docs/tutorial-paired-ci.md](../../../docs/tutorial-paired-ci.md).
 - osel warns below 30 scored examples. 30 is a floor for the warning, not a recommendation.

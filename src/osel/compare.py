@@ -45,6 +45,8 @@ class MetricComparison:
     scored_sets_differ: bool = False
     paired_baseline_mean: float | None = None
     paired_current_mean: float | None = None
+    # Cohen's d_z over the examples scored in both runs; positive = current scored higher.
+    effect_size: float | None = None
 
     def degradation(self) -> float:
         """How much worse current is than baseline (positive = worse)."""
@@ -89,6 +91,23 @@ def compatibility_issues(baseline: RunRecord, current: RunRecord) -> list[str]:
     return issues
 
 
+def _cohens_dz(baseline: list[float], current: list[float]) -> float | None:
+    """Cohen's d_z: mean(current - baseline) / sample standard deviation (n - 1) of the differences.
+
+    None with fewer than two pairs, or when the differences do not vary beyond rounding error.
+    """
+    if len(baseline) != len(current) or len(baseline) < 2:
+        return None
+    diffs = [c - b for b, c in zip(baseline, current, strict=True)]
+    mean_diff = math.fsum(diffs) / len(diffs)
+    # hypot does not overflow when squaring large scores would.
+    sd = math.hypot(*(d - mean_diff for d in diffs)) / math.sqrt(len(diffs) - 1)
+    scale = max(1.0, *(abs(v) for v in (*baseline, *current)))
+    if sd <= EPS * scale:
+        return None
+    return mean_diff / sd
+
+
 def _direction(delta: float | None, higher_is_better: bool) -> str:
     if delta is None:
         return "unknown"
@@ -122,6 +141,18 @@ def _uninformative_ci_reason(paired: stats.PairedDifference, confidence: float) 
     return None
 
 
+def _min_changes_for_significance(confidence: float) -> int:
+    """Fewest changed examples whose exact two-sided McNemar p-value can be below 1 - confidence.
+
+    The smallest p-value for n changes is 2 * 0.5**n, when all go the same way: 0.0625 for n = 5 and
+    0.03125 for n = 6, so at 95% confidence the answer is 6.
+    """
+    n = 1
+    while 2 * 0.5**n >= 1 - confidence:
+        n += 1
+    return n
+
+
 def _comparison_warnings(results: list[MetricComparison], confidence: float) -> list[str]:
     out: list[str] = []
     for mc in results:
@@ -134,6 +165,13 @@ def _comparison_warnings(results: list[MetricComparison], confidence: float) -> 
         if mc.ci_note is not None:
             out.append(f"metric {mc.metric!r}: {mc.ci_note}; treat its interval as not informative")
         elif mc.paired_method == "exact-binary":
+            changed = (mc.discordant_b or 0) + (mc.discordant_c or 0)
+            needed = _min_changes_for_significance(confidence)
+            if 0 < changed < needed:
+                out.append(
+                    f"metric {mc.metric!r}: only {changed} question{'s' if changed != 1 else ''} changed "
+                    f"between runs; at least {needed} are needed for McNemar p < {1 - confidence:.4g}"
+                )
             if 0 < mc.paired_n < stats.SMALL_SAMPLE:
                 out.append(
                     f"metric {mc.metric!r}: only {mc.paired_n} paired examples; the exact interval "
@@ -244,6 +282,7 @@ def compare_runs(
                     math.fsum(c - b for b, c in zip(b_vals, c_vals, strict=True)) / len(ids) if ids else None
                 )
                 mc.direction = _direction(mc.delta, hib)
+            mc.effect_size = _cohens_dz(b_vals, c_vals)
             binary = stats.is_binary(b_vals) and stats.is_binary(c_vals)
             if paired_method == "auto" and binary:
                 exact = stats.paired_binary(b_vals, c_vals, confidence=conf)

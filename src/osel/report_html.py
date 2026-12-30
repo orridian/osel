@@ -232,6 +232,8 @@ def _metrics_section(cmp: Comparison) -> list[str]:
                 f" Failed examples {mc.baseline_n_errors} -> {mc.current_n_errors} (scored "
                 f"{mc.baseline_n} -> {mc.current_n}; means use scored examples only)."
             )
+        if mc.effect_size is not None:
+            text += f" Current minus baseline, standardized: effect size d_z = {mc.effect_size:+.3f}."
         out.append(f"<li><strong>{_bdi(mc.metric)}</strong>: {_e(text)}</li>")
     out.append("</ul>")
     out.append(
