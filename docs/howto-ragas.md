@@ -8,7 +8,7 @@ description: "Compare two Ragas experiment CSV files question by question, with 
 [Ragas](https://github.com/vibrantlabsai/ragas) saves each experiment as a CSV file with one row per
 question. Comparing the two pass rates tells you which run scored higher. It doesn't tell you
 whether the gap is bigger than luck. osel reads the same two files, matches the
-questions and shows how large the difference could be, given how few questions you have.
+questions and shows the range of differences that fits your data.
 
 Nothing is re-scored: osel uses the scores Ragas saved. This page was tested with Ragas 0.4.4 and
 osel 0.1.0a8, on made-up answers.
