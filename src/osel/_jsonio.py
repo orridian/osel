@@ -12,8 +12,8 @@ from osel.errors import InvalidInputError
 
 # Most levels of nested objects and arrays osel reads. Python's own limit depends on its version and the
 # operating system (on Linux, 3.14 parses 100,000 levels), so osel sets one that is the same everywhere.
-# Agent traces and tool calls rarely pass a few dozen levels. The ceiling is Python's default limit of
-# 1,000 calls: saving a run and reading YAML need about 2 calls per level.
+# The ceiling is Python's default limit of 1,000 calls: saving a run and reading YAML can need about
+# 2 calls per level.
 MAX_DEPTH = 200
 # A run file puts stored data (a prediction, the config) a few levels below its own top level. Anything
 # osel accepted as input must still load after it was saved.

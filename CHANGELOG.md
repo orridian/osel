@@ -16,7 +16,7 @@ Versioning: see [policies/release.md](policies/release.md).
 - For pass/fail (0/1) metrics, the text run summary (`osel run show`, `osel eval run`, `osel report --format text`, `osel import scores` and the other imports) shows a Wilson score interval, to 3 decimals, *instead of* the bootstrap interval. `osel report --format markdown`, `--json` output and saved run files keep the bootstrap interval, and `--format csv` is unchanged (#75, by @chenxiaokeng666-prog).
 
 ### Fixed
-- Input nested over 200 levels is refused with a clear message and exit code 2 on every Python version and operating system. osel relied on Python's own limit, which differs: Python 3.14 on Linux accepts 100,000 levels. JSON, JSON Lines, YAML configs, DeepEval and lighteval data and examples passed from Python all use the same limit, and a deeply nested prediction no longer stops a run.
+- Input nested over 200 levels is refused with a clear message and exit code 2 on every Python version and operating system. osel relied on Python's own limit, which differs: Python 3.14 on Linux accepts 100,000 levels. Some files between 201 levels and Python's own limit used to load and are now refused. This includes runs saved by an earlier version, if the file nests over 210 levels. JSON, JSON Lines, YAML configs, DeepEval and lighteval data and examples passed from Python all use the same limit, and a deeply nested prediction no longer stops a run.
 - `osel run list` escapes control characters, such as a newline or ESC, in a stored run's name and date instead of printing them as they are (#160).
 
 ### Docs

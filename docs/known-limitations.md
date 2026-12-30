@@ -24,7 +24,7 @@ osel is **alpha** software. These are the limitations we know about. If you hit 
 
 - Only JSON and JSONL datasets are supported. No CSV or Parquet yet. For scores you already have in a CSV, use [`osel import scores`](compare-scores.md).
 - The whole dataset is loaded into memory.
-- Input nested over 200 levels (objects and arrays inside each other) is refused with exit code 2, on every Python version and operating system. This covers JSON, JSON Lines, YAML configs and data passed from Python. A prediction nested deeper that your system returns is stored as a short note instead.
+- Input nested over 200 levels (objects and arrays inside each other, counting the outermost) is refused with exit code 2, on every Python version and operating system. This covers JSON, JSON Lines, YAML configs and examples passed from Python. Saved run files and `osel agreement` label files may nest up to 210 levels. A deeper prediction returned by your system, or passed with `predictions=`, is scored but stored as a short note.
 - Means cover **scored examples only**, and comparisons cover only the examples scored in both runs. Failed examples are counted separately (`n_errors`), and `osel check` treats an increase in failures as a regression.
 - Run-record and dataset schemas are version 1 and may change before 1.0. Changes will be listed in the changelog.
 
