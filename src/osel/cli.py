@@ -226,7 +226,7 @@ def _scores_command(args: argparse.Namespace, rows: str) -> str:
     options += [("--where", v) for v in args.where]
     options += [("--name", args.name)] if args.name else []
     options += [("-o", _detect.path_argument(args.output))] if args.output else []
-    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else [])]
+    words = ["osel", *(_detect.option("--store", args.store) if args.store != DEFAULT_STORE else [])]
     words += ["import", "scores", _detect.path_argument(args.file)]
     for flag, value in options:
         words += _detect.option(flag, value)
@@ -243,7 +243,8 @@ def _next_commands(args: argparse.Namespace, run_id: str) -> tuple[str, str] | N
     """
     from osel.importers import _detect
 
-    words = ["osel", *(["--store", args.store] if args.store != DEFAULT_STORE else []), "compare"]
+    words = ["osel", *(_detect.option("--store", args.store) if args.store != DEFAULT_STORE else [])]
+    words += ["compare"]
     refs = [_detect.path_argument(args.output)] if args.output else []
     for ref in [*refs, run_id]:
         as_new = _detect.command([*words, "OLD.json", ref, "--paired-method", "auto"])
@@ -286,7 +287,8 @@ def cmd_import_scores(args: argparse.Namespace) -> int:
             _out(f"Also written to {args.output}")
         lines = _next_commands(args, record.run_id)
         if lines is not None:
-            _out("\nNext, compare it with your other run. The old run goes first:")
+            _out("\nNext, compare it with your other run: put its file or run id in place of "
+                 "OLD.json or NEW.json. The old run goes first:")
             _out(f"  if this is the new run:  {lines[0]}")
             _out(f"  if this is the old run:  {lines[1]}")
     return EXIT_OK
@@ -611,6 +613,11 @@ def _disagreement_from_runs(paths: list[str], metric: str | None, store: RunStor
     }
 
 
+def _as_fraction(value: float) -> str:
+    """Advice for a rate typed in percent or points, such as 5 for 0.05."""
+    return f"; it is a fraction, so write {value / 100:g} for {value:g}%" if 1 < value <= 100 else ""
+
+
 def cmd_power(args: argparse.Namespace) -> int:
     import math
 
@@ -640,7 +647,7 @@ def cmd_power(args: argparse.Namespace) -> int:
         raise bad("give --disagreement R (fraction of questions where the two systems differ)"
                   " or --from-runs A B")
     if not 0 < rate <= 1:
-        raise bad("--disagreement must be in (0, 1]")
+        raise bad("--disagreement must be in (0, 1]" + _as_fraction(rate))
     if (n is None) == (args.gap is None):
         raise bad("give exactly one of --questions N or --gap G")
     result["disagreement"] = rate
@@ -662,7 +669,7 @@ def cmd_power(args: argparse.Namespace) -> int:
         assert args.gap is not None  # exactly one of the two is given, checked above
         gap = abs(args.gap)
         if gap == 0 or gap > rate:
-            raise bad("--gap must be non-zero and at most the disagreement rate")
+            raise bad("--gap must be non-zero and at most the disagreement rate" + _as_fraction(gap))
         need = questions_needed(gap, rate, args.power, args.alpha)
         result.update(gap=gap, questions_needed=need)
         if args.json:

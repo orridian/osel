@@ -26,7 +26,7 @@ The statistics are the ones `osel compare` computed; see [Comparing runs & stati
 
 ## Large runs
 
-At most 100 changed examples are listed, with the total stated ("Showing 100 of 412 changed examples"). Examples that got worse on any metric come first, so a capped list is not a representative sample. Change the cap with `--html-max-examples N`; `0` lists none.
+At most 100 changed examples are listed, with the total stated ("Showing 100 of 412 changed examples"). Examples that got worse on any metric come first, so a capped list is not a representative sample. Change the cap with `--html-max-examples N`; `0` lists none. With `--allow-incompatible`, the "dataset changed" message can still name a few example IDs, even with `0`.
 
 ## Check before you share
 

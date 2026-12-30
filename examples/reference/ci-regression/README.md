@@ -94,7 +94,7 @@ exit 1
 
 ```text
 error: runs are not comparable
-  - dataset changed: baseline sha256:275d932663ca46d014d35add6fb71d56462c44c59a8463cf04ed471650b7f2f0 vs current sha256:e39e6396f1fdaf3740834c701254f6d60d8806cae1851ba0fb7ec8e53b070358
+  - dataset changed: both runs have the same 200 ids, but their dataset fingerprints differ
 exit 2
 ```
 

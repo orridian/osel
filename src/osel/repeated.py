@@ -60,7 +60,9 @@ class RepeatedComparison:
 def _check_side(label: str, runs: list[RunRecord], reference: RunRecord) -> None:
     for run in runs:
         _require_finite_scores(label, run)
-        issues = compatibility_issues(reference, run)
+        # The reference is the first baseline run, and ``run`` can be another baseline run.
+        names = (f"baseline run {reference.run_id}", f"{label} run {run.run_id}")
+        issues = compatibility_issues(reference, run, names)
         if issues:
             raise IncompatibleRunsError(f"{label} run {run.run_id} is not comparable", issues)
 

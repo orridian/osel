@@ -27,6 +27,11 @@ from osel import _jsonio
 from osel.errors import InvalidInputError
 
 RUN_SCHEMA_VERSION = "1"
+# Written by `osel import scores`, repeated by `osel compare`.
+ROW_NUMBER_IDS = (
+    "the ids are just row numbers, so a comparison is only valid if both files list the same "
+    "questions in the same order"
+)
 REDACTED = "[REDACTED]"
 # A key is secret if one of its words (split on non-letters and camelCase) is in this set,
 # or the joined key contains one of the compound names. Whole words avoid false positives
@@ -205,6 +210,13 @@ def load_run(path: str | Path) -> RunRecord:
     return RunRecord.from_dict(data)
 
 
+def _run_name(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("name")
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return None
+
+
 class RunStore:
     """Local run store: one JSON file per run under ``<root>`` (default ``.osel/runs``)."""
 
@@ -252,6 +264,12 @@ class RunStore:
         if len(matches) > 1:
             raise InvalidInputError(
                 f"run reference {ref!r} is ambiguous", [m.stem for m in matches]
+            )
+        named = [r.stem for r in runs if _run_name(r) == ref]
+        if named:
+            some = f" (the newest 5 of {len(named)} runs with this name)" if len(named) > 5 else ""
+            raise InvalidInputError(
+                f"{ref!r} is a run name, and osel finds runs by file or run id; use the id{some}", named[-5:]
             )
         raise InvalidInputError(f"no run file or stored run matches {ref!r} (store: {self.root})")
 

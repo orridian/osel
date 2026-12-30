@@ -8,7 +8,7 @@ from typing import Any
 
 from osel import stats
 from osel.errors import IncompatibleRunsError, InvalidInputError
-from osel.record import RunRecord
+from osel.record import ROW_NUMBER_IDS, RunRecord
 
 EPS = 1e-12
 PAIRED_METHODS = ("bootstrap", "auto")
@@ -72,11 +72,46 @@ class Comparison:
         return asdict(self)
 
 
-def compatibility_issues(baseline: RunRecord, current: RunRecord) -> list[str]:
+def _some_ids(ids: list[str]) -> str:
+    shown = ", ".join(repr(i) if len(i) <= 60 else repr(i[:60]) + "..." for i in ids[:3])
+    return shown + (f" and {len(ids) - 3} more" if len(ids) > 3 else "")
+
+
+def _count_ids(n: int) -> str:
+    return "1 id" if n == 1 else f"{n} ids"
+
+
+def _dataset_change(baseline: RunRecord, current: RunRecord, labels: tuple[str, str]) -> str:
+    """How the questions of two runs differ, in words; ``osel run show`` prints the identities."""
+    b_ids = [str(e["id"]) for e in baseline.examples]
+    c_ids = [str(e["id"]) for e in current.examples]
+    in_b, in_c = set(b_ids), set(c_ids)
+    only_b, only_c = [i for i in b_ids if i not in in_c], [i for i in c_ids if i not in in_b]
+    if not only_b and not only_c:
+        same = _count_ids(len(in_b))
+        return f"dataset changed: both runs have the same {same}, but their dataset fingerprints differ"
+    shared = len(in_b & in_c)
+    text = (
+        f"dataset changed: {_count_ids(shared)} {'is' if shared == 1 else 'are'} in both runs "
+        f"({labels[0]} has {len(in_b)}, {labels[1]} {len(in_c)})"
+    )
+    if only_b:
+        text += f"; only in {labels[0]}: {_some_ids(only_b)}"
+    if only_c:
+        text += f"; only in {labels[1]}: {_some_ids(only_c)}"
+    return text
+
+
+def compatibility_issues(
+    baseline: RunRecord,
+    current: RunRecord,
+    labels: tuple[str, str] = ("the baseline", "the current run"),
+) -> list[str]:
+    """Why two runs cannot be compared. ``labels`` name the two runs in the messages."""
     issues: list[str] = []
     b_id, c_id = baseline.dataset.get("identity"), current.dataset.get("identity")
     if b_id != c_id:
-        issues.append(f"dataset changed: baseline {b_id} vs current {c_id}")
+        issues.append(_dataset_change(baseline, current, labels))
     for name in sorted(set(baseline.metrics) & set(current.metrics)):
         bv = baseline.metrics[name].get("version")
         cv = current.metrics[name].get("version")
@@ -323,6 +358,8 @@ def compare_runs(
         results.append(mc)
 
     warnings = _comparison_warnings(results, conf)
+    if ROW_NUMBER_IDS in (*baseline.warnings, *current.warnings):
+        warnings.append(ROW_NUMBER_IDS)
     if baseline.run_id == current.run_id:
         warnings.append(
             f"baseline and current are the same run ({baseline.run_id}); nothing was compared"

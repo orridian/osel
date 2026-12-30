@@ -44,7 +44,7 @@ from typing import Any
 
 from osel import _jsonio
 from osel.errors import InvalidInputError, MetricError
-from osel.record import RunRecord
+from osel.record import ROW_NUMBER_IDS, RunRecord
 from osel.schema import Example
 
 _METRIC_REF = "osel.importers.scores:FileScore"
@@ -66,6 +66,12 @@ MAX_GZIP_OBJECTS = 1_000_000  # "{" and "[" characters in JSON and JSON Lines
 _LOWER_WORDS = frozenset(
     "latency latencies cost costs error errors loss losses time times token tokens".split()
 )
+# Names that end like "token_f1", "on_time" or "error_free_rate": higher is better.
+_HIGHER_END = re.compile(
+    r"\b(accuracy|f|free|on time|precision|recall)( (avg|macro|mean|micro|rate|score|weighted))*$"
+)
+_DURATION_WORDS = frozenset("runtime duration durations".split())
+_PASS_WORDS = frozenset("correct match pass passed within".split())  # "within_runtime", "duration_match"
 _GZIP_MAGIC = b"\x1f\x8b"
 _TSV_SUFFIXES = (".tsv", ".tab")
 
@@ -456,14 +462,29 @@ def _column(path: Path, rows: _Rows, column: str) -> tuple[list[float | None], b
     return scores, bool(words)
 
 
+def _sounds_lower_is_better(column: str) -> bool:
+    # "latencyMs" and "total_cost" are read as separate words.
+    words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", column).lower())
+    if not _LOWER_WORDS & set(words):
+        return bool(_DURATION_WORDS & set(words)) and not _PASS_WORDS & set(words)
+    # "time_to_accuracy" and "cost_per_recall" are still times and costs.
+    return bool({"to", "per"} & set(words)) or not _HIGHER_END.search(" ".join(words))
+
+
+def _nested_rows(row: Mapping[str, Any]) -> list[str]:
+    """Where a row holds a list of objects that share a key with it, as a summary of its own rows does."""
+    inner = leaves(row)
+    return [
+        p for p in row_paths(row) if any(row.keys() & r.keys() for r in (row[p] if p in row else inner[p]))
+    ]
+
+
 def _column_warnings(column: str, scores: list[float | None], lower_is_better: bool) -> list[str]:
     out = []
     values = [v for v in scores if v is not None]
     if len(values) > 1 and len(set(values)) == 1:
         out.append(f"column {show(column)}: every score is {values[0]:g}; check that it is the right column")
-    # "latencyMs" and "total_cost" are read as separate words.
-    words = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", column).lower())
-    if not lower_is_better and _LOWER_WORDS & set(words):
+    if not lower_is_better and _sounds_lower_is_better(column):
         from osel.importers import _detect  # imports this module
 
         # Printed only when it is safe to paste into a shell.
@@ -639,13 +660,16 @@ def import_scores(
     ]
     record.dataset["path"] = source
     record.warnings[:0] = [w for c in wanted for w in _column_warnings(c, read[c][0], c in lower)]
-    order = list(places)
-    if len(order) > 1 and any(order == [str(i) for i in range(k, k + len(order))] for k in (0, 1)):
+    if fmt == "JSON Lines" and len(table) == 1 and (nested := _nested_rows(table[0][1])):
         record.warnings.insert(
             0,
-            "the ids are just row numbers, so a comparison is only valid if both files list the same "
-            "questions in the same order",
+            "the file has one row, read as one question; that row also holds a list at "
+            f"{show_columns(nested)}. "
+            "Only if your questions are in such a list: rename the file to .json and import it with --rows",
         )
+    order = list(places)
+    if len(order) > 1 and any(order == [str(i) for i in range(k, k + len(order))] for k in (0, 1)):
+        record.warnings.insert(0, ROW_NUMBER_IDS)
     return record
 
 

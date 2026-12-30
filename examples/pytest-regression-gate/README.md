@@ -115,6 +115,7 @@ second score would silently replace the first. If you check several things, choo
   names. Every extra gate is another chance to fail by luck.
 
 If your lowest possible score is not 0, for example on a 1-5 scale, change `worst` in `regression_gate.py`.
+Scores must be higher-is-better: for a cost or an error count, record its negative and set `worst` to the lowest value.
 
 **If you change a case or how you score**, record a new baseline. For edited cases osel notices and the gate says
 so. For scoring changes it cannot notice, so raise `version` in `regression_gate.py`.

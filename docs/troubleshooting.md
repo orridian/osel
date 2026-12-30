@@ -6,7 +6,7 @@
 | `unknown field(s) 'refrence'` | Typo in a dataset key | Allowed keys: `id`, `input`, `reference`, `metadata` |
 | `no prediction for id 'x'` (in run errors) | Predictions file lacks that id | Regenerate predictions; check id spelling. The run still exits 0; see [Missing or extra prediction ids](#missing-or-extra-prediction-ids) |
 | `N prediction(s) have ids not in the dataset and were ignored` | Predictions file has ids the dataset does not | Remove them or check id spelling. `n` counts scored examples only |
-| `runs are not comparable: dataset changed` | Dataset content differs between runs | Re-run the baseline on the new dataset, or compare the right files |
+| `runs are not comparable: dataset changed` | Dataset content differs between runs. The message says how many ids both runs share and names a few that they don't | Re-run the baseline on the new dataset, or compare the right files |
 | `metric 'm' version changed` | Metric scoring logic changed | Regenerate the baseline with the new metric version |
 | `cannot import module 'my_system'` | Module not on the Python path | Add `python_path: ["."]` (relative to the config) |
 | `only N scored examples; bootstrap intervals are unreliable` | Small dataset | Add examples. Treat the intervals as rough |

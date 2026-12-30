@@ -160,7 +160,7 @@ file exits 2.
 
 ```text
 error: runs are not comparable
-  - dataset changed: baseline sha256:bb0ecd051f2839393feaa45f21bbc48405ac50959967a52dc5f3052eeaadaad3 vs current sha256:7d61554700f764014d9a4ac8faddd7de5877524a37b220171bbafc80e5ad2ae2
+  - dataset changed: both runs have the same 40 ids, but their dataset fingerprints differ
 ```
 Exit code 2. osel refuses to compare runs on different data instead of reporting a misleading delta.
 

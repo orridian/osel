@@ -30,7 +30,7 @@ osel compare run1.json run3.json
 
 ```text
 error: runs are not comparable
-  - dataset changed: baseline sha256:d989320b… vs current sha256:b11f789f…
+  - dataset changed: both runs have the same 10 ids, but their dataset fingerprints differ
 ```
 
 The exit code is `2` (invalid input). A one-word change produces a different dataset identity, so osel won't present the two numbers as like-for-like. (`--allow-incompatible` shows the raw numbers, clearly labelled, with no paired statistics.)
