@@ -1,2 +1,3 @@
 benchmark,n_questions,n_models,adjacent_pairs,unresolved_exact,bootstrap_only,top1_gap_pts,top1_p,top1_resolved
 matharena_aime_2025,30,66,65,65,0,0.0,1.0,False
+matharena_aime_2026,30,31,30,30,0,0.0,1.0,False

@@ -65,3 +65,34 @@ matharena_aime_2025,30,66,63,Llama-4-Maverick,0.2333,76.67,0.0,0.5573,0.8821,Fal
 matharena_aime_2025,30,66,64,DeepSeek-R1-Distill-1.5B,0.2,80.0,0.0,0.593,0.9049,False
 matharena_aime_2025,30,66,65,gpt-4o,0.1333,86.67,0.0,0.6676,0.9469,False
 matharena_aime_2025,30,66,66,Claude-3.5-Sonnet,0.0333,96.67,0.0,0.7915,0.9941,False
+matharena_aime_2026,30,31,1,Claude-Opus-4.8 (max),1.0,0.0,1.0,0.0,0.0,True
+matharena_aime_2026,30,31,2,GPT-5.2 (high),1.0,0.0,1.0,-0.1135,0.1135,True
+matharena_aime_2026,30,31,3,GPT-5.4 (xhigh),1.0,0.0,1.0,-0.1135,0.1135,True
+matharena_aime_2026,30,31,4,GPT-5.5 (xhigh),1.0,0.0,1.0,-0.1135,0.1135,True
+matharena_aime_2026,30,31,5,Claude-Opus-4.6 (High),0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,6,Claude-Opus-4.7 (xhigh),0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,7,DeepSeek-v3.2 (Think),0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,8,DeepSeek-v4-Flash (Max),0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,9,DeepSeek-v4-Pro (Max),0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,10,GLM 5,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,11,GLM 5.1,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,12,Gemini 3 Flash,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,13,Gemini 3.1 Pro Preview,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,14,Gemini 3.5 Flash,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,15,Gemini 3.6 Flash,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,16,Grok 4.1 Fast (Reasoning),0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,17,Kimi K2.6 (Think),0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,18,Qwen3.5-397b-a17b,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,19,Step 3.5 Flash,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,20,Step 3.7 Flash,0.9667,3.33,1.0,-0.0834,0.1667,True
+matharena_aime_2026,30,31,21,Kimi K2.5 (Think),0.9333,6.67,0.5,-0.0567,0.2132,True
+matharena_aime_2026,30,31,22,Kimi K3 (Think),0.9333,6.67,0.5,-0.0567,0.2132,True
+matharena_aime_2026,30,31,23,NVIDIA-Nemotron-3-Super,0.9333,6.67,0.5,-0.0567,0.2132,True
+matharena_aime_2026,30,31,24,Qwen3.5-27B,0.9333,6.67,0.5,-0.0567,0.2132,True
+matharena_aime_2026,30,31,25,Qwen3.5-35B-A3B,0.9333,6.67,0.5,-0.0567,0.2132,True
+matharena_aime_2026,30,31,26,GLM 5.2,0.9,10.0,0.25,-0.031,0.2562,True
+matharena_aime_2026,30,31,27,Gemini 3 Pro (preview),0.9,10.0,0.25,-0.031,0.2562,True
+matharena_aime_2026,30,31,28,Qwen3-30B-A3B-2507-Think,0.9,10.0,0.25,-0.031,0.2562,True
+matharena_aime_2026,30,31,29,Qwen3.5-9B,0.9,10.0,0.25,-0.031,0.2562,True
+matharena_aime_2026,30,31,30,QED-Nano,0.8667,13.33,0.125,-0.0057,0.2968,True
+matharena_aime_2026,30,31,31,Qwen3-4B-2507-Think,0.8,20.0,0.03125,0.0454,0.3731,False

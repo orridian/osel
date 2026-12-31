@@ -20,6 +20,27 @@ never fill gaps.
 
 Two models share first place with 30 of 30, and 42 of the 65 adjacent pairs have equal scores.
 
+## AIME 2026
+
+All **30 adjacent pairs** are unresolved. Of 32 models, 31 have a first attempt on all 30 questions.
+The converter excludes one model, Qwen3.5-4B (24/30). With so few questions, many ties are expected.
+
+The six questions outside the shared set account for **43 of 48 errors**. Holding the same 31
+complete models fixed shows why the choice of questions matters:
+
+| First attempts | Perfect scores | Adjacent pairs resolved | Other models separated from #1 |
+|---|---:|---:|---:|
+| 24 questions also answered by Qwen3.5-4B | 28/31 | 0/30 | 0/30 |
+| All 30 questions (CSV tables) | 4/31 | 0/30 | 1/30 |
+
+Four models tied at 30/30. The audit sorts ties by name, so Claude-Opus-4.8 (max) appears
+first in the CSV and serves as the reference model.
+
+Only Qwen3-4B-2507-Think separates from that reference. Claude wins 6–0 on their discordant
+questions (two-sided McNemar p = 0.03125). On the shared questions the same pair splits 3–0
+(p = 0.25). The audit tests each pair separately without adjusting for multiple comparisons.
+The data do not establish why the six questions are missing.
+
 [Summary](summary.csv) · [Adjacent pairs](adjacent_pairs.csv) · [Comparisons with the top model](tied_with_top.csv)
 
 ## Reproduce
@@ -33,6 +54,8 @@ work=$(mktemp -d)
 audit=research/leaderboard-audit
 curl -fL 'https://huggingface.co/datasets/MathArena/aime_2025_outputs/resolve/3a7dea4a6b4a1f16fe132b0279dac1136e8dcc9f/data/train-00000-of-00001.parquet' -o "$work/aime_2025.parquet"
 python "$audit/convert_matharena.py" "$work/aime_2025.parquet" "$work/input"
+curl -fL 'https://huggingface.co/datasets/MathArena/aime_2026_outputs/resolve/0af815624720a079534608f0fa2a66dffe96a7b6/data/train-00000-of-00001.parquet' -o "$work/aime_2026.parquet"
+python "$audit/convert_matharena.py" "$work/aime_2026.parquet" "$work/input" --contest aime_2026 --questions 30
 python "$audit/audit.py" "$work/input" "$audit/results-matharena"
 python "$audit/tied_groups.py" "$work/input" "$audit/results-matharena"
 ```
@@ -41,9 +64,23 @@ The converter defaults to `--contest aime_2025 --questions 30`. For another cont
 arguments and put its JSONL in the same input directory before running the two audit scripts.
 Each script rebuilds its tables from all the JSONL files in that directory.
 
+For the 24-question check, take the `problem_idx` values with `idx_answer == 0` for Qwen3.5-4B.
+In a separate directory, filter the converted AIME 2026 JSONL to those IDs (prefixed with
+`aime_2026/`) and rerun both scripts there. Keep the same 31 models. Both analyses use
+MathArena's published `correct` flags and pair by question ID. Some IDs have more than one
+recorded prompt version. For the one separated pair, the first-attempt `user_message` fields
+match on all 30 questions.
+
+[MathArena #50](https://github.com/eth-sri/matharena/issues/50) reports two prompt versions
+for AIME 2026 question 10 and asks why 165 counts as correct when `gold_answer` is 156.
+[MathArena accepted both answers](https://github.com/eth-sri/matharena/issues/31#issuecomment-4669597037)
+because of a typo in the original wording. In the pinned revision, all 12 rows marked correct
+for 165 are later attempts, so neither analysis includes them.
+
 ## Data
 
 [MathArena AIME 2025 outputs, revision 3a7dea4a6b4a1f16fe132b0279dac1136e8dcc9f](https://huggingface.co/datasets/MathArena/aime_2025_outputs/tree/3a7dea4a6b4a1f16fe132b0279dac1136e8dcc9f)
+· [MathArena AIME 2026 outputs, revision 0af815624720a079534608f0fa2a66dffe96a7b6](https://huggingface.co/datasets/MathArena/aime_2026_outputs/tree/0af815624720a079534608f0fa2a66dffe96a7b6)
 · [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 Statistics computed by osel from MathArena data (CC BY-NC-SA 4.0). MathArena has not reviewed or endorsed them.
